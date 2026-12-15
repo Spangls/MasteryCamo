@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Comfort.Common;
+using Diz.Jobs;
+using EFT;
+using EFT.AssetsManager;
+using EFT.CameraControl;
+using EFT.InventoryLogic;
+using EFT.UI;
+using EFT.UI.WeaponModding;
+using HarmonyLib;
+using SPT.Reflection.Patching;
+using UnityEngine;
+
+namespace MasteryCamo.Client
+{
+    internal static class PatchHooks
+    {
+        public static void EnableAll()
+        {
+            new ItemUiContextInteractionsPatch().Enable();
+            new WeaponModdingCreateModSlotViewsPatch().Enable();
+            new WeaponModdingClosePatch().Enable();
+            new WeaponPreviewSetupPatch().Enable();
+            new WeaponPreviewRotatePatch().Enable();
+            new ScrollTriggerOnScrollPatch().Enable();
+            new CursorVisibilityPatch().Enable();
+
+            new ObjectsFactoryCreateItemAsyncPatch().Enable();
+            new FirearmsSetupModPatch().Enable();
+            new FirearmsRemoveModPatch().Enable();
+            new AssetPoolObjectReturnToPoolPatch().Enable();
+            new AssetPoolObjectOnDestroyPatch().Enable();
+            new ItemExtensionsCloneItemPatch().Enable();
+            new HotObjectSetTemperaturePatch().Enable();
+            new RainCondensatorOnEnablePatch().Enable();
+            new RainCondensatorUpdateValuesPatch().Enable();
+            new RainCondensatorOnDisablePatch().Enable();
+        }
+    }
+
+    internal sealed class ItemUiContextInteractionsPatch : ModulePatch
+    {
+        private const string InteractionKey = "MASTERY CAMO";
+
+        private static readonly HashSet<EItemViewType> AllowedViewTypes = new HashSet<EItemViewType>
+        {
+            EItemViewType.Inventory,
+            EItemViewType.InventoryWithoutDiscard,
+            EItemViewType.Hideout,
+            EItemViewType.HideoutAreaStash,
+            EItemViewType.EquipmentBuild,
+            EItemViewType.WeaponModdingSimple,
+            EItemViewType.WeaponModdingInteractable
+        };
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ItemUiContext), nameof(ItemUiContext.GetItemContextInteractions));
+        }
+
+        [PatchPostfix]
+        private static void Postfix(ContextInteractions<EItemInfoButton> __result, ItemUiContext __instance, ItemContext itemContext)
+        {
+            bool inRaid = Singleton<AbstractGame>.Instantiated && Singleton<AbstractGame>.Instance.InRaid;
+            if (__result == null || __instance == null || itemContext == null || inRaid)
+                return;
+
+            if (!(itemContext.Item is Weapon weapon) || !AllowedViewTypes.Contains(itemContext.ViewType))
+                return;
+
+            var dynamicDict = __result._dynamicInteractions;
+            if (dynamicDict == null)
+                return;
+
+            dynamicDict[InteractionKey] = new DynamicContextInteraction(
+                $"mastery_camo_{weapon.Id}",
+                InteractionKey,
+                () =>
+                {
+                    if (__result is BaseItemContextInteractions baseInteractions)
+                        baseInteractions._onCloseAction?.Invoke();
+
+                    Plugin.Instance?.Session?.OpenForWeapon(__instance, weapon);
+                },
+                Plugin.Instance?.ContextMenuIcon);
+        }
+    }
+
+    internal sealed class WeaponModdingCreateModSlotViewsPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.DeclaredMethod(
+                typeof(ItemObserveScreen<WeaponModdingScreen.WeaponModdingScreenController, WeaponModdingScreen>),
+                nameof(ItemObserveScreen<WeaponModdingScreen.WeaponModdingScreenController, WeaponModdingScreen>.CreateModSlotViews));
+        }
+
+        [PatchPrefix]
+        private static bool Prefix()
+        {
+            PreviewSession session = Plugin.Instance?.Session;
+            return session == null || !session.ShouldHideModSlots();
+        }
+    }
+
+    internal sealed class WeaponModdingClosePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.DeclaredMethod(
+                typeof(ItemObserveScreen<WeaponModdingScreen.WeaponModdingScreenController, WeaponModdingScreen>),
+                nameof(ItemObserveScreen<WeaponModdingScreen.WeaponModdingScreenController, WeaponModdingScreen>.Close));
+        }
+
+        [PatchPrefix]
+        private static void Prefix()
+        {
+            Plugin.Instance?.Session?.Close();
+        }
+    }
+
+    internal sealed class WeaponPreviewSetupPatch : ModulePatch
+    {
+        private static readonly AccessTools.FieldRef<WeaponPreview, Item> CurrentItemRef =
+            AccessTools.FieldRefAccess<WeaponPreview, Item>("_currentItem");
+
+        private static readonly AccessTools.FieldRef<WeaponPreview, GameObject> OriginalObjectRef =
+            AccessTools.FieldRefAccess<WeaponPreview, GameObject>("_originalObject");
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(WeaponPreview.CG_SetupItemPreview), "method_1");
+        }
+
+        [PatchPostfix]
+        private static void Postfix(WeaponPreview.CG_SetupItemPreview __instance)
+        {
+            PreviewSession session = Plugin.Instance?.Session;
+            if (session == null || !session.IsWaitingForPreview || __instance?.weaponPreview_0 == null)
+                return;
+
+            WeaponPreview preview = __instance.weaponPreview_0;
+            Item currentItem = CurrentItemRef(preview);
+            GameObject originalObj = OriginalObjectRef(preview);
+            if (session.TryAcceptPreview(currentItem, originalObj, preview.Rotator, preview.WeaponPreviewCamera))
+                Plugin.Instance?.Materials?.ApplyToWeaponObject(originalObj, session.CurrentWeapon, isPreview: true);
+        }
+    }
+
+    internal sealed class WeaponPreviewRotatePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(WeaponPreview), nameof(WeaponPreview.Rotate));
+        }
+
+        [PatchPrefix]
+        private static bool Prefix()
+        {
+            PreviewSession session = Plugin.Instance?.Session;
+            return session == null || !(session.IsOpen && session.IsPointerOverUI);
+        }
+    }
+
+    internal sealed class ScrollTriggerOnScrollPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ScrollTrigger), nameof(ScrollTrigger.OnScroll));
+        }
+
+        [PatchPrefix]
+        private static bool Prefix()
+        {
+            PreviewSession session = Plugin.Instance?.Session;
+            return session == null || !(session.IsOpen && session.IsPointerOverUI);
+        }
+    }
+
+    internal sealed class CursorVisibilityPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ClientApplicationInitOperation), nameof(ClientApplicationInitOperation.CursorVisibilityChangedHandler));
+        }
+
+        [PatchPrefix]
+        private static bool Prefix(bool isCursorVisible)
+        {
+            PreviewSession session = Plugin.Instance?.Session;
+            if (session != null && session.IsOpen && !isCursorVisible)
+                return false;
+
+            return true;
+        }
+    }
+
+    internal sealed class ObjectsFactoryCreateItemAsyncPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(
+                typeof(ObjectsFactory),
+                nameof(ObjectsFactory.CreateItemAsync),
+                new[] { typeof(Item), typeof(ECameraType), typeof(IPlayer), typeof(bool), typeof(YieldDelegate), typeof(CancellationToken) });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(ref Task<GameObject> __result, Item item)
+        {
+            if (__result == null || !(item is Weapon weapon))
+                return;
+
+            __result = WrapCreateItemAsync(__result, weapon);
+        }
+
+        private static async Task<GameObject> WrapCreateItemAsync(Task<GameObject> innerTask, Weapon weapon)
+        {
+            GameObject go = await innerTask;
+            if (go != null)
+            {
+                try
+                {
+                    Plugin.Instance?.Materials?.ApplyToWeaponObject(go, weapon);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Instance?.LogWarning($"Failed to apply camo on CreateItemAsync for '{weapon.Id}': {ex.Message}");
+                }
+            }
+            return go;
+        }
+    }
+
+    internal sealed class FirearmsSetupModPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(Firearms), nameof(Firearms.SetupMod), new[] { typeof(Slot), typeof(GameObject) });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(Firearms __instance, Slot slot, GameObject modObject)
+        {
+            Plugin.Instance?.Materials?.OnSetupMod(__instance, slot, modObject);
+        }
+    }
+
+    internal sealed class FirearmsRemoveModPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(Firearms), nameof(Firearms.RemoveMod), new[] { typeof(Slot) });
+        }
+
+        [PatchPrefix]
+        private static void Prefix(Firearms __instance, Slot slot)
+        {
+            Plugin.Instance?.Materials?.OnRemoveMod(__instance, slot);
+        }
+    }
+
+    internal sealed class AssetPoolObjectReturnToPoolPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(AssetPoolObject), nameof(AssetPoolObject.ReturnToPool), Type.EmptyTypes);
+        }
+
+        [PatchPrefix]
+        private static void Prefix(AssetPoolObject __instance)
+        {
+            Plugin.Instance?.Materials?.OnPoolObjectReleased(__instance);
+        }
+    }
+
+    internal sealed class AssetPoolObjectOnDestroyPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(AssetPoolObject), "OnDestroy", Type.EmptyTypes);
+        }
+
+        [PatchPrefix]
+        private static void Prefix(AssetPoolObject __instance)
+        {
+            Plugin.Instance?.Materials?.OnPoolObjectReleased(__instance);
+        }
+    }
+
+    internal sealed class ItemExtensionsCloneItemPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(
+                typeof(ItemExtensions),
+                nameof(ItemExtensions.CloneItemInternal),
+                generics: new[] { typeof(Item) });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(Item __result, Item originalItem)
+        {
+            if (__result != null && originalItem is Weapon)
+                Plugin.Instance?.Materials?.RegisterClonedItem(__result.Id, originalItem.Id);
+        }
+    }
+
+    internal sealed class HotObjectSetTemperaturePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(HotObject), nameof(HotObject.SetTemperatureToRenderer), new[] { typeof(float), typeof(bool) });
+        }
+
+        [PatchPrefix]
+        private static bool Prefix(Renderer ____renderer)
+        {
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+        }
+    }
+
+    internal sealed class RainCondensatorOnEnablePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(RainCondensator), "OnEnable", Type.EmptyTypes);
+        }
+
+        [PatchPrefix]
+        private static bool Prefix(Renderer ____renderer)
+        {
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+        }
+    }
+
+    internal sealed class RainCondensatorUpdateValuesPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(RainCondensator), nameof(RainCondensator.UpdateValues), Type.EmptyTypes);
+        }
+
+        [PatchPrefix]
+        private static bool Prefix(Renderer ____renderer)
+        {
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+        }
+    }
+
+    internal sealed class RainCondensatorOnDisablePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(RainCondensator), "OnDisable", Type.EmptyTypes);
+        }
+
+        [PatchPrefix]
+        private static bool Prefix(Renderer ____renderer)
+        {
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+        }
+    }
+}

@@ -1,0 +1,123 @@
+param(
+    [string]$GameRoot = 'D:\SPT',
+    [string]$PluginDll = ''
+)
+
+$ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($PluginDll)) {
+    $PluginDll = Join-Path $PSScriptRoot '..\Client\bin\Release\MasteryCamo.Client.dll'
+}
+
+$cecilPath = Join-Path $GameRoot 'BepInEx\core\Mono.Cecil.dll'
+$asmPath = Join-Path $GameRoot 'EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll'
+
+if (-not (Test-Path -LiteralPath $cecilPath)) { throw "Mono.Cecil.dll not found at $cecilPath" }
+if (-not (Test-Path -LiteralPath $asmPath)) { throw "Assembly-CSharp.dll not found at $asmPath" }
+if (-not (Test-Path -LiteralPath $PluginDll)) { throw "Built plugin DLL not found at $PluginDll" }
+
+Add-Type -Path $cecilPath
+$eft = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($asmPath)
+$plugin = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Resolve-Path $PluginDll).Path)
+
+function Assert-Type([string]$fullName) {
+    $t = $eft.MainModule.GetType($fullName)
+    if (-not $t) { throw "Missing EFT type: $fullName" }
+    return $t
+}
+
+function Assert-Method($type, [string]$methodName, [int]$paramCount = -1) {
+    $m = $type.Methods | Where-Object {
+        $_.Name -eq $methodName -and ($paramCount -lt 0 -or $_.Parameters.Count -eq $paramCount)
+    } | Select-Object -First 1
+    if (-not $m) { throw "Missing method $($type.FullName)::$methodName (paramCount=$paramCount)" }
+}
+
+function Assert-Field($type, [string]$fieldName) {
+    $f = $type.Fields | Where-Object { $_.Name -eq $fieldName } | Select-Object -First 1
+    if (-not $f) { throw "Missing field $($type.FullName).$fieldName" }
+}
+
+# Step 1 hooks
+$uiCtx = Assert-Type 'EFT.UI.ItemUiContext'
+Assert-Method $uiCtx 'GetItemContextInteractions'
+Assert-Method $uiCtx 'ModWeapon'
+
+$ci = Assert-Type 'EFT.UI.ContextInteractions`1'
+Assert-Field $ci '_dynamicInteractions'
+
+$bci = Assert-Type 'EFT.UI.BaseItemContextInteractions'
+Assert-Field $bci '_onCloseAction'
+
+$ios = Assert-Type 'EFT.UI.ItemObserveScreen`2'
+Assert-Method $ios 'CreateModSlotViews'
+Assert-Method $ios 'Close'
+
+$wp = Assert-Type 'EFT.UI.WeaponModding.WeaponPreview'
+Assert-Method $wp 'Rotate'
+Assert-Method $wp 'get_WeaponPreviewCamera'
+Assert-Field $wp 'Rotator'
+Assert-Field $wp '_currentItem'
+Assert-Field $wp '_originalObject'
+
+$cgSetup = $wp.NestedTypes | Where-Object { $_.Name -eq 'CG_SetupItemPreview' } | Select-Object -First 1
+if (-not $cgSetup) { throw 'Missing nested type EFT.UI.WeaponModding.WeaponPreview/CG_SetupItemPreview' }
+Assert-Method $cgSetup 'method_1'
+Assert-Field $cgSetup 'weaponPreview_0'
+
+$scroll = Assert-Type 'EFT.UI.ScrollTrigger'
+Assert-Method $scroll 'OnScroll'
+
+$initOp = Assert-Type 'EFT.ClientApplicationInitOperation'
+Assert-Method $initOp 'CursorVisibilityChangedHandler'
+
+$ag = Assert-Type 'EFT.AbstractGame'
+Assert-Method $ag 'get_InRaid'
+
+# Step 2 hooks
+$of = Assert-Type 'EFT.ObjectsFactory'
+Assert-Method $of 'CreateItemAsync' 6
+
+$fa = Assert-Type 'EFT.Firearms'
+Assert-Method $fa 'SetupMod' 2
+Assert-Method $fa 'RemoveMod' 1
+
+$oih = Assert-Type 'EFT.ObjectInHands'
+Assert-Field $oih '_weaponPrefab'
+Assert-Field $oih 'ContainerCollectionView'
+
+$ccv = Assert-Type 'ContainerCollectionView'
+Assert-Field $ccv 'ContainerBones'
+Assert-Method $ccv 'GetViewForSlot' 1
+$slotView = $ccv.NestedTypes | Where-Object { $_.Name -eq 'SlotView' } | Select-Object -First 1
+if (-not $slotView) { throw 'Missing nested type ContainerCollectionView/SlotView' }
+Assert-Field $slotView 'Item'
+Assert-Field $slotView 'ItemView'
+Assert-Field $slotView 'Bone'
+
+$apo = Assert-Type 'EFT.AssetsManager.AssetPoolObject'
+Assert-Method $apo 'ReturnToPool' 0
+Assert-Method $apo 'OnDestroy' 0
+
+$ie = Assert-Type 'EFT.InventoryLogic.ItemExtensions'
+Assert-Method $ie 'CloneItemInternal' 4
+
+$hot = Assert-Type 'HotObject'
+Assert-Method $hot 'SetTemperatureToRenderer' 2
+Assert-Field $hot '_renderer'
+
+$rain = Assert-Type 'RainCondensator'
+Assert-Method $rain 'OnEnable' 0
+Assert-Method $rain 'UpdateValues' 0
+Assert-Method $rain 'OnDisable' 0
+Assert-Field $rain '_renderer'
+
+# Built plugin verification
+$pluginType = $plugin.MainModule.GetType('MasteryCamo.Client.Plugin')
+if (-not $pluginType) { throw 'Missing MasteryCamo.Client.Plugin in built DLL' }
+$hasBepInPlugin = $pluginType.CustomAttributes | Where-Object { $_.AttributeType.Name -eq 'BepInPlugin' }
+if (-not $hasBepInPlugin) { throw 'MasteryCamo.Client.Plugin is missing [BepInPlugin] attribute' }
+
+$patchCount = ($plugin.MainModule.Types | Where-Object { $_.BaseType -and $_.BaseType.Name -eq 'ModulePatch' }).Count
+if ($patchCount -lt 17) { throw "Expected at least 17 ModulePatch classes, found $patchCount" }
+
+Write-Output "CheckClientHooks OK: verified all EFT 0.16.9 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."

@@ -1,0 +1,23 @@
+# Build outputs & staging
+Client/bin/
+Client/obj/
+dist/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+
+# Runtime / dumped data
+dumps/
+data/
+
+# Unity generated folders
+Unity/Library/
+Unity/Temp/
+Unity/Logs/
+Unity/Obj/
+Unity/UserSettings/
+Unity/Build/

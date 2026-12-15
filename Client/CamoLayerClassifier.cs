@@ -1,0 +1,156 @@
+using System;
+using EFT.InventoryLogic;
+using UnityEngine;
+
+namespace MasteryCamo.Client
+{
+    public enum PaintLayer
+    {
+        None = 0,
+        Layer1 = 1,
+        Layer2 = 2,
+        Layer3 = 3
+    }
+
+    public enum AttachmentCategory
+    {
+        Core,
+        Optic,
+        Muzzle,
+        Magazine,
+        Tactical
+    }
+
+    public static class CamoLayerClassifier
+    {
+        private static readonly string[] ExcludedRendererTokens =
+        {
+            "muzzleflash", "muzzlejet", "muzzle_jet", "fireport", "smoke", "beam", "laser_beam", "laser_ray", "laser_dot",
+            "lens", "glass", "collimator", "reticle", "sight_glass", "scope_glass",
+            "hologram", "flare", "patron", "shell", "bullet", "tracer", "heat_haze", "shadow"
+        };
+
+        private static readonly string[] ExcludedShaderTokens =
+        {
+            "optic", "collimator", "lens", "glass", "transparent", "particle", "additive",
+            "flare", "thermal", "hologram", "laser", "decal", "smoke", "heat", "shadow",
+            "wireframe", "unlit/color", "hidden/"
+        };
+
+        private static readonly string[] ExcludedMaterialTokens =
+        {
+            "lens", "glass", "reticle", "collimator", "optic_glass", "glow", "laser_beam", "laser_ray", "laser_dot",
+            "led", "screen", "hologram", "sight_dot", "tritium"
+        };
+
+        public static bool IsPaintableRenderer(Renderer renderer)
+        {
+            if (renderer == null)
+                return false;
+
+            if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
+                return false;
+
+            return !ContainsAnyToken(renderer.name, ExcludedRendererTokens);
+        }
+
+        public static bool IsPaintableMaterial(Material mat)
+        {
+            if (mat == null || mat.shader == null)
+                return false;
+
+            if (ContainsAnyToken(mat.shader.name, ExcludedShaderTokens))
+                return false;
+
+            return !ContainsAnyToken(mat.name, ExcludedMaterialTokens);
+        }
+
+        public static PaintLayer ClassifySlot(string slotId, Item item, out AttachmentCategory category)
+        {
+            string s = (slotId ?? string.Empty).ToLowerInvariant();
+
+            if (ContainsAny(s, "mod_scope", "mod_sight_front", "mod_sight_rear", "mod_optic"))
+            {
+                category = AttachmentCategory.Optic;
+                return PaintLayer.Layer2;
+            }
+
+            if (ContainsAny(s, "mod_muzzle", "mod_silencer", "mod_flashhider", "mod_compensator"))
+            {
+                category = AttachmentCategory.Muzzle;
+                return PaintLayer.Layer2;
+            }
+
+            if (ContainsAny(s, "mod_magazine", "mod_mag"))
+            {
+                category = AttachmentCategory.Magazine;
+                return PaintLayer.Layer2;
+            }
+
+            if (ContainsAny(s, "mod_tactical", "mod_flashlight", "mod_laser"))
+            {
+                category = AttachmentCategory.Tactical;
+                return PaintLayer.Layer2;
+            }
+
+            if (ContainsAny(s, "mod_charge", "mod_mount", "mod_gas_block", "mod_bipod", "mod_catch", "mod_trigger", "mod_hammer"))
+            {
+                category = AttachmentCategory.Core;
+                return PaintLayer.Layer3;
+            }
+
+            if (ContainsAny(s, "mod_pistol_grip", "mod_foregrip", "mod_barrel"))
+            {
+                category = AttachmentCategory.Core;
+                return PaintLayer.Layer2;
+            }
+
+            if (string.IsNullOrEmpty(s) || ContainsAny(s, "mod_reciever", "mod_receiver", "mod_handguard", "mod_stock", "mod_chassis", "mod_launcher"))
+            {
+                category = AttachmentCategory.Core;
+                return PaintLayer.Layer1;
+            }
+
+            category = AttachmentCategory.Core;
+            return PaintLayer.Layer2;
+        }
+
+        public static bool ShouldPaintCategory(WeaponCamoAssignment assignment, AttachmentCategory category)
+        {
+            if (assignment == null)
+                return false;
+
+            switch (category)
+            {
+                case AttachmentCategory.Optic: return assignment.PaintOptics;
+                case AttachmentCategory.Muzzle: return assignment.PaintMuzzles;
+                case AttachmentCategory.Magazine: return assignment.PaintMagazines;
+                case AttachmentCategory.Tactical: return assignment.PaintTactical;
+                default: return true;
+            }
+        }
+
+        private static bool ContainsAnyToken(string value, string[] tokens)
+        {
+            if (string.IsNullOrEmpty(value))
+                return false;
+
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                if (value.IndexOf(tokens[i], StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool ContainsAny(string lowerValue, params string[] needles)
+        {
+            for (int i = 0; i < needles.Length; i++)
+            {
+                if (lowerValue.Contains(needles[i]))
+                    return true;
+            }
+            return false;
+        }
+    }
+}

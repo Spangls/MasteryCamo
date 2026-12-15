@@ -1,0 +1,6 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+  </Configurations>
+  <Project Path="MasteryCamo.Client.csproj" />
+</Solution>
