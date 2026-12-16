@@ -148,7 +148,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 8;
+        private const int CurrentPresetSchemaVersion = 9;
 
         private void EnsureDefaultPresets()
         {
@@ -350,6 +350,34 @@ namespace MasteryCamo.Client
                 new CamoPreset
                 {
                     PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "damascus_mw19",
+                    Name = "Damascus (MW19)",
+                    Category = CamoCategory.Mastery,
+                    Description = "MW 2019 Timascus steel: blue-violet and vermilion topographic folds on the weapon body, dark steel-blue Damascus topo on attachments.",
+                    PreviewColorHex = "#1B44B8",
+                    PreviewAccentHex = "#EE5228",
+                    ThumbnailPath = "textures/camos/damascus_primary.png",
+                    OriginalDetailStrength = 0.45f,
+                    OriginalGlossStrength = 0.62f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 2.6f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_primary.png", Tiling = 1.0f, Metallic = 0.92f, Smoothness = 0.84f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_secondary.png", Tiling = 1.3f, Metallic = 0.78f, Smoothness = 0.68f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#151A26", Metallic = 0.86f, Smoothness = 0.62f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 3,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = false,
+                        ApplyToLayer3 = false,
+                        FresnelColorHex = "#6E58FF",
+                        FresnelPower = 3.2f,
+                        FresnelIntensity = 0.45f
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "tactical_two_tone",
                     Name = "Tactical Two-Tone",
                     Category = CamoCategory.Military,
@@ -418,6 +446,12 @@ namespace MasteryCamo.Client
                 string p1 = NormalizeRelPath(existing.Layer1?.TexturePath);
                 if (!string.IsNullOrEmpty(p1))
                     existingTexturePaths.Add(p1);
+                string p2 = NormalizeRelPath(existing.Layer2?.TexturePath);
+                if (!string.IsNullOrEmpty(p2))
+                    existingTexturePaths.Add(p2);
+                string p3 = NormalizeRelPath(existing.Layer3?.TexturePath);
+                if (!string.IsNullOrEmpty(p3))
+                    existingTexturePaths.Add(p3);
                 string pt = NormalizeRelPath(existing.ThumbnailPath);
                 if (!string.IsNullOrEmpty(pt))
                     existingTexturePaths.Add(pt);
