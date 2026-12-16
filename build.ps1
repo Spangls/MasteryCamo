@@ -18,6 +18,13 @@ try {
         Copy-Item -Path (Join-Path $sampleCamosDir '*') -Destination $stageCamosTexDir -Force
     }
 
+    $shaderBundle = Join-Path $PSScriptRoot 'Assets/Bundles/masterycamo_shaders.bundle'
+    if (Test-Path -LiteralPath $shaderBundle) {
+        $stageBundlesDir = Join-Path $stageDir 'bundles'
+        New-Item -ItemType Directory -Force -Path $stageBundlesDir | Out-Null
+        Copy-Item -LiteralPath $shaderBundle -Destination $stageBundlesDir -Force
+    }
+
     Write-Output "Built and staged MasteryCamo.Client.dll to $stageDir"
 } finally {
     Pop-Location

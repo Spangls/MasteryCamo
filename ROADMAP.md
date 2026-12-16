@@ -26,7 +26,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - Debug tools in preview UI: "Dump `_MainTex` PNGs" for inspected weapon attachments and "Hot-Reload Masks & Presets".
 - **Done when:** Placeholder camo renders on `MCX-SPEAR` in preview and in-raid, survives reload without leaking onto loose mags or bots, and dumps clean UV PNGs for mask painting.
 
-## Step 3: Unity `2022.3.43f1` Project & Dark Matter Uber-Shader
+## Step 3: Unity `2022.3.43f1` Project & Dark Matter Uber-Shader (Implemented & Compiled - Ready for Step 4 Integration)
 - **Needs Unity?** Yes (`Unity 2022.3.43f1` installed by user).
 - **Goal:** Compile the single reusable `.bundle` containing the Deferred-friendly mastery uber-shader.
 - **Deliverables:**

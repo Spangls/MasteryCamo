@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MasteryUberCamo_Default
+  m_Shader: {fileID: 4800000, guid: e0c9cb975b4eb364a908abf1b6f023b1, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BumpMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Layer1Tex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Layer2Tex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Layer3Tex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NoiseTex:
+        m_Texture: {fileID: 2800000, guid: 2ab505e652a82d244ae255419962be87, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VeinTex:
+        m_Texture: {fileID: 2800000, guid: 769603d2ca249914a97d88e412371763, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ZoneMaskTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BumpScale: 1
+    - _FallbackLayer: 1
+    - _FresnelIntensity: 1.15
+    - _FresnelPower: 2.6
+    - _GlobalTextureScale: 1
+    - _Layer1EmissionIntensity: 0
+    - _Layer1Metallic: 0.45
+    - _Layer1Smoothness: 0.65
+    - _Layer1UseTex: 0
+    - _Layer2EmissionIntensity: 0
+    - _Layer2Metallic: 0.65
+    - _Layer2Smoothness: 0.55
+    - _Layer2UseTex: 0
+    - _Layer3EmissionIntensity: 0
+    - _Layer3Metallic: 0.85
+    - _Layer3Smoothness: 0.82
+    - _Layer3UseTex: 0
+    - _MasteryMode: 0
+    - _OriginalDetailStrength: 0.55
+    - _OriginalGlossStrength: 0.65
+    - _ParallaxDepth: 0.035
+    - _ProjectionMode: 0
+    - _ReactiveLevel: 0
+    - _SparkleIntensity: 0.45
+    - _TriplanarScale: 4
+    - _UseWeaponSpace: 0
+    - _UseZoneMask: 0
+    - _VeinIntensity: 1.45
+    - _VeinSharpness: 4
+    m_Colors:
+    - _FresnelColor: {r: 0.11999995, g: 0.88, b: 1, a: 1}
+    - _Layer1Color: {r: 0.34999996, g: 0.11999995, b: 0.65, a: 1}
+    - _Layer1Emission: {r: 0, g: 0, b: 0, a: 1}
+    - _Layer1Tiling: {r: 1, g: 1, b: 0, a: 0}
+    - _Layer2Color: {r: 0.15999997, g: 0.15999997, b: 0.19999996, a: 1}
+    - _Layer2Emission: {r: 0, g: 0, b: 0, a: 1}
+    - _Layer2Tiling: {r: 1, g: 1, b: 0, a: 0}
+    - _Layer3Color: {r: 0.14999998, g: 0.85, b: 0.97999996, a: 1}
+    - _Layer3Emission: {r: 0, g: 0, b: 0, a: 1}
+    - _Layer3Tiling: {r: 1, g: 1, b: 0, a: 0}
+    - _MasteryColorDeep: {r: 0.04, g: 0.01, b: 0.11999995, a: 1}
+    - _MasteryColorHigh: {r: 0.92, g: 0.17999998, b: 0.97999996, a: 1}
+    - _MasteryColorMid: {r: 0.35999998, g: 0.059999965, b: 0.72, a: 1}
+    - _MasteryTargetMask: {r: 1, g: 0, b: 0, a: 0}
+    - _ScrollParams: {r: 0.06, g: 0.04, b: -0.04, a: 0.07}
+    - _VeinColor: {r: 0.78, g: 0.27999997, b: 1, a: 1}
+  m_BuildTextureStacks: []
