@@ -45,6 +45,7 @@ namespace MasteryCamo.Client
         private int _selectedStickerSlot;
         private string _debugStatus = string.Empty;
         private Vector2 _camoScrollPos;
+        private float _camoCullTop;
         private Vector2 _stickerScrollPos;
 
         private bool _isDraggingSticker;
@@ -340,7 +341,8 @@ namespace MasteryCamo.Client
                 string term = _searchTrimmed(_camoSearchQuery);
                 query = query.Where(p =>
                     (p.Name != null && p.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                    (p.Id != null && p.Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
+                    (p.Id != null && p.Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(p.SourcePack) && p.SourcePack.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
             }
 
             return query.ToList();
@@ -364,6 +366,8 @@ namespace MasteryCamo.Client
             bool mouseInViewport = viewRect.Contains(Event.current.mousePosition);
 
             _camoScrollPos = GUI.BeginScrollView(viewRect, _camoScrollPos, contentRect);
+            if (Event.current.type == EventType.Layout)
+                _camoCullTop = _camoScrollPos.y;
 
             if (presets.Count == 0)
             {
@@ -371,11 +375,16 @@ namespace MasteryCamo.Client
             }
             else
             {
+                float visibleMinY = _camoCullTop - tileSize;
+                float visibleMaxY = _camoCullTop + viewRect.height + tileSize;
+
                 for (int i = 0; i < presets.Count; i++)
                 {
                     int col = i % columns;
                     int row = i / columns;
                     var tileRect = new Rect(col * (tileSize + spacing), row * (tileSize + spacing), tileSize, tileSize);
+                    if (tileRect.yMax < visibleMinY || tileRect.y > visibleMaxY)
+                        continue;
 
                     CamoPreset preset = presets[i];
                     bool isSelected = string.Equals(preset.Id, activePresetId, StringComparison.OrdinalIgnoreCase);
@@ -418,11 +427,12 @@ namespace MasteryCamo.Client
 
                     if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
                     {
+                        string packSuffix = string.IsNullOrEmpty(preset.SourcePack) ? string.Empty : $" / {preset.SourcePack}";
                         string desc = string.IsNullOrWhiteSpace(preset.Description) ? string.Empty : $"\n{preset.Description}";
                         string lockLine = !string.IsNullOrEmpty(unlock.TooltipDetail)
                             ? (unlock.IsUnlocked ? $"\n[Открыто] {unlock.TooltipDetail}" : $"\n[ЗАКРЫТО] {unlock.TooltipDetail}")
                             : string.Empty;
-                        hoveredTooltip = $"{preset.Name} [{preset.Category}]{desc}{lockLine}";
+                        hoveredTooltip = $"{preset.Name} [{preset.Category}{packSuffix}]{desc}{lockLine}";
                     }
                 }
             }

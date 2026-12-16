@@ -96,6 +96,7 @@ namespace MasteryCamo.Client
         public string PreviewColorHex { get; set; } = "#444444";
         public string PreviewAccentHex { get; set; } = "#888888";
         public string ThumbnailPath { get; set; } = string.Empty;
+        public string SourcePack { get; set; } = string.Empty;
         public float OriginalDetailStrength { get; set; } = 0.55f;
         public float OriginalGlossStrength { get; set; } = 0.65f;
         public int ProjectionMode { get; set; }

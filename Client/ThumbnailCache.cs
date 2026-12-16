@@ -27,6 +27,16 @@ namespace MasteryCamo.Client
             return (string.IsNullOrEmpty(clean) ? "unnamed" : clean) + ".mcthumb";
         }
 
+        public static bool IsCacheFresh(string sourcePath, string cachePath)
+        {
+            if (string.IsNullOrEmpty(sourcePath) || string.IsNullOrEmpty(cachePath))
+                return false;
+
+            return File.Exists(cachePath) &&
+                   File.Exists(sourcePath) &&
+                   File.GetLastWriteTimeUtc(cachePath) >= File.GetLastWriteTimeUtc(sourcePath);
+        }
+
         public static Texture2D LoadOrCreateThumbnail(
             string sourcePath,
             string cachePath,

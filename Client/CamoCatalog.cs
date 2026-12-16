@@ -17,6 +17,9 @@ namespace MasteryCamo.Client
         private readonly List<CamoPreset> _presets = new List<CamoPreset>();
         private readonly Dictionary<string, CamoPreset> _byId = new Dictionary<string, CamoPreset>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Texture2D> _thumbnails = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+        private int _lastThumbFrame = -1;
+        private int _thumbBuildsThisFrame;
+        private int _thumbCacheReadsThisFrame;
 
         public IReadOnlyList<CamoPreset> Presets => _presets;
         public int ReloadGeneration { get; private set; }
@@ -59,16 +62,22 @@ namespace MasteryCamo.Client
                     }
                 }
 
+                LoadTexturePresetsFromDisk();
+
                 _presets.AddRange(_byId.Values
                     .OrderBy(p => p.Category)
                     .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase));
 
                 var validCacheFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var preset in _presets)
-                    _thumbnails[preset.Id] = BuildThumbnail(preset, validCacheFiles);
+                foreach (CamoPreset preset in _presets)
+                {
+                    string texPath = ResolvePresetTexturePath(preset);
+                    if (!string.IsNullOrEmpty(texPath))
+                        validCacheFiles.Add(Path.GetFullPath(Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id))));
+                }
 
                 int pruned = ThumbnailCache.PruneOrphans(_thumbCacheDir, validCacheFiles, _logger);
-                _logger.LogInfo($"Loaded {_presets.Count} camo presets from '{_camosDir}' (pruned {pruned} orphan camo thumbs).");
+                _logger.LogInfo($"Loaded {_presets.Count} camo presets (pruned {pruned} orphan camo thumbs; UI thumbs load on demand).");
             }
             catch (Exception ex)
             {
@@ -89,7 +98,49 @@ namespace MasteryCamo.Client
             if (string.IsNullOrEmpty(presetId))
                 return null;
 
-            return _thumbnails.TryGetValue(presetId, out var tex) ? tex : null;
+            if (_thumbnails.TryGetValue(presetId, out Texture2D cached))
+                return cached;
+
+            CamoPreset preset = FindById(presetId);
+            if (preset == null)
+                return null;
+
+            string texPath = ResolvePresetTexturePath(preset);
+            if (string.IsNullOrEmpty(texPath) || !File.Exists(texPath))
+            {
+                Texture2D grad = CreateGradientThumbnail(preset.PreviewColorHex, preset.PreviewAccentHex);
+                _thumbnails[preset.Id] = grad;
+                return grad;
+            }
+
+            int frame = Time.frameCount;
+            if (frame != _lastThumbFrame)
+            {
+                _lastThumbFrame = frame;
+                _thumbBuildsThisFrame = 0;
+                _thumbCacheReadsThisFrame = 0;
+            }
+
+            string cachePath = Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id));
+            bool fresh = ThumbnailCache.IsCacheFresh(texPath, cachePath);
+
+            if (fresh)
+            {
+                if (_thumbCacheReadsThisFrame >= 16)
+                    return null;
+                _thumbCacheReadsThisFrame++;
+            }
+            else
+            {
+                if (_thumbBuildsThisFrame >= 4)
+                    return null;
+                _thumbBuildsThisFrame++;
+            }
+
+            Texture2D thumb = ThumbnailCache.LoadOrCreateThumbnail(texPath, cachePath, centerCropSquare: true, _logger)
+                              ?? CreateGradientThumbnail(preset.PreviewColorHex, preset.PreviewAccentHex);
+            _thumbnails[preset.Id] = thumb;
+            return thumb;
         }
 
         public void Dispose()
@@ -332,8 +383,6 @@ namespace MasteryCamo.Client
                 }
             };
 
-            AddLocalTextureSamples(defaults);
-
             foreach (var preset in defaults)
             {
                 string path = Path.Combine(_camosDir, preset.Id + ".json");
@@ -357,43 +406,121 @@ namespace MasteryCamo.Client
             }
         }
 
-        private void AddLocalTextureSamples(List<CamoPreset> target)
+        private void LoadTexturePresetsFromDisk()
         {
             string localCamosDir = Path.Combine(_pluginDir, "textures", "camos");
             if (!Directory.Exists(localCamosDir))
                 return;
 
-            var images = Directory.GetFiles(localCamosDir, "*.*", SearchOption.TopDirectoryOnly)
-                .Where(p => p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
+            var existingTexturePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (CamoPreset existing in _byId.Values)
+            {
+                string p1 = NormalizeRelPath(existing.Layer1?.TexturePath);
+                if (!string.IsNullOrEmpty(p1))
+                    existingTexturePaths.Add(p1);
+                string pt = NormalizeRelPath(existing.ThumbnailPath);
+                if (!string.IsNullOrEmpty(pt))
+                    existingTexturePaths.Add(pt);
+            }
+
+            string[] images = Directory.GetFiles(localCamosDir, "*.*", SearchOption.AllDirectories)
+                .Where(p => p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                            p.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                            p.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
             foreach (string file in images)
             {
+                string relUnderTextures = MakeRelativeNormalized(_pluginDir, file).Replace('\\', '/');
+                if (existingTexturePaths.Contains(relUnderTextures))
+                    continue;
+
                 string baseName = Path.GetFileNameWithoutExtension(file);
                 string fileName = Path.GetFileName(file);
-                string relPath = "textures/camos/" + fileName;
-                bool isSpecial = baseName.IndexOf("red_digital", StringComparison.OrdinalIgnoreCase) >= 0;
+                string parentDirName = Path.GetFileName(Path.GetDirectoryName(file) ?? string.Empty);
+                string folderName = (string.Equals(parentDirName, "camos", StringComparison.OrdinalIgnoreCase) ||
+                                     string.Equals(parentDirName, "pack", StringComparison.OrdinalIgnoreCase))
+                    ? string.Empty
+                    : parentDirName;
 
-                target.Add(new CamoPreset
+                string id = SanitizeId(baseName);
+                if (string.IsNullOrEmpty(id))
+                    id = SanitizeId(folderName + "_" + fileName.GetHashCode());
+                if (_byId.ContainsKey(id))
+                {
+                    if (!string.IsNullOrEmpty(folderName))
+                        id = SanitizeId(folderName + "_" + baseName);
+                    if (_byId.ContainsKey(id))
+                        continue;
+                }
+
+                CamoCategory category = InferCategory(folderName, baseName);
+                string descPack = string.IsNullOrEmpty(folderName) ? fileName : $"{folderName} / {fileName}";
+
+                _byId[id] = new CamoPreset
                 {
                     PresetSchemaVersion = CurrentPresetSchemaVersion,
-                    Id = SanitizeId(baseName),
+                    Id = id,
                     Name = FormatDisplayName(baseName),
-                    Category = isSpecial ? CamoCategory.Special : CamoCategory.Military,
-                    Description = $"Local texture preset ({fileName}).",
+                    Category = category,
+                    SourcePack = folderName,
+                    Description = $"Texture camo ({descPack}).",
                     PreviewColorHex = "#3B4A42",
                     PreviewAccentHex = "#90A498",
-                    ThumbnailPath = relPath,
+                    ThumbnailPath = relUnderTextures,
                     OriginalDetailStrength = 0.60f,
                     OriginalGlossStrength = 0.70f,
                     ProjectionMode = 0,
                     TriplanarScale = 4.0f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = relPath, Metallic = 0.15f, Smoothness = 0.42f, Tiling = 1.0f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#D2D5DC", TexturePath = relPath, Metallic = 0.25f, Smoothness = 0.38f, Tiling = 1.0f },
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = relUnderTextures, Metallic = 0.15f, Smoothness = 0.42f, Tiling = 1.0f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#D2D5DC", TexturePath = relUnderTextures, Metallic = 0.25f, Smoothness = 0.38f, Tiling = 1.0f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#52565E", Metallic = 0.55f, Smoothness = 0.48f }
-                });
+                };
             }
+        }
+
+        private static CamoCategory InferCategory(string folderName, string baseName)
+        {
+            if (string.Equals(folderName, "Colors", StringComparison.OrdinalIgnoreCase))
+                return CamoCategory.Solid;
+
+            if (baseName.IndexOf("red_digital", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                string.Equals(folderName, "Modern Premium", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(folderName, "Animal", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(folderName, "Robot", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(folderName, "ChampionOfLight", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(folderName, "EFT Arena", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(folderName, "Custom", StringComparison.OrdinalIgnoreCase) ||
+                folderName.IndexOf("Special", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                folderName.IndexOf("Rare", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return CamoCategory.Special;
+            }
+
+            return CamoCategory.Military;
+        }
+
+        private static string NormalizeRelPath(string raw)
+        {
+            return string.IsNullOrWhiteSpace(raw) ? string.Empty : raw.Trim().Replace('\\', '/');
+        }
+
+        private static string MakeRelativeNormalized(string rootDir, string filePath)
+        {
+            string fullRoot = Path.GetFullPath(rootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string fullFile = Path.GetFullPath(filePath);
+            if (fullFile.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+                return fullFile.Substring(fullRoot.Length);
+            return Path.GetFileName(fullFile);
+        }
+
+        private string ResolvePresetTexturePath(CamoPreset preset)
+        {
+            string texPath = ResolvePath(preset.ThumbnailPath);
+            if (string.IsNullOrEmpty(texPath))
+                texPath = ResolvePath(preset.Layer1?.TexturePath);
+            return texPath;
         }
 
         private static string FormatDisplayName(string rawName)
@@ -408,25 +535,6 @@ namespace MasteryCamo.Client
                     parts[i] = char.ToUpperInvariant(word[0]) + word.Substring(1);
             }
             return string.Join(" ", parts);
-        }
-
-        private Texture2D BuildThumbnail(CamoPreset preset, HashSet<string> validCacheFiles)
-        {
-            string texPath = ResolvePath(preset.ThumbnailPath);
-            if (string.IsNullOrEmpty(texPath))
-                texPath = ResolvePath(preset.Layer1?.TexturePath);
-
-            if (!string.IsNullOrEmpty(texPath) && File.Exists(texPath))
-            {
-                string cachePath = Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id));
-                validCacheFiles?.Add(Path.GetFullPath(cachePath));
-
-                Texture2D cached = ThumbnailCache.LoadOrCreateThumbnail(texPath, cachePath, centerCropSquare: true, _logger);
-                if (cached != null)
-                    return cached;
-            }
-
-            return CreateGradientThumbnail(preset.PreviewColorHex, preset.PreviewAccentHex);
         }
 
         private string ResolvePath(string rawPath)
