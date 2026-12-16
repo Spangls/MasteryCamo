@@ -45,7 +45,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - Pilot RGB masks for `MCX-SPEAR` core parts + 3-4 popular attachments (mag, foregrip, optic).
 - **Done when:** `MCX-SPEAR` renders crisp multi-layer Dark Matter and other starter presets in preview and raid with stock details (rails, screws, lenses) preserved.
 
-## Step 5: Stash Icons, Category Toggles & EFT Lighting Polish
+## Step 5: Stash Icons, Category Toggles & EFT Lighting Polish (Implemented - Pending In-Game Test)
 - **Needs Unity?** Only if lighting/NVG adjustments require shader tweaks.
 - **Goal:** Make painted weapons look complete in inventory and under all EFT lighting conditions.
 - **Deliverables:**

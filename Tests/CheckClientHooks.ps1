@@ -115,6 +115,14 @@ Assert-Method $rain 'UpdateValues' 0
 Assert-Method $rain 'OnDisable' 0
 Assert-Field $rain '_renderer'
 
+# Step 5 hooks
+$ih = Assert-Type 'IconsHash'
+Assert-Method $ih 'GetItemHash' 1
+Assert-Method $ih 'HashForItem' 1
+
+$itemType = Assert-Type 'EFT.InventoryLogic.Item'
+Assert-Method $itemType 'RaiseRefreshEvent' 2
+
 # Built plugin verification
 $pluginType = $plugin.MainModule.GetType('MasteryCamo.Client.Plugin')
 if (-not $pluginType) { throw 'Missing MasteryCamo.Client.Plugin in built DLL' }
@@ -122,6 +130,6 @@ $hasBepInPlugin = $pluginType.CustomAttributes | Where-Object { $_.AttributeType
 if (-not $hasBepInPlugin) { throw 'MasteryCamo.Client.Plugin is missing [BepInPlugin] attribute' }
 
 $patchCount = ($plugin.MainModule.Types | Where-Object { $_.BaseType -and $_.BaseType.Name -eq 'ModulePatch' }).Count
-if ($patchCount -lt 17) { throw "Expected at least 17 ModulePatch classes, found $patchCount" }
+if ($patchCount -lt 19) { throw "Expected at least 19 ModulePatch classes, found $patchCount" }
 
 Write-Output "CheckClientHooks OK: verified all EFT 0.16.9 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."

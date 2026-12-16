@@ -18,6 +18,7 @@ namespace MasteryCamo.Client
         private readonly Dictionary<string, Texture2D> _thumbnails = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyList<CamoPreset> Presets => _presets;
+        public int ReloadGeneration { get; private set; }
 
         public CamoCatalog(string pluginDir, ManualLogSource logger)
         {
@@ -28,6 +29,7 @@ namespace MasteryCamo.Client
 
         public void Reload()
         {
+            ReloadGeneration++;
             DisposeTextures();
             _presets.Clear();
             _byId.Clear();

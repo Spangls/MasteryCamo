@@ -39,6 +39,8 @@ namespace MasteryCamo.Client
             new RainCondensatorOnEnablePatch().Enable();
             new RainCondensatorUpdateValuesPatch().Enable();
             new RainCondensatorOnDisablePatch().Enable();
+            new IconsHashGetItemHashPatch().Enable();
+            new IconsHashHashForItemPatch().Enable();
         }
     }
 
@@ -363,6 +365,52 @@ namespace MasteryCamo.Client
         private static bool Prefix(Renderer ____renderer)
         {
             return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+        }
+    }
+
+    internal static class IconHashHelper
+    {
+        public static void MixWeaponCamoHash(Item item, ref int hash)
+        {
+            if (!(item is Weapon))
+                return;
+
+            Plugin plugin = Plugin.Instance;
+            if (plugin?.Materials == null || plugin.Store == null || plugin.Catalog == null)
+                return;
+
+            string weaponId = plugin.Materials.ResolveOriginalWeaponId(item.Id);
+            int mix = plugin.Store.ComputeIconHashMix(weaponId, plugin.Catalog.ReloadGeneration);
+            if (mix != 0)
+                hash = unchecked(hash * 397 ^ mix);
+        }
+    }
+
+    internal sealed class IconsHashGetItemHashPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(IconsHash), nameof(IconsHash.GetItemHash), new[] { typeof(Item) });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(Item item, ref int __result)
+        {
+            IconHashHelper.MixWeaponCamoHash(item, ref __result);
+        }
+    }
+
+    internal sealed class IconsHashHashForItemPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(IconsHash), nameof(IconsHash.HashForItem), new[] { typeof(Item) });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(Item item, ref int __result)
+        {
+            IconHashHelper.MixWeaponCamoHash(item, ref __result);
         }
     }
 }

@@ -87,5 +87,42 @@ namespace MasteryCamo.Client
             Save();
             return true;
         }
+
+        public int ComputeIconHashMix(string weaponId, int reloadGeneration)
+        {
+            WeaponCamoAssignment a = Get(weaponId);
+            if (a == null || string.IsNullOrEmpty(a.PresetId))
+                return 0;
+
+            unchecked
+            {
+                uint hash = 2166136261u;
+                for (int i = 0; i < a.PresetId.Length; i++)
+                {
+                    hash ^= char.ToLowerInvariant(a.PresetId[i]);
+                    hash *= 16777619u;
+                }
+
+                uint flags = (a.PaintOptics ? 1u : 0u)
+                           | (a.PaintMuzzles ? 2u : 0u)
+                           | (a.PaintMagazines ? 4u : 0u)
+                           | (a.PaintTactical ? 8u : 0u);
+                hash = (hash ^ flags) * 16777619u;
+
+                float clampedScale = a.TextureScale > 0.05f ? a.TextureScale : 1.0f;
+                uint scaleInt = (uint)Math.Round(clampedScale * 100.0);
+                hash = (hash ^ scaleInt) * 16777619u;
+
+                ulong ticks = (ulong)a.UpdatedUtcTicks;
+                hash = (hash ^ (uint)(ticks & 0xFFFFFFFFUL)) * 16777619u;
+                hash = (hash ^ (uint)(ticks >> 32)) * 16777619u;
+
+                if (reloadGeneration > 1)
+                    hash = (hash ^ (uint)reloadGeneration) * 16777619u;
+
+                int result = (int)hash;
+                return result == 0 ? 1 : result;
+            }
+        }
     }
 }

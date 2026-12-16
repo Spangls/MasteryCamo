@@ -126,7 +126,10 @@ namespace MasteryCamo.Client
             if (GUILayout.Button("Сброс", GUILayout.Width(72f), GUILayout.Height(24f)))
             {
                 if (_store.Clear(weapon.Id))
+                {
+                    _session.MarkIconDirty();
                     _materials.RefreshActivePreview();
+                }
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
@@ -154,6 +157,7 @@ namespace MasteryCamo.Client
                 assignment.PaintMagazines = mags;
                 assignment.PaintTactical = tactical;
                 _store.Set(assignment);
+                _session.MarkIconDirty();
                 _materials.RefreshActivePreview();
             }
         }
@@ -178,6 +182,7 @@ namespace MasteryCamo.Client
             {
                 assignment.TextureScale = nextScale;
                 _store.Set(assignment);
+                _session.MarkIconDirty();
                 _materials.RefreshActivePreview();
             }
         }
@@ -300,6 +305,7 @@ namespace MasteryCamo.Client
             };
             existing.PresetId = preset.Id;
             _store.Set(existing);
+            _session.MarkIconDirty();
             _materials.RefreshActivePreview();
         }
 
@@ -310,6 +316,7 @@ namespace MasteryCamo.Client
             {
                 _catalog.Reload();
                 _materials.ClearTextureCache();
+                _session.MarkIconDirty();
                 _materials.RefreshActivePreview();
                 _debugStatus = $"Обновлено: {_catalog.Presets.Count} пресетов и маски.";
             }
