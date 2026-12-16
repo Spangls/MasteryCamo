@@ -1,44 +1,57 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
+using BepInEx;
 using BepInEx.Logging;
 using Newtonsoft.Json;
+using SPT.Common.Http;
 
 namespace MasteryCamo.Client
 {
     public sealed class CamoStore
     {
+        private const string RouteGet = "/masterycamo/assignments";
+        private const string RouteSet = "/masterycamo/assignments/set";
+        private const string RouteClear = "/masterycamo/assignments/clear";
+        private const string RouteImport = "/masterycamo/assignments/import";
+        private static readonly long SyncCooldownTicks = TimeSpan.FromSeconds(2).Ticks;
+
         private readonly string _filePath;
+        private readonly string _legacyFilePath;
         private readonly ManualLogSource _logger;
+        private readonly object _pushLock = new object();
+        private Task _pendingPush = Task.CompletedTask;
         private CamoStoreFile _data = new CamoStoreFile();
+        private long _lastSyncUtcTicks;
+        private bool _loggedSyncWarning;
+
+        public bool HasSyncedFromServer { get; private set; }
 
         public CamoStore(string pluginDir, ManualLogSource logger)
         {
-            _filePath = Path.Combine(pluginDir, "data", "assignments.json");
+            _filePath = Path.Combine(BepInEx.Paths.ConfigPath, "MasteryCamo", "assignments.json");
+            _legacyFilePath = Path.Combine(pluginDir, "data", "assignments.json");
             _logger = logger;
         }
 
         public void Load()
         {
-            try
+            if (TryReadStoreFile(_filePath, out CamoStoreFile loaded))
             {
-                if (!File.Exists(_filePath))
-                {
-                    _data = new CamoStoreFile();
-                    return;
-                }
+                _data = loaded;
+                return;
+            }
 
-                string json = File.ReadAllText(_filePath);
-                var parsed = JsonConvert.DeserializeObject<CamoStoreFile>(json);
-                _data = parsed ?? new CamoStoreFile();
-                if (_data.Weapons == null)
-                    _data.Weapons = new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
-            }
-            catch (Exception ex)
+            if (TryReadStoreFile(_legacyFilePath, out CamoStoreFile legacy))
             {
-                _logger.LogWarning($"Failed to load camo assignments from '{_filePath}': {ex.Message}");
-                _data = new CamoStoreFile();
+                _data = legacy;
+                Save();
+                _logger.LogInfo($"Migrated camo assignments from '{_legacyFilePath}' to '{_filePath}'.");
+                return;
             }
+
+            _data = new CamoStoreFile();
         }
 
         public void Save()
@@ -82,6 +95,9 @@ namespace MasteryCamo.Client
 
             SetMemoryOnly(assignment);
             Save();
+
+            string payload = JsonConvert.SerializeObject(new { Assignment = assignment });
+            EnqueueServerPush(RouteSet, payload);
         }
 
         public bool Clear(string weaponId)
@@ -93,7 +109,144 @@ namespace MasteryCamo.Client
                 return false;
 
             Save();
+
+            string payload = JsonConvert.SerializeObject(new { WeaponId = weaponId });
+            EnqueueServerPush(RouteClear, payload);
             return true;
+        }
+
+        public bool SyncFromServer(bool force = false)
+        {
+            if (string.IsNullOrEmpty(RequestHandler.SessionId))
+                return false;
+
+            long nowTicks = DateTime.UtcNow.Ticks;
+            if (!force && HasSyncedFromServer && (nowTicks - _lastSyncUtcTicks) < SyncCooldownTicks)
+                return false;
+
+            WaitForPendingPush(1500);
+
+            try
+            {
+                string response = RequestHandler.GetJson(RouteGet);
+                if (string.IsNullOrWhiteSpace(response))
+                    return false;
+
+                CamoStoreFile serverData = JsonConvert.DeserializeObject<CamoStoreFile>(response);
+                if (serverData == null)
+                    return false;
+
+                // One-time migration of existing local assignments to an empty server profile store.
+                if (!HasSyncedFromServer &&
+                    (serverData.Weapons == null || serverData.Weapons.Count == 0) &&
+                    _data.Weapons != null &&
+                    _data.Weapons.Count > 0)
+                {
+                    string importPayload = JsonConvert.SerializeObject(new { Weapons = _data.Weapons });
+                    string importResponse = RequestHandler.PostJson(RouteImport, importPayload);
+                    CamoStoreFile imported = !string.IsNullOrWhiteSpace(importResponse)
+                        ? JsonConvert.DeserializeObject<CamoStoreFile>(importResponse)
+                        : null;
+                    if (imported != null)
+                        serverData = imported;
+                }
+
+                serverData.Weapons = serverData.Weapons != null
+                    ? new Dictionary<string, WeaponCamoAssignment>(serverData.Weapons, StringComparer.Ordinal)
+                    : new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
+
+                _data = serverData;
+                HasSyncedFromServer = true;
+                _lastSyncUtcTicks = DateTime.UtcNow.Ticks;
+                _loggedSyncWarning = false;
+                Save();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (!_loggedSyncWarning)
+                {
+                    _loggedSyncWarning = true;
+                    _logger.LogWarning($"Failed to sync camo assignments from server: {ex.Message}");
+                }
+                return false;
+            }
+        }
+
+        private bool TryReadStoreFile(string path, out CamoStoreFile result)
+        {
+            result = null;
+            try
+            {
+                if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                    return false;
+
+                string json = File.ReadAllText(path);
+                CamoStoreFile parsed = JsonConvert.DeserializeObject<CamoStoreFile>(json);
+                if (parsed == null)
+                    return false;
+
+                if (parsed.Weapons == null)
+                    parsed.Weapons = new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
+                else
+                    parsed.Weapons = new Dictionary<string, WeaponCamoAssignment>(parsed.Weapons, StringComparer.Ordinal);
+
+                result = parsed;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to load camo assignments from '{path}': {ex.Message}");
+                return false;
+            }
+        }
+
+        private void EnqueueServerPush(string route, string jsonPayload)
+        {
+            if (string.IsNullOrEmpty(RequestHandler.SessionId))
+                return;
+
+            lock (_pushLock)
+            {
+                _pendingPush = _pendingPush.ContinueWith(_ => PushPayloadAsync(route, jsonPayload)).Unwrap();
+            }
+        }
+
+        private async Task PushPayloadAsync(string route, string jsonPayload)
+        {
+            try
+            {
+                await RequestHandler.PostJsonAsync(route, jsonPayload).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                if (!_loggedSyncWarning)
+                {
+                    _loggedSyncWarning = true;
+                    _logger.LogWarning($"Failed to push camo assignments to '{route}': {ex.Message}");
+                }
+            }
+        }
+
+        private void WaitForPendingPush(int timeoutMs)
+        {
+            Task pushTask;
+            lock (_pushLock)
+            {
+                pushTask = _pendingPush;
+            }
+
+            if (pushTask == null || pushTask.IsCompleted)
+                return;
+
+            try
+            {
+                pushTask.Wait(timeoutMs);
+            }
+            catch
+            {
+                // PushPayloadAsync handles logging.
+            }
         }
 
         private const uint IconHashVersionSalt = 4u;

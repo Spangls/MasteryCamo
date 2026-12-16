@@ -66,6 +66,7 @@ namespace MasteryCamo.Client
 
             Store = new CamoStore(PluginDir, Logger);
             Store.Load();
+            Store.SyncFromServer(force: true);
 
             Catalog = new CamoCatalog(PluginDir, Logger);
             Catalog.Reload();

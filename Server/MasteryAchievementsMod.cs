@@ -17,6 +17,7 @@ public sealed class MasteryAchievementsMod(
     LocaleTable localeTable,
     ImageRouter imageRouter,
     JsonUtil jsonUtil,
+    CamoAssignmentService assignmentService,
     ISptLogger<MasteryAchievementsMod> logger) : IOnLoad
 {
     private static readonly HashSet<string> ValidImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -33,6 +34,7 @@ public sealed class MasteryAchievementsMod(
         int registeredImages = RegisterImages(IoPath.Combine(dbDir, "images"));
         await RegisterLocalesAsync(IoPath.Combine(dbDir, "locales"), cancellationToken);
 
+        MailInsuranceRemapPatch.Enable(assignmentService, logger);
         logger.Info($"[MasteryCamo.Server] Loaded {addedAchievements} Mastery achievements and {registeredImages} icons.");
     }
 

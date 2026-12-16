@@ -47,6 +47,8 @@ namespace MasteryCamo.Client
             new GameWorldOnGameStartedPatch().Enable();
             new GameWorldDisposePatch().Enable();
             new PlayerOnBeenKilledByAggressorPatch().Enable();
+            new ChatScreenShowPatch().Enable();
+            new TransferItemsScreenShowPatch().Enable();
         }
     }
 
@@ -79,6 +81,9 @@ namespace MasteryCamo.Client
 
             if (!(itemContext.Item is Weapon weapon) || !AllowedViewTypes.Contains(itemContext.ViewType))
                 return;
+
+            if (Plugin.Instance?.Store != null && !Plugin.Instance.Store.HasSyncedFromServer)
+                Plugin.Instance.Store.SyncFromServer(force: false);
 
             var dynamicDict = __result._dynamicInteractions;
             if (dynamicDict == null)
@@ -559,6 +564,7 @@ namespace MasteryCamo.Client
         private static void Prefix()
         {
             Plugin.Instance?.Killstreaks?.ResetRaid();
+            Plugin.Instance?.Store?.SyncFromServer(force: false);
         }
     }
 
@@ -579,6 +585,37 @@ namespace MasteryCamo.Client
                 return;
 
             Plugin.Instance?.Killstreaks?.OnLocalPlayerKill(damageInfo.Weapon);
+        }
+    }
+
+    internal sealed class ChatScreenShowPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(EFT.UI.Chat.ChatScreen), nameof(EFT.UI.Chat.ChatScreen.Show));
+        }
+
+        [PatchPrefix]
+        private static void Prefix()
+        {
+            Plugin.Instance?.Store?.SyncFromServer(force: false);
+        }
+    }
+
+    internal sealed class TransferItemsScreenShowPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(
+                typeof(TransferItemsScreen),
+                nameof(TransferItemsScreen.Show),
+                new[] { typeof(TransferItemsScreen.TransferItemsScreenController) });
+        }
+
+        [PatchPrefix]
+        private static void Prefix()
+        {
+            Plugin.Instance?.Store?.SyncFromServer(force: true);
         }
     }
 }
