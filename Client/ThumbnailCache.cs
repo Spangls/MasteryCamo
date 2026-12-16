@@ -24,7 +24,7 @@ namespace MasteryCamo.Client
             }
 
             string clean = new string(chars).Trim('_');
-            return (string.IsNullOrEmpty(clean) ? "unnamed" : clean) + ".png";
+            return (string.IsNullOrEmpty(clean) ? "unnamed" : clean) + ".mcthumb";
         }
 
         public static Texture2D LoadOrCreateThumbnail(
@@ -77,7 +77,7 @@ namespace MasteryCamo.Client
             int removed = 0;
             try
             {
-                foreach (string file in Directory.GetFiles(cacheDir, "*.png", SearchOption.TopDirectoryOnly))
+                foreach (string file in Directory.GetFiles(cacheDir, "*.*", SearchOption.TopDirectoryOnly))
                 {
                     string normalized = Path.GetFullPath(file);
                     if (validFullPaths != null && validFullPaths.Contains(normalized))

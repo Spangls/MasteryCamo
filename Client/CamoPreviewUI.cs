@@ -463,11 +463,16 @@ namespace MasteryCamo.Client
             GUI.backgroundColor = prevBg;
 
             GUILayout.Space(2f);
+            StickerSlotConfig activeSlot = (assignment?.Stickers != null && _selectedStickerSlot < assignment.Stickers.Count)
+                ? assignment.Stickers[_selectedStickerSlot]
+                : null;
+            bool slotOccupied = activeSlot != null && !string.IsNullOrEmpty(activeSlot.StickerId);
+
             GUILayout.BeginHorizontal();
             GUI.backgroundColor = _session.IsStickerPickMode ? new Color(0.25f, 0.85f, 0.45f) : Color.white;
             string pickLabel = _session.IsStickerPickMode
-                ? "Клик/удержание ЛКМ: ВКЛ (ПКМ - выход)"
-                : "Разместить кликом / перетаскиванием";
+                ? "Клик/удержание: ВКЛ (ПКМ)"
+                : "Разместить кликом";
             if (GUILayout.Button(pickLabel, GUILayout.Height(24f)))
             {
                 _session.IsStickerPickMode = !_session.IsStickerPickMode;
@@ -475,24 +480,9 @@ namespace MasteryCamo.Client
                     _isDraggingSticker = false;
             }
             GUI.backgroundColor = prevBg;
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(3f);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Слева", GUILayout.Height(22f)))
-                PlaceSlotSideSnap(weapon, _selectedStickerSlot, StickerSide.Left);
-            if (GUILayout.Button("Справа", GUILayout.Height(22f)))
-                PlaceSlotSideSnap(weapon, _selectedStickerSlot, StickerSide.Right);
-            if (GUILayout.Button("Сверху", GUILayout.Height(22f)))
-                PlaceSlotSideSnap(weapon, _selectedStickerSlot, StickerSide.Top);
-
-            StickerSlotConfig activeSlot = (assignment?.Stickers != null && _selectedStickerSlot < assignment.Stickers.Count)
-                ? assignment.Stickers[_selectedStickerSlot]
-                : null;
-            bool slotOccupied = activeSlot != null && !string.IsNullOrEmpty(activeSlot.StickerId);
 
             GUI.enabled = slotOccupied;
-            if (GUILayout.Button("Убрать", GUILayout.Height(22f)))
+            if (GUILayout.Button("Убрать", GUILayout.Width(76f), GUILayout.Height(24f)))
                 ClearStickerSlot(weapon, _selectedStickerSlot);
             GUI.enabled = true;
             GUILayout.EndHorizontal();
@@ -911,36 +901,6 @@ namespace MasteryCamo.Client
                 slot.Depth = StickerPlacer.ComputeAutoDepth(_session.PreviewRootObject, new Vector3(slot.DirX, slot.DirY, slot.DirZ));
             }
 
-            _store.Set(assignment);
-            _session.MarkIconDirty();
-            _materials.UpdateStickersLive(weapon);
-        }
-
-        private void PlaceSlotSideSnap(Weapon weapon, int slotIndex, StickerSide side)
-        {
-            if (weapon == null)
-                return;
-
-            FlushPendingCommit();
-            _isDraggingSticker = false;
-            _session.IsStickerPickMode = false;
-
-            WeaponCamoAssignment assignment = GetOrCreateAssignment(weapon);
-            StickerSlotConfig slot = EnsureStickerSlot(assignment, slotIndex);
-
-            if (string.IsNullOrEmpty(slot.StickerId))
-            {
-                StickerInfo fallback = _stickerCatalog != null && _stickerCatalog.Stickers.Count > 0 ? _stickerCatalog.Stickers[0] : null;
-                if (fallback == null)
-                {
-                    _debugStatus = "Нет загруженных наклеек в textures/stickers.";
-                    return;
-                }
-                slot.StickerId = fallback.Id;
-            }
-
-            StickerPlacer.ComputeSideSnap(_session, side, out Vector3 pos, out Vector3 normal, out Vector3 upHint);
-            ApplyPlacement(slot, pos, normal, upHint, _session.PreviewRootObject);
             _store.Set(assignment);
             _session.MarkIconDirty();
             _materials.UpdateStickersLive(weapon);
