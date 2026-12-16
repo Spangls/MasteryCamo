@@ -18,6 +18,13 @@ namespace MasteryCamo.Client
             public List<Material> OwnedInstances;
         }
 
+        private sealed class LiveWeaponEntry
+        {
+            public GameObject RootObj;
+            public Weapon Weapon;
+            public string RootWeaponId;
+        }
+
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         private static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
@@ -99,6 +106,7 @@ namespace MasteryCamo.Client
         private readonly Dictionary<int, string> _weaponRootByPoolId = new Dictionary<int, string>();
         private readonly Dictionary<string, Texture2D> _layerTextures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Texture2D> _zoneMasks = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<int, LiveWeaponEntry> _liveWeapons = new Dictionary<int, LiveWeaponEntry>();
         private Texture2D _whiteFallbackTex;
 
         public CamoMaterialManager(
@@ -178,6 +186,13 @@ namespace MasteryCamo.Client
                 return;
 
             string rootWeaponId = ResolveOriginalWeaponId(weapon.Id);
+            _liveWeapons[weaponRootObj.GetInstanceID()] = new LiveWeaponEntry
+            {
+                RootObj = weaponRootObj,
+                Weapon = weapon,
+                RootWeaponId = rootWeaponId
+            };
+
             AssetPoolObject rootPool = weaponRootObj.GetComponent<AssetPoolObject>() ?? weaponRootObj.GetComponentInChildren<AssetPoolObject>(true);
             if (rootPool != null)
                 _weaponRootByPoolId[rootPool.GetInstanceID()] = rootWeaponId;
@@ -263,6 +278,7 @@ namespace MasteryCamo.Client
 
             int poolId = poolObj.GetInstanceID();
             _weaponRootByPoolId.Remove(poolId);
+            _liveWeapons.Remove(poolObj.gameObject.GetInstanceID());
 
             if (_renderersByPoolId.TryGetValue(poolId, out List<int> rendererIds))
             {
@@ -285,7 +301,41 @@ namespace MasteryCamo.Client
 
         public void RefreshActivePreview()
         {
-            if (_session.IsOpen && _session.PreviewRootObject != null && _session.CurrentWeapon != null)
+            bool refreshedPreview = false;
+            if (_session.IsOpen && _session.CurrentWeapon != null)
+            {
+                string targetRootId = ResolveOriginalWeaponId(_session.CurrentWeapon.Id);
+                int previewId = _session.PreviewRootObject != null ? _session.PreviewRootObject.GetInstanceID() : 0;
+
+                var staleIds = new List<int>();
+                var matching = new List<LiveWeaponEntry>();
+
+                foreach (var kvp in _liveWeapons)
+                {
+                    if (kvp.Value.RootObj == null)
+                    {
+                        staleIds.Add(kvp.Key);
+                        continue;
+                    }
+
+                    if (string.Equals(kvp.Value.RootWeaponId, targetRootId, StringComparison.Ordinal))
+                        matching.Add(kvp.Value);
+                }
+
+                for (int i = 0; i < staleIds.Count; i++)
+                    _liveWeapons.Remove(staleIds[i]);
+
+                for (int i = 0; i < matching.Count; i++)
+                {
+                    LiveWeaponEntry entry = matching[i];
+                    bool isPreviewObj = previewId != 0 && entry.RootObj.GetInstanceID() == previewId;
+                    if (isPreviewObj)
+                        refreshedPreview = true;
+                    ApplyToWeaponObject(entry.RootObj, entry.Weapon, isPreview: isPreviewObj);
+                }
+            }
+
+            if (!refreshedPreview && _session.IsOpen && _session.PreviewRootObject != null && _session.CurrentWeapon != null)
                 ApplyToWeaponObject(_session.PreviewRootObject, _session.CurrentWeapon, isPreview: true);
         }
 
@@ -314,6 +364,7 @@ namespace MasteryCamo.Client
 
             _renderersByPoolId.Clear();
             _weaponRootByPoolId.Clear();
+            _liveWeapons.Clear();
             _clonedToOriginalId.Clear();
             ClearTextureCache();
             if (_whiteFallbackTex != null)

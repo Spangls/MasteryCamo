@@ -41,6 +41,7 @@ namespace MasteryCamo.Client
             new RainCondensatorOnDisablePatch().Enable();
             new IconsHashGetItemHashPatch().Enable();
             new IconsHashHashForItemPatch().Enable();
+            new ShaderReplacerReplacePatch().Enable();
         }
     }
 
@@ -411,6 +412,39 @@ namespace MasteryCamo.Client
         private static void Postfix(Item item, ref int __result)
         {
             IconHashHelper.MixWeaponCamoHash(item, ref __result);
+        }
+    }
+
+    internal sealed class ShaderReplacerReplacePatch : ModulePatch
+    {
+        private const string UberShaderName = "MasteryCamo/UberWeaponCamo";
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ShaderReplacer), nameof(ShaderReplacer.Replace), new[] { typeof(GameObject) });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(ShaderReplacer __instance)
+        {
+            if (__instance?._replacedShaders == null)
+                return;
+
+            for (int i = __instance._replacedShaders.Count - 1; i >= 0; i--)
+            {
+                ShaderReplacer.MaterialPath entry = __instance._replacedShaders[i];
+                if (entry.OriginalShader == null || !string.Equals(entry.OriginalShader.name, UberShaderName, StringComparison.Ordinal))
+                    continue;
+
+                if (entry.Renderer != null)
+                {
+                    Material[] mats = entry.Renderer.sharedMaterials;
+                    if (mats != null && entry.MaterialIndex >= 0 && entry.MaterialIndex < mats.Length && mats[entry.MaterialIndex] != null)
+                        mats[entry.MaterialIndex].shader = entry.OriginalShader;
+                }
+
+                __instance._replacedShaders.RemoveAt(i);
+            }
         }
     }
 }

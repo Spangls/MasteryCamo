@@ -88,6 +88,8 @@ namespace MasteryCamo.Client
             return true;
         }
 
+        private const uint IconHashVersionSalt = 2u;
+
         public int ComputeIconHashMix(string weaponId, int reloadGeneration)
         {
             WeaponCamoAssignment a = Get(weaponId);
@@ -97,6 +99,7 @@ namespace MasteryCamo.Client
             unchecked
             {
                 uint hash = 2166136261u;
+                hash = (hash ^ IconHashVersionSalt) * 16777619u;
                 for (int i = 0; i < a.PresetId.Length; i++)
                 {
                     hash ^= char.ToLowerInvariant(a.PresetId[i]);

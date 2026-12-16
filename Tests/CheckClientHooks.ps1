@@ -123,6 +123,15 @@ Assert-Method $ih 'HashForItem' 1
 $itemType = Assert-Type 'EFT.InventoryLogic.Item'
 Assert-Method $itemType 'RaiseRefreshEvent' 2
 
+$sr = Assert-Type 'ShaderReplacer'
+Assert-Method $sr 'Replace' 1
+Assert-Field $sr '_replacedShaders'
+$srPath = $sr.NestedTypes | Where-Object { $_.Name -eq 'MaterialPath' } | Select-Object -First 1
+if (-not $srPath) { throw 'Missing nested type ShaderReplacer/MaterialPath' }
+Assert-Field $srPath 'Renderer'
+Assert-Field $srPath 'MaterialIndex'
+Assert-Field $srPath 'OriginalShader'
+
 # Built plugin verification
 $pluginType = $plugin.MainModule.GetType('MasteryCamo.Client.Plugin')
 if (-not $pluginType) { throw 'Missing MasteryCamo.Client.Plugin in built DLL' }
@@ -130,6 +139,6 @@ $hasBepInPlugin = $pluginType.CustomAttributes | Where-Object { $_.AttributeType
 if (-not $hasBepInPlugin) { throw 'MasteryCamo.Client.Plugin is missing [BepInPlugin] attribute' }
 
 $patchCount = ($plugin.MainModule.Types | Where-Object { $_.BaseType -and $_.BaseType.Name -eq 'ModulePatch' }).Count
-if ($patchCount -lt 19) { throw "Expected at least 19 ModulePatch classes, found $patchCount" }
+if ($patchCount -lt 20) { throw "Expected at least 20 ModulePatch classes, found $patchCount" }
 
 Write-Output "CheckClientHooks OK: verified all EFT 0.16.9 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."
