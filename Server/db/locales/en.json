@@ -1,12 +1,26 @@
 {
   "6a7b8c9d0000000000000001 Name": "Mastery: Gold",
-  "6a7b8c9d0000000000000001 Description": "Eliminate 10 enemies. Unlocks the Gold camo in MasteryCamo.",
+  "6a7b8c9d0000000000000001 Description": "Eliminate 25 enemies. Unlocks the Gold camo in MasteryCamo.",
+  "6a7b8c9d0000000000000101": "Eliminate 25 enemies",
+
   "6a7b8c9d0000000000000002 Name": "Mastery: Platinum",
-  "6a7b8c9d0000000000000002 Description": "Eliminate 25 enemies with headshots. Unlocks the Platinum camo in MasteryCamo.",
+  "6a7b8c9d0000000000000002 Description": "Eliminate 75 enemies and score 15 headshots. Unlocks the Platinum camo in MasteryCamo.",
+  "6a7b8c9d0000000000000102": "Eliminate 75 enemies",
+  "6a7b8c9d0000000000000103": "Score 15 headshot kills",
+
   "6a7b8c9d0000000000000003 Name": "Mastery: Polyatomic",
-  "6a7b8c9d0000000000000003 Description": "Eliminate 25 PMCs. Unlocks the reactive Polyatomic camo in MasteryCamo.",
+  "6a7b8c9d0000000000000003 Description": "Eliminate 150 enemies and 25 PMCs. Unlocks the reactive Polyatomic camo in MasteryCamo.",
+  "6a7b8c9d0000000000000104": "Eliminate 150 enemies",
+  "6a7b8c9d0000000000000105": "Eliminate 25 PMCs",
+
   "6a7b8c9d0000000000000004 Name": "Mastery: Dark Matter",
-  "6a7b8c9d0000000000000004 Description": "Eliminate 5 Bosses. Unlocks the reactive Dark Matter camo in MasteryCamo.",
+  "6a7b8c9d0000000000000004 Description": "Eliminate 300 enemies and 5 Bosses. Unlocks the reactive Dark Matter camo in MasteryCamo.",
+  "6a7b8c9d0000000000000106": "Eliminate 300 enemies",
+  "6a7b8c9d0000000000000107": "Eliminate 5 Bosses",
+
   "6a7b8c9d0000000000000005 Name": "Mastery: Solar Nova",
-  "6a7b8c9d0000000000000005 Description": "Eliminate 50 PMCs and 5 Bosses. Unlocks the reactive Solar Nova camo in MasteryCamo."
+  "6a7b8c9d0000000000000005 Description": "Eliminate 1000 enemies, 200 PMCs, and 50 Bosses. Unlocks the reactive Solar Nova camo in MasteryCamo.",
+  "6a7b8c9d0000000000000108": "Eliminate 1000 enemies",
+  "6a7b8c9d0000000000000109": "Eliminate 200 PMCs",
+  "6a7b8c9d000000000000010a": "Eliminate 50 Bosses"
 }
