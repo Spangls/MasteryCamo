@@ -9,6 +9,8 @@ namespace MasteryCamo.Client
     {
         All,
         Mastery,
+        Unique,
+        Event,
         Military,
         Special,
         Solid

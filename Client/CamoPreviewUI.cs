@@ -306,20 +306,9 @@ namespace MasteryCamo.Client
 
         private void DrawCamoFilters()
         {
-            GUILayout.BeginHorizontal();
-            foreach (CamoCategory cat in Enum.GetValues(typeof(CamoCategory)))
-            {
-                bool active = _selectedCategory == cat;
-                Color prevBg = GUI.backgroundColor;
-                GUI.backgroundColor = active ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-                if (GUILayout.Button(GetCategoryLabel(cat), GUILayout.Height(24f)))
-                {
-                    _selectedCategory = cat;
-                    _camoScrollPos.y = 0f;
-                }
-                GUI.backgroundColor = prevBg;
-            }
-            GUILayout.EndHorizontal();
+            DrawCategoryRow(CamoCategory.All, CamoCategory.Mastery, CamoCategory.Unique, CamoCategory.Event);
+            GUILayout.Space(2f);
+            DrawCategoryRow(CamoCategory.Military, CamoCategory.Special, CamoCategory.Solid);
 
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
@@ -327,6 +316,24 @@ namespace MasteryCamo.Client
             _camoSearchQuery = GUILayout.TextField(_camoSearchQuery ?? string.Empty);
             if (!string.IsNullOrEmpty(_camoSearchQuery) && GUILayout.Button("X", GUILayout.Width(24f)))
                 _camoSearchQuery = string.Empty;
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawCategoryRow(params CamoCategory[] categories)
+        {
+            GUILayout.BeginHorizontal();
+            foreach (CamoCategory cat in categories)
+            {
+                bool active = _selectedCategory == cat;
+                Color prevBg = GUI.backgroundColor;
+                GUI.backgroundColor = active ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+                if (GUILayout.Button(GetCategoryLabel(cat), GUILayout.Height(22f)))
+                {
+                    _selectedCategory = cat;
+                    _camoScrollPos.y = 0f;
+                }
+                GUI.backgroundColor = prevBg;
+            }
             GUILayout.EndHorizontal();
         }
 
@@ -1035,6 +1042,8 @@ namespace MasteryCamo.Client
             {
                 case CamoCategory.All: return "Все";
                 case CamoCategory.Mastery: return "Mastery";
+                case CamoCategory.Unique: return "Unique";
+                case CamoCategory.Event: return "Event";
                 case CamoCategory.Military: return "Military";
                 case CamoCategory.Special: return "Special";
                 case CamoCategory.Solid: return "Solid";
