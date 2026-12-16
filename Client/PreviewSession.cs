@@ -1,15 +1,22 @@
 using System;
+using EFT;
 using EFT.InventoryLogic;
 using EFT.UI;
+using HarmonyLib;
 using UnityEngine;
 
 namespace MasteryCamo.Client
 {
     public sealed class PreviewSession
     {
+        private static readonly AccessTools.FieldRef<ItemUiContext, Profile> UiProfileRef =
+            AccessTools.FieldRefAccess<ItemUiContext, Profile>("_profile");
+
         private const float WaitTimeoutSeconds = 5f;
         private float _waitStartedRealtime;
         private bool _iconRefreshPending;
+
+        public Profile ActiveProfile { get; private set; }
 
         public bool IsWaitingForPreview { get; private set; }
         public bool IsOpen { get; private set; }
@@ -30,6 +37,7 @@ namespace MasteryCamo.Client
             if (uiContext == null || weapon == null)
                 return;
 
+            ActiveProfile = UiProfileRef(uiContext);
             StashWeapon = weapon;
             _iconRefreshPending = false;
             CurrentWeapon = weapon;
@@ -40,6 +48,7 @@ namespace MasteryCamo.Client
             IsStickerPickMode = false;
             _waitStartedRealtime = Time.realtimeSinceStartup;
 
+            Plugin.Instance?.Materials?.SetPreviewReactiveLevel(0f);
             Plugin.Instance?.Stickers?.ReloadIfChanged();
             uiContext.ModWeapon(weapon);
         }
@@ -119,10 +128,12 @@ namespace MasteryCamo.Client
         public void Close()
         {
             FlushIconRefresh();
+            Plugin.Instance?.Materials?.SetPreviewReactiveLevel(0f);
             IsWaitingForPreview = false;
             IsOpen = false;
             IsPointerOverUI = false;
             IsStickerPickMode = false;
+            ActiveProfile = null;
             StashWeapon = null;
             CurrentWeapon = null;
             CurrentWeaponId = string.Empty;

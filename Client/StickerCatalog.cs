@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BepInEx.Logging;
+using Newtonsoft.Json;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -13,22 +14,29 @@ namespace MasteryCamo.Client
         public string FullPath { get; set; } = string.Empty;
         public Texture2D Texture { get; set; }
         public float AspectRatio { get; set; } = 1.0f;
+        public bool IsCustom { get; set; }
+        public UnlockRequirement UnlockRequirement { get; set; }
     }
 
     public sealed class StickerCatalog : IDisposable
     {
         private readonly string _stickersDir;
+        private readonly string _customStickersDir;
+        private readonly string _manifestPath;
         private readonly ManualLogSource _logger;
         private readonly List<StickerInfo> _stickers = new List<StickerInfo>();
         private readonly Dictionary<string, StickerInfo> _byId = new Dictionary<string, StickerInfo>(StringComparer.OrdinalIgnoreCase);
         private string _lastDirectorySignature = string.Empty;
 
         public string StickersDir => _stickersDir;
+        public string CustomStickersDir => _customStickersDir;
         public IReadOnlyList<StickerInfo> Stickers => _stickers;
 
         public StickerCatalog(string pluginDir, ManualLogSource logger)
         {
             _stickersDir = Path.Combine(pluginDir, "textures", "stickers");
+            _customStickersDir = Path.Combine(_stickersDir, "custom");
+            _manifestPath = Path.Combine(_stickersDir, "stickers_presets.json");
             _logger = logger;
         }
 
@@ -36,13 +44,10 @@ namespace MasteryCamo.Client
         {
             ClearTextures();
 
-            if (!Directory.Exists(_stickersDir))
-            {
-                Directory.CreateDirectory(_stickersDir);
-                _lastDirectorySignature = string.Empty;
-                return;
-            }
+            Directory.CreateDirectory(_stickersDir);
+            Directory.CreateDirectory(_customStickersDir);
 
+            Dictionary<string, StickerPresetEntry> presetMap = LoadOrCreateManifest();
             _lastDirectorySignature = ComputeDirectorySignature();
 
             string[] files = Directory.GetFiles(_stickersDir, "*.*", SearchOption.AllDirectories);
@@ -77,14 +82,22 @@ namespace MasteryCamo.Client
                         continue;
                     }
 
+                    bool isCustomFolder = id.StartsWith("custom/", StringComparison.OrdinalIgnoreCase);
+                    StickerPresetEntry presetEntry = !isCustomFolder && presetMap.TryGetValue(id, out var entry) ? entry : null;
+                    bool isCustom = isCustomFolder || presetEntry == null;
+
                     float aspect = tex.height > 0 ? Mathf.Clamp((float)tex.width / tex.height, 0.2f, 5.0f) : 1.0f;
                     var info = new StickerInfo
                     {
                         Id = id,
-                        DisplayName = PrettifyName(Path.GetFileNameWithoutExtension(file)),
+                        DisplayName = presetEntry != null && !string.IsNullOrWhiteSpace(presetEntry.DisplayName)
+                            ? presetEntry.DisplayName
+                            : PrettifyName(Path.GetFileNameWithoutExtension(file)),
                         FullPath = file,
                         Texture = tex,
-                        AspectRatio = aspect
+                        AspectRatio = aspect,
+                        IsCustom = isCustom,
+                        UnlockRequirement = isCustom ? null : presetEntry?.UnlockRequirement
                     };
 
                     _stickers.Add(info);
@@ -109,6 +122,72 @@ namespace MasteryCamo.Client
             return true;
         }
 
+        public StickerInfo GetById(string stickerId)
+        {
+            if (string.IsNullOrEmpty(stickerId))
+                return null;
+            return _byId.TryGetValue(stickerId, out StickerInfo info) ? info : null;
+        }
+
+        private Dictionary<string, StickerPresetEntry> LoadOrCreateManifest()
+        {
+            var map = new Dictionary<string, StickerPresetEntry>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!File.Exists(_manifestPath))
+                {
+                    var defaults = new StickerPresetsManifest
+                    {
+                        SchemaVersion = 1,
+                        Presets = new List<StickerPresetEntry>
+                        {
+                            new StickerPresetEntry { Id = "bear", DisplayName = "BEAR" },
+                            new StickerPresetEntry { Id = "usec", DisplayName = "USEC" },
+                            new StickerPresetEntry { Id = "scav", DisplayName = "Scav" },
+                            new StickerPresetEntry { Id = "eft", DisplayName = "Escape from Tarkov" },
+                            new StickerPresetEntry
+                            {
+                                Id = "ubey",
+                                DisplayName = "Ubey",
+                                UnlockRequirement = new UnlockRequirement
+                                {
+                                    KillsRequired = 50,
+                                    Hint = "Убить 50 врагов"
+                                }
+                            },
+                            new StickerPresetEntry
+                            {
+                                Id = "killa",
+                                DisplayName = "Killa",
+                                UnlockRequirement = new UnlockRequirement
+                                {
+                                    BossKillsRequired = 1,
+                                    Hint = "Убить 1 босса"
+                                }
+                            }
+                        }
+                    };
+                    File.WriteAllText(_manifestPath, JsonConvert.SerializeObject(defaults, Formatting.Indented));
+                }
+
+                var manifest = JsonConvert.DeserializeObject<StickerPresetsManifest>(File.ReadAllText(_manifestPath));
+                if (manifest?.Presets != null)
+                {
+                    for (int i = 0; i < manifest.Presets.Count; i++)
+                    {
+                        StickerPresetEntry entry = manifest.Presets[i];
+                        if (entry != null && !string.IsNullOrWhiteSpace(entry.Id))
+                            map[entry.Id] = entry;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to load sticker presets manifest '{_manifestPath}': {ex.Message}");
+            }
+            return map;
+        }
+
         private string ComputeDirectorySignature()
         {
             if (!Directory.Exists(_stickersDir))
@@ -116,10 +195,16 @@ namespace MasteryCamo.Client
 
             try
             {
+                var sb = new System.Text.StringBuilder();
+                if (File.Exists(_manifestPath))
+                {
+                    var mfi = new FileInfo(_manifestPath);
+                    sb.Append("stickers_presets.json|").Append(mfi.Length).Append('|').Append(mfi.LastWriteTimeUtc.Ticks).Append('\n');
+                }
+
                 string[] files = Directory.GetFiles(_stickersDir, "*.*", SearchOption.AllDirectories);
                 Array.Sort(files, StringComparer.OrdinalIgnoreCase);
 
-                var sb = new System.Text.StringBuilder();
                 for (int i = 0; i < files.Length; i++)
                 {
                     string file = files[i];
@@ -144,13 +229,6 @@ namespace MasteryCamo.Client
                 _logger.LogWarning($"Failed to scan stickers directory '{_stickersDir}': {ex.Message}");
                 return _lastDirectorySignature;
             }
-        }
-
-        public StickerInfo GetById(string stickerId)
-        {
-            if (string.IsNullOrEmpty(stickerId))
-                return null;
-            return _byId.TryGetValue(stickerId, out StickerInfo info) ? info : null;
         }
 
         private static string MakeRelativeNormalized(string rootDir, string filePath)

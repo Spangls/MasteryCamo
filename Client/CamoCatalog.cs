@@ -93,7 +93,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 4;
+        private const int CurrentPresetSchemaVersion = 6;
 
         private void EnsureDefaultPresets()
         {
@@ -138,6 +138,12 @@ namespace MasteryCamo.Client
                         VeinIntensity = 1.95f,
                         VeinSharpness = 3.2f,
                         SparkleIntensity = 1.15f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        KillsRequired = 300,
+                        BossKillsRequired = 5,
+                        Hint = "Мастерство: 300 убийств и 5 боссов"
                     }
                 },
                 new CamoPreset
@@ -165,6 +171,11 @@ namespace MasteryCamo.Client
                         FresnelColorHex = "#FFE89E",
                         FresnelPower = 3.0f,
                         FresnelIntensity = 0.65f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        KillsRequired = 25,
+                        Hint = "Золото: 25 убийств"
                     }
                 },
                 new CamoPreset
@@ -192,6 +203,12 @@ namespace MasteryCamo.Client
                         FresnelColorHex = "#FFFFFF",
                         FresnelPower = 3.2f,
                         FresnelIntensity = 0.55f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        KillsRequired = 75,
+                        HeadshotsRequired = 15,
+                        Hint = "Платина: 75 убийств и 15 в голову"
                     }
                 },
                 new CamoPreset
@@ -226,6 +243,58 @@ namespace MasteryCamo.Client
                         VeinColorHex = "#8C52FF",
                         VeinIntensity = 1.15f,
                         VeinSharpness = 3.2f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        KillsRequired = 150,
+                        PmcKillsRequired = 25,
+                        Hint = "Полиатомик: 150 убийств и 25 ЧВК"
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "solar_nova",
+                    Name = "Solar Nova",
+                    Category = CamoCategory.Mastery,
+                    Description = "Molten cosmic plasma with blazing amber veins and solar flare iridescence.",
+                    PreviewColorHex = "#5E1204",
+                    PreviewAccentHex = "#FFB830",
+                    OriginalDetailStrength = 0.42f,
+                    OriginalGlossStrength = 0.58f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.2f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#4A1205", Metallic = 0.60f, Smoothness = 0.85f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#2A0803", Metallic = 0.78f, Smoothness = 0.80f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#1E1210", Metallic = 0.90f, Smoothness = 0.78f, EmissionHex = "#FF6A00", EmissionIntensity = 0.20f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 1,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        DeepColorHex = "#140302",
+                        MidColorHex = "#8C1A04",
+                        HighColorHex = "#FF8C1A",
+                        FresnelColorHex = "#FF4800",
+                        FresnelPower = 3.8f,
+                        FresnelIntensity = 0.70f,
+                        ScrollAx = 0.05f,
+                        ScrollAy = 0.05f,
+                        ScrollBx = -0.05f,
+                        ScrollBy = 0.06f,
+                        ParallaxDepth = 0.055f,
+                        VeinColorHex = "#FFD040",
+                        VeinIntensity = 2.0f,
+                        VeinSharpness = 3.1f,
+                        SparkleIntensity = 1.25f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        KillsRequired = 1000,
+                        PmcKillsRequired = 200,
+                        BossKillsRequired = 50,
+                        Hint = "1000 убийств, 200 ЧВК и 50 боссов"
                     }
                 },
                 new CamoPreset

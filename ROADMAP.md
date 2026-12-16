@@ -6,7 +6,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
 - Created [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [ROADMAP.md](ROADMAP.md).
 - Audited local EFT `0.16.9.40743` / SPT `4.1.6` environment and reference hook surface.
 
-## Step 1: Plugin Skeleton, Context Menu & 3D Preview UI (Implemented - Pending In-Game Test)
+## Step 1: Plugin Skeleton, Context Menu & 3D Preview UI (Completed & Verified)
 - **Needs Unity?** No (C# / `.NET Framework 4.7.2` only).
 - **Goal:** Build the BepInEx plugin project and open a clean camo selection window from the weapon right-click menu.
 - **Deliverables:**
@@ -16,7 +16,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - JSON preset loader (`camos/*.json`) + local assignment persistence (`_id` -> camo preset ID), using a couple of sample textures from `7Bpencil` locally for UI testing.
 - **Done when:** Compiles cleanly; clicking "Camo..." on a weapon in stash opens the full 3D preview + tile selector and persists selection per weapon `_id`.
 
-## Step 2: Weapon/Mod Material Lifecycle, Reload Hook & Texture Dumper (Implemented - Pending In-Game Test)
+## Step 2: Weapon/Mod Material Lifecycle, Reload Hook & Texture Dumper (Completed & Verified)
 - **Needs Unity?** No (C# only).
 - **Goal:** Track weapon/mod instantiation, pooling, and reload swaps reliably, plus add mask-authoring debug tools.
 - **Deliverables:**
@@ -26,7 +26,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - Debug tools in preview UI: "Dump `_MainTex` PNGs" for inspected weapon attachments and "Hot-Reload Masks & Presets".
 - **Done when:** Placeholder camo renders on `MCX-SPEAR` in preview and in-raid, survives reload without leaking onto loose mags or bots, and dumps clean UV PNGs for mask painting.
 
-## Step 3: Unity `2022.3.43f1` Project & Dark Matter Uber-Shader (Implemented & Compiled - Ready for Step 4 Integration)
+## Step 3: Unity `2022.3.43f1` Project & Dark Matter Uber-Shader (Completed & Verified)
 - **Needs Unity?** Yes (`Unity 2022.3.43f1` installed by user).
 - **Goal:** Compile the single reusable `.bundle` containing the Deferred-friendly mastery uber-shader.
 - **Deliverables:**
@@ -35,7 +35,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - One-click Editor build script (`BuildAssetBundles`) outputting `masterycamo_shaders.bundle`.
 - **Done when:** `.bundle` builds with zero shader compiler errors for DX11 and loads into EFT `0.16.9` without pink/missing-shader fallback.
 
-## Step 4: Shader Integration, MCX-SPEAR Pilot Masks & Starter Mastery Presets (Implemented - Pending In-Game Test)
+## Step 4: Shader Integration, MCX-SPEAR Pilot Masks & Starter Mastery Presets (Completed & Verified)
 - **Needs Unity?** Only if shader tweaks are needed after first in-game test.
 - **Goal:** Connect the uber-shader to the C# material manager and validate on the `MCX-SPEAR` pilot build.
 - **Deliverables:**
@@ -45,7 +45,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - Pilot RGB masks for `MCX-SPEAR` core parts + 3-4 popular attachments (mag, foregrip, optic).
 - **Done when:** `MCX-SPEAR` renders crisp multi-layer Dark Matter and other starter presets in preview and raid with stock details (rails, screws, lenses) preserved.
 
-## Step 5: Stash Icons, Category Toggles & EFT Lighting Polish (Implemented - Pending In-Game Test)
+## Step 5: Stash Icons, Category Toggles & EFT Lighting Polish (Completed & Verified)
 - **Needs Unity?** Only if lighting/NVG adjustments require shader tweaks.
 - **Goal:** Make painted weapons look complete in inventory and under all EFT lighting conditions.
 - **Deliverables:**
@@ -54,7 +54,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - In-raid verification pass: shadows, NVG, thermals, rain wetness, barrel heat glow.
 - **Done when:** Stash icons match applied camos, category toggles work live, and no rendering artifacts appear under NVG/rain/combat.
 
-## Step 6 & 6.1: Shader-Projected Stickers (Implemented - Pending In-Game Test)
+## Step 6 & 6.1: Shader-Projected Stickers (Completed & Verified)
 - **Needs Unity?** Yes (re-export `.bundle` with 8 sticker slot uniforms + double-sided mirror support).
 - **Goal:** Allow placing up to 8 image stickers directly onto the weapon over camos or stock surfaces.
 - **Deliverables:**
@@ -64,10 +64,38 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - Stickers directory open button + auto-reload on menu open.
 - **Done when:** Stickers project cleanly over Dark Matter or stock surfaces across preview, stash icons, PMC menu, and hideout reloads.
 
-## Step 7: Killstreak Reactivity & Quest/Achievement Progression (Optional)
+## Step 7: Killstreak Reactivity & Quest/Achievement Progression (Implemented - Pending In-Game Test)
 - **Needs Unity?** No (drives existing `_ReactiveLevel` shader scalar).
 - **Goal:** Add gameplay progression and dynamic mastery feedback.
 - **Deliverables:**
   - Raid kill counter hook scaling `_ReactiveLevel` (intensity/glow/color shift) on reactive mastery camos.
-  - Optional `UnlockRequirement` evaluation against EFT quests/achievements in player profile.
-- **Done when:** Mastery camos evolve visually during a raid streak and presets respect unlock state when enabled.
+  - Optional `UnlockRequirement` evaluation against EFT quests/achievements in player profile for both camo presets and preset stickers (keeping user-added stickers under a custom subfolder always unlocked).
+- **Done when:** Mastery camos evolve visually during a raid streak and presets/stickers respect unlock state when enabled.
+
+## Step 8: Animated GIF Stickers & Camos (Optional)
+- **Needs Unity?** No (swaps frame `Texture2D` in `Update()` on existing `_StickerTexK` / `_LayerKTex` material uniforms).
+- **Goal:** Support animated `.gif` images for weapon stickers (and optionally textured camo layers) dropped into the assets folders.
+- **Deliverables:**
+  - Lightweight pure-C# GIF89a decoder producing per-frame `Texture2D[]` + frame delay timings (with resolution/frame count caps and disposal/transparency support).
+  - Frame timer tick in `Plugin.Update()` / `CamoMaterialManager` updating live patched materials only when an active GIF is bound, while stash icons use frame 0.
+- **Done when:** `.gif` stickers animate smoothly in preview, PMC menu, hideout, and raid without rebuilding materials or recompiling the shader bundle.
+
+## Step 9: Bot & Boss Camo Spawns (Optional)
+- **Needs Unity?** No (reuses existing preset & material manager pipeline).
+- **Goal:** Give bots, high-level PMCs, and bosses tiered or signature camos/stickers in raid, independent of server bot-loadout mods.
+- **Deliverables:**
+  - Client-side assignment during `ObjectsFactory.CreateItemAsync` / `GameWorld.RegisterPlayer` inspecting `IPlayer.Profile.Info.Settings.Role` (`WildSpawnType`) and `Level` (no external mod dependency needed):
+    - Scavs: rare worn/basic military finishes.
+    - PMCs (<45 lvl): common tactical/solid camos; high-level PMCs (45+): higher chance for rare/mastery finishes.
+    - Bosses (`bossBully`/Reshala, `bossKilla`, etc.): signature weapon camos/stickers (e.g., Gold primary for Reshala).
+  - Ephemeral raid-only map keyed by weapon `_id` so unlooted bot guns do not bloat `assignments.json`; promoted into persistent `assignments.json` only if extracted/kept by the player.
+  - Configurable pools, probabilities, and boss overrides in `bot_camos.json` + F12 toggle.
+- **Done when:** Bots/bosses spawn with configured camo pools across any loadout mod, and looted bot trophy guns retain their camo in stash.
+
+## In-Raid & Edge-Case Verification Checklist
+- **Dropped weapon in raid:** Drop a painted/stickered gun on the ground and check if `CreateLootPrefab` keeps camo/stickers visible before picking it back up.
+- **Insurance return (SPT 4.1.6):** Insure a painted gun, die/drop it in raid, and check whether returned mail item keeps the same `_id` (and camo/stickers) or regenerates IDs.
+- **Raid lighting & VFX:** Verify camos/stickers under NVG, thermal optics, rain wetness, barrel overheat, and world shadows.
+- **Killstreak reactivity:** Confirm `_ReactiveLevel` increases with raid kills (`KillstreakTracker`) and resets cleanly on raid exit/death.
+- **Progression unlocks:** Verify lock badges & progress tooltips in UI, `EnableProgressionLocks` F12 toggle, and unlocked `textures/stickers/custom/` drops.
+- **Bot isolation (pre-Step 9):** Confirm bots' weapons stay stock and do not inherit player camo/sticker materials via shared pools.

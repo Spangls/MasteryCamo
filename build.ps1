@@ -11,7 +11,8 @@ try {
     $stageDir = Join-Path $PSScriptRoot 'dist/BepInEx/plugins/MasteryCamo'
     $stageCamosTexDir = Join-Path $stageDir 'textures/camos'
     $stageStickersTexDir = Join-Path $stageDir 'textures/stickers'
-    New-Item -ItemType Directory -Force -Path $stageDir, (Join-Path $stageDir 'camos'), (Join-Path $stageDir 'masks'), $stageCamosTexDir, $stageStickersTexDir | Out-Null
+    $stageCustomStickersDir = Join-Path $stageStickersTexDir 'custom'
+    New-Item -ItemType Directory -Force -Path $stageDir, (Join-Path $stageDir 'camos'), (Join-Path $stageDir 'masks'), $stageCamosTexDir, $stageStickersTexDir, $stageCustomStickersDir | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Client/bin/Release/MasteryCamo.Client.dll') -Destination $stageDir -Force
 
     $sampleCamosDir = Join-Path $PSScriptRoot 'Assets/SampleCamos'

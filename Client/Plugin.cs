@@ -1,5 +1,6 @@
 using System.IO;
 using BepInEx;
+using BepInEx.Configuration;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -20,7 +21,14 @@ namespace MasteryCamo.Client
         public PreviewSession Session { get; private set; }
         public CamoShaderProvider ShaderProvider { get; private set; }
         public CamoMaterialManager Materials { get; private set; }
+        public ProgressionEvaluator Progression { get; private set; }
+        public KillstreakTracker Killstreaks { get; private set; }
         public Sprite ContextMenuIcon { get; private set; }
+
+        public ConfigEntry<bool> UnlockAll { get; private set; }
+        public ConfigEntry<bool> EnableKillstreakReactivity { get; private set; }
+        public ConfigEntry<int> KillsForMaxReactivity { get; private set; }
+        public ConfigEntry<float> MaxReactiveLevel { get; private set; }
 
         private CamoPreviewUI _previewUi;
         private Texture2D _iconTexture;
@@ -31,6 +39,30 @@ namespace MasteryCamo.Client
         {
             Instance = this;
             PluginDir = Path.GetDirectoryName(Info.Location) ?? Directory.GetCurrentDirectory();
+
+            UnlockAll = Config.Bind(
+                "Progression",
+                "UnlockAll",
+                false,
+                "Unlock all camo presets and preset stickers (ignores quests, achievements, and kill requirements).");
+
+            EnableKillstreakReactivity = Config.Bind(
+                "Reactivity",
+                "EnableKillstreakReactivity",
+                true,
+                "Scale mastery camo glow and sparkle dynamically with raid killstreaks.");
+
+            KillsForMaxReactivity = Config.Bind(
+                "Reactivity",
+                "KillsForMaxReactivity",
+                6,
+                new ConfigDescription("Number of raid kills needed to reach maximum reactivity.", new AcceptableValueRange<int>(1, 20)));
+
+            MaxReactiveLevel = Config.Bind(
+                "Reactivity",
+                "MaxReactiveLevel",
+                2.0f,
+                new ConfigDescription("Maximum _ReactiveLevel multiplier driven by raid kills.", new AcceptableValueRange<float>(0.5f, 2.5f)));
 
             Store = new CamoStore(PluginDir, Logger);
             Store.Load();
@@ -46,7 +78,15 @@ namespace MasteryCamo.Client
             ShaderProvider.Load();
 
             Materials = new CamoMaterialManager(PluginDir, Store, Catalog, Stickers, Session, ShaderProvider, Logger);
-            _previewUi = new CamoPreviewUI(PluginDir, Catalog, Stickers, Store, Session, Materials, ShaderProvider, Logger);
+            Progression = new ProgressionEvaluator(() => !UnlockAll.Value);
+            Killstreaks = new KillstreakTracker(
+                Materials,
+                () => EnableKillstreakReactivity.Value,
+                () => KillsForMaxReactivity.Value,
+                () => MaxReactiveLevel.Value,
+                Logger);
+
+            _previewUi = new CamoPreviewUI(PluginDir, Catalog, Stickers, Store, Session, Materials, ShaderProvider, Progression, Logger);
             CreateContextMenuIcon();
 
             PatchHooks.EnableAll();

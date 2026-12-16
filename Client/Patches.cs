@@ -7,6 +7,7 @@ using Comfort.Common;
 using Diz.Jobs;
 using EFT;
 using EFT.AssetsManager;
+using EFT.Ballistics;
 using EFT.CameraControl;
 using EFT.InventoryLogic;
 using EFT.UI;
@@ -42,6 +43,10 @@ namespace MasteryCamo.Client
             new IconsHashGetItemHashPatch().Enable();
             new IconsHashHashForItemPatch().Enable();
             new ShaderReplacerReplacePatch().Enable();
+
+            new GameWorldOnGameStartedPatch().Enable();
+            new GameWorldDisposePatch().Enable();
+            new PlayerOnBeenKilledByAggressorPatch().Enable();
         }
     }
 
@@ -526,6 +531,54 @@ namespace MasteryCamo.Client
             }
 
             return false;
+        }
+    }
+
+    internal sealed class GameWorldOnGameStartedPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.OnGameStarted), Type.EmptyTypes);
+        }
+
+        [PatchPostfix]
+        private static void Postfix()
+        {
+            Plugin.Instance?.Killstreaks?.ResetRaid();
+        }
+    }
+
+    internal sealed class GameWorldDisposePatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(GameWorld), nameof(GameWorld.Dispose), Type.EmptyTypes);
+        }
+
+        [PatchPrefix]
+        private static void Prefix()
+        {
+            Plugin.Instance?.Killstreaks?.ResetRaid();
+        }
+    }
+
+    internal sealed class PlayerOnBeenKilledByAggressorPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(
+                typeof(Player),
+                nameof(Player.OnBeenKilledByAggressor),
+                new[] { typeof(IPlayer), typeof(DamageInfo), typeof(EBodyPart), typeof(EDamageType) });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(Player __instance, IPlayer aggressor, DamageInfo damageInfo)
+        {
+            if (aggressor == null || !aggressor.IsYourPlayer || ReferenceEquals(__instance, aggressor))
+                return;
+
+            Plugin.Instance?.Killstreaks?.OnLocalPlayerKill(damageInfo.Weapon);
         }
     }
 }

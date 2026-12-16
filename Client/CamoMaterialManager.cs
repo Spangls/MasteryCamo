@@ -23,6 +23,7 @@ namespace MasteryCamo.Client
             public GameObject RootObj;
             public Weapon Weapon;
             public string RootWeaponId;
+            public bool IsPreview;
         }
 
         private sealed class RestPoseCache
@@ -151,6 +152,10 @@ namespace MasteryCamo.Client
         private readonly Dictionary<int, LiveWeaponEntry> _liveWeapons = new Dictionary<int, LiveWeaponEntry>();
         private readonly Dictionary<int, RestPoseCache> _restPosesByRootKey = new Dictionary<int, RestPoseCache>();
         private Texture2D _whiteFallbackTex;
+        private float _raidReactiveLevel;
+        private float _previewReactiveLevel;
+
+        public float PreviewReactiveLevel => _previewReactiveLevel;
 
         public CamoMaterialManager(
             string pluginDir,
@@ -235,7 +240,8 @@ namespace MasteryCamo.Client
             {
                 RootObj = weaponRootObj,
                 Weapon = weapon,
-                RootWeaponId = rootWeaponId
+                RootWeaponId = rootWeaponId,
+                IsPreview = isPreview
             };
 
             AssetPoolObject rootPool = weaponRootObj.GetComponent<AssetPoolObject>() ?? weaponRootObj.GetComponentInChildren<AssetPoolObject>(true);
@@ -273,7 +279,7 @@ namespace MasteryCamo.Client
                 string partTpl = partItem != null ? partItem.StringTemplateId : weapon.StringTemplateId;
                 AssetPoolObject ownerPool = renderer.GetComponentInParent<AssetPoolObject>();
                 int ownerPoolId = ownerPool != null ? ownerPool.GetInstanceID() : fallbackOwnerId;
-                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache);
+                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache, overrideAttachmentToWeapon: null, isPreview: isPreview);
             }
         }
 
@@ -475,6 +481,53 @@ namespace MasteryCamo.Client
                 RefreshActivePreview();
         }
 
+        public void SetPreviewReactiveLevel(float level)
+        {
+            _previewReactiveLevel = Mathf.Clamp(level, 0f, 2.5f);
+            PushReactiveLevel(targetIsPreview: true, _previewReactiveLevel);
+        }
+
+        public void SetRaidReactiveLevel(float level)
+        {
+            _raidReactiveLevel = Mathf.Clamp(level, 0f, 2.5f);
+            PushReactiveLevel(targetIsPreview: false, _raidReactiveLevel);
+        }
+
+        private void PushReactiveLevel(bool targetIsPreview, float level)
+        {
+            if (_shaderProvider == null || !_shaderProvider.IsAvailable)
+                return;
+
+            var staleIds = new List<int>();
+            foreach (var kvp in _liveWeapons)
+            {
+                if (kvp.Value.RootObj == null)
+                {
+                    staleIds.Add(kvp.Key);
+                    continue;
+                }
+
+                if (kvp.Value.IsPreview != targetIsPreview)
+                    continue;
+
+                foreach (Renderer renderer in kvp.Value.RootObj.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!_patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup) || backup.OwnedInstances == null)
+                        continue;
+
+                    for (int i = 0; i < backup.OwnedInstances.Count; i++)
+                    {
+                        Material mat = backup.OwnedInstances[i];
+                        if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                            mat.SetFloat(ReactiveLevelId, level);
+                    }
+                }
+            }
+
+            for (int i = 0; i < staleIds.Count; i++)
+                _liveWeapons.Remove(staleIds[i]);
+        }
+
         public void ClearTextureCache()
         {
             foreach (Texture2D tex in _layerTextures.Values)
@@ -635,7 +688,8 @@ namespace MasteryCamo.Client
             float textureScale,
             Transform weaponRootTransform,
             RestPoseCache restCache = null,
-            Matrix4x4? overrideAttachmentToWeapon = null)
+            Matrix4x4? overrideAttachmentToWeapon = null,
+            bool isPreview = false)
         {
             Material[] originals = renderer.sharedMaterials;
             if (originals == null || originals.Length == 0)
@@ -688,7 +742,7 @@ namespace MasteryCamo.Client
                 if (useUber)
                 {
                     PaintLayer shaderFallback = preset != null ? effectiveLayer : PaintLayer.None;
-                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon);
+                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon, isPreview);
                 }
                 else if (preset != null)
                 {
@@ -741,7 +795,8 @@ namespace MasteryCamo.Client
             float textureScale,
             Texture2D zoneMask,
             bool useWeaponSpace,
-            Matrix4x4 attachmentToWeapon)
+            Matrix4x4 attachmentToWeapon,
+            bool isPreview)
         {
             var mat = new Material(_shaderProvider.UberShader) { name = src.name + "_MasteryUber" };
 
@@ -820,7 +875,7 @@ namespace MasteryCamo.Client
                     mat.SetFloat(VeinIntensityId, Mathf.Clamp(mastery.VeinIntensity, 0f, 4.0f));
                     mat.SetFloat(VeinSharpnessId, Mathf.Clamp(mastery.VeinSharpness, 1f, 10.0f));
                     mat.SetFloat(SparkleIntensityId, Mathf.Clamp(mastery.SparkleIntensity, 0f, 2.0f));
-                    mat.SetFloat(ReactiveLevelId, 0f);
+                    mat.SetFloat(ReactiveLevelId, isPreview ? _previewReactiveLevel : _raidReactiveLevel);
                 }
                 else
                 {

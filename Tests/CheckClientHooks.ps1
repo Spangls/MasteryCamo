@@ -132,6 +132,27 @@ Assert-Field $srPath 'Renderer'
 Assert-Field $srPath 'MaterialIndex'
 Assert-Field $srPath 'OriginalShader'
 
+# Step 7 hooks & progression metadata
+$gw = Assert-Type 'EFT.GameWorld'
+Assert-Method $gw 'OnGameStarted' 0
+Assert-Method $gw 'Dispose' 0
+
+$player = Assert-Type 'EFT.Player'
+Assert-Method $player 'OnBeenKilledByAggressor' 4
+
+Assert-Field $uiCtx '_profile'
+
+$profile = Assert-Type 'EFT.Profile'
+Assert-Field $profile 'QuestsData'
+Assert-Field $profile 'AchievementsData'
+
+$questData = Assert-Type 'EFT.Quests.QuestDataClass'
+Assert-Field $questData 'Id'
+Assert-Field $questData 'Status'
+
+$countersCol = Assert-Type 'EFT.Counters.CountersCollection'
+Assert-Method $countersCol 'GetAllInt' 1
+
 # Built plugin verification
 $pluginType = $plugin.MainModule.GetType('MasteryCamo.Client.Plugin')
 if (-not $pluginType) { throw 'Missing MasteryCamo.Client.Plugin in built DLL' }
@@ -139,6 +160,6 @@ $hasBepInPlugin = $pluginType.CustomAttributes | Where-Object { $_.AttributeType
 if (-not $hasBepInPlugin) { throw 'MasteryCamo.Client.Plugin is missing [BepInPlugin] attribute' }
 
 $patchCount = ($plugin.MainModule.Types | Where-Object { $_.BaseType -and $_.BaseType.Name -eq 'ModulePatch' }).Count
-if ($patchCount -lt 20) { throw "Expected at least 20 ModulePatch classes, found $patchCount" }
+if ($patchCount -lt 23) { throw "Expected at least 23 ModulePatch classes, found $patchCount" }
 
 Write-Output "CheckClientHooks OK: verified all EFT 0.16.9 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."

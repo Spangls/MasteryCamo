@@ -32,6 +32,32 @@ namespace MasteryCamo.Client
         public string QuestId { get; set; } = string.Empty;
         public string AchievementId { get; set; } = string.Empty;
         public int KillsRequired { get; set; }
+        public int PmcKillsRequired { get; set; }
+        public int BossKillsRequired { get; set; }
+        public int HeadshotsRequired { get; set; }
+        public string Hint { get; set; } = string.Empty;
+
+        [JsonIgnore]
+        public bool HasAnyCondition =>
+            !string.IsNullOrWhiteSpace(QuestId) ||
+            !string.IsNullOrWhiteSpace(AchievementId) ||
+            KillsRequired > 0 ||
+            PmcKillsRequired > 0 ||
+            BossKillsRequired > 0 ||
+            HeadshotsRequired > 0;
+    }
+
+    public sealed class StickerPresetEntry
+    {
+        public string Id { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public UnlockRequirement UnlockRequirement { get; set; }
+    }
+
+    public sealed class StickerPresetsManifest
+    {
+        public int SchemaVersion { get; set; } = 1;
+        public List<StickerPresetEntry> Presets { get; set; } = new List<StickerPresetEntry>();
     }
 
     public sealed class MasteryEffectConfig

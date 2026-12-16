@@ -18,6 +18,13 @@ namespace MasteryCamo.Client
             Stickers
         }
 
+        private enum StickerFilter
+        {
+            All,
+            Presets,
+            Custom
+        }
+
         private const int MaxStickerSlots = 8;
 
         private readonly string _pluginDir;
@@ -27,10 +34,12 @@ namespace MasteryCamo.Client
         private readonly PreviewSession _session;
         private readonly CamoMaterialManager _materials;
         private readonly CamoShaderProvider _shaderProvider;
+        private readonly ProgressionEvaluator _progression;
         private readonly ManualLogSource _logger;
 
         private UiTab _activeTab = UiTab.Camos;
         private CamoCategory _selectedCategory = CamoCategory.All;
+        private StickerFilter _stickerFilter = StickerFilter.All;
         private string _camoSearchQuery = string.Empty;
         private string _stickerSearchQuery = string.Empty;
         private int _selectedStickerSlot;
@@ -54,6 +63,7 @@ namespace MasteryCamo.Client
         private GUIStyle _tileSelectedStyle;
         private GUIStyle _tooltipStyle;
         private GUIStyle _mutedStyle;
+        private GUIStyle _lockBadgeStyle;
 
         public CamoPreviewUI(
             string pluginDir,
@@ -63,6 +73,7 @@ namespace MasteryCamo.Client
             PreviewSession session,
             CamoMaterialManager materials,
             CamoShaderProvider shaderProvider,
+            ProgressionEvaluator progression,
             ManualLogSource logger)
         {
             _pluginDir = pluginDir;
@@ -72,6 +83,7 @@ namespace MasteryCamo.Client
             _session = session;
             _materials = materials;
             _shaderProvider = shaderProvider;
+            _progression = progression;
             _logger = logger;
         }
 
@@ -113,6 +125,7 @@ namespace MasteryCamo.Client
             if (_activeTab == UiTab.Camos)
             {
                 DrawTextureScaleSlider(currentAssignment, activePreset);
+                DrawReactivePreviewSlider(activePreset);
                 GUILayout.Space(6f);
                 DrawCamoFilters();
                 GUILayout.Space(6f);
@@ -261,6 +274,24 @@ namespace MasteryCamo.Client
             }
         }
 
+        private void DrawReactivePreviewSlider(CamoPreset preset)
+        {
+            if (preset?.Mastery == null || preset.Mastery.Mode <= 0 || _shaderProvider == null || !_shaderProvider.IsAvailable)
+                return;
+
+            float current = _materials.PreviewReactiveLevel;
+            GUILayout.Space(2f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Реактивность: {current:0.00}", GUILayout.Width(104f));
+            float next = Mathf.Round(GUILayout.HorizontalSlider(current, 0f, 2.0f) * 20f) / 20f;
+            if (GUILayout.Button("0", GUILayout.Width(28f), GUILayout.Height(18f)))
+                next = 0f;
+            GUILayout.EndHorizontal();
+
+            if (Mathf.Abs(next - current) >= 0.04f)
+                _materials.SetPreviewReactiveLevel(next);
+        }
+
         private static bool HasTextureLayer(CamoPreset preset)
         {
             if (preset == null)
@@ -349,9 +380,27 @@ namespace MasteryCamo.Client
                     CamoPreset preset = presets[i];
                     bool isSelected = string.Equals(preset.Id, activePresetId, StringComparison.OrdinalIgnoreCase);
                     Texture2D thumb = _catalog.GetThumbnail(preset.Id);
+                    UnlockResult unlock = _progression != null
+                        ? _progression.Evaluate(preset.UnlockRequirement, _session.ActiveProfile)
+                        : new UnlockResult { IsUnlocked = true, TooltipDetail = string.Empty };
+
+                    Color prevColor = GUI.color;
+                    if (!unlock.IsUnlocked)
+                        GUI.color = new Color(0.55f, 0.55f, 0.58f, 0.85f);
 
                     if (GUI.Button(tileRect, GUIContent.none, isSelected ? _tileSelectedStyle : _tileButtonStyle))
-                        SelectPreset(preset);
+                    {
+                        if (unlock.IsUnlocked)
+                        {
+                            SelectPreset(preset);
+                        }
+                        else
+                        {
+                            _debugStatus = string.IsNullOrEmpty(unlock.TooltipDetail)
+                                ? $"Закрыто: {preset.Name}"
+                                : $"Закрыто: {unlock.TooltipDetail}";
+                        }
+                    }
 
                     if (thumb != null)
                     {
@@ -359,10 +408,21 @@ namespace MasteryCamo.Client
                         GUI.DrawTexture(imgRect, thumb, ScaleMode.ScaleAndCrop);
                     }
 
+                    GUI.color = prevColor;
+
+                    if (!unlock.IsUnlocked)
+                    {
+                        var badgeRect = new Rect(tileRect.x + 4f, tileRect.y + tileRect.height - 22f, tileRect.width - 8f, 18f);
+                        GUI.Box(badgeRect, "ЗАКРЫТО", _lockBadgeStyle);
+                    }
+
                     if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
                     {
                         string desc = string.IsNullOrWhiteSpace(preset.Description) ? string.Empty : $"\n{preset.Description}";
-                        hoveredTooltip = $"{preset.Name} [{preset.Category}]{desc}";
+                        string lockLine = !string.IsNullOrEmpty(unlock.TooltipDetail)
+                            ? (unlock.IsUnlocked ? $"\n[Открыто] {unlock.TooltipDetail}" : $"\n[ЗАКРЫТО] {unlock.TooltipDetail}")
+                            : string.Empty;
+                        hoveredTooltip = $"{preset.Name} [{preset.Category}]{desc}{lockLine}";
                     }
                 }
             }
@@ -442,7 +502,30 @@ namespace MasteryCamo.Client
 
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Открыть папку", GUILayout.Height(22f)))
+            GUI.backgroundColor = _stickerFilter == StickerFilter.All ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+            if (GUILayout.Button("Все", GUILayout.Height(22f)))
+            {
+                _stickerFilter = StickerFilter.All;
+                _stickerScrollPos.y = 0f;
+            }
+            GUI.backgroundColor = _stickerFilter == StickerFilter.Presets ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+            if (GUILayout.Button("Пресеты", GUILayout.Height(22f)))
+            {
+                _stickerFilter = StickerFilter.Presets;
+                _stickerScrollPos.y = 0f;
+            }
+            GUI.backgroundColor = _stickerFilter == StickerFilter.Custom ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+            if (GUILayout.Button("Свои", GUILayout.Height(22f)))
+            {
+                _stickerFilter = StickerFilter.Custom;
+                _stickerScrollPos.y = 0f;
+            }
+            GUI.backgroundColor = prevBg;
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(3f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Папка (Свои)", GUILayout.Height(22f)))
                 OpenStickersFolder();
             if (GUILayout.Button("Обновить список", GUILayout.Height(22f)))
                 ReloadStickersFromUi();
@@ -545,6 +628,11 @@ namespace MasteryCamo.Client
                 return new List<StickerInfo>();
 
             IEnumerable<StickerInfo> query = _stickerCatalog.Stickers;
+            if (_stickerFilter == StickerFilter.Presets)
+                query = query.Where(s => !s.IsCustom);
+            else if (_stickerFilter == StickerFilter.Custom)
+                query = query.Where(s => s.IsCustom);
+
             if (!string.IsNullOrWhiteSpace(_stickerSearchQuery))
             {
                 string term = _stickerSearchQuery.Trim();
@@ -587,9 +675,27 @@ namespace MasteryCamo.Client
                     StickerInfo sticker = stickers[i];
                     bool isSelected = !string.IsNullOrEmpty(activeStickerId) &&
                                       string.Equals(sticker.Id, activeStickerId, StringComparison.OrdinalIgnoreCase);
+                    UnlockResult unlock = sticker.IsCustom || _progression == null
+                        ? new UnlockResult { IsUnlocked = true, TooltipDetail = string.Empty }
+                        : _progression.Evaluate(sticker.UnlockRequirement, _session.ActiveProfile);
+
+                    Color prevColor = GUI.color;
+                    if (!unlock.IsUnlocked)
+                        GUI.color = new Color(0.55f, 0.55f, 0.58f, 0.85f);
 
                     if (GUI.Button(tileRect, GUIContent.none, isSelected ? _tileSelectedStyle : _tileButtonStyle))
-                        SelectStickerForSlot(weapon, _selectedStickerSlot, sticker);
+                    {
+                        if (unlock.IsUnlocked)
+                        {
+                            SelectStickerForSlot(weapon, _selectedStickerSlot, sticker);
+                        }
+                        else
+                        {
+                            _debugStatus = string.IsNullOrEmpty(unlock.TooltipDetail)
+                                ? $"Закрыто: {sticker.DisplayName}"
+                                : $"Закрыто: {unlock.TooltipDetail}";
+                        }
+                    }
 
                     if (sticker.Texture != null)
                     {
@@ -597,8 +703,22 @@ namespace MasteryCamo.Client
                         GUI.DrawTexture(imgRect, sticker.Texture, ScaleMode.ScaleToFit);
                     }
 
+                    GUI.color = prevColor;
+
+                    if (!unlock.IsUnlocked)
+                    {
+                        var badgeRect = new Rect(tileRect.x + 4f, tileRect.y + tileRect.height - 22f, tileRect.width - 8f, 18f);
+                        GUI.Box(badgeRect, "ЗАКРЫТО", _lockBadgeStyle);
+                    }
+
                     if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
-                        hoveredTooltip = $"{sticker.DisplayName}\n{sticker.Id}";
+                    {
+                        string originTag = sticker.IsCustom ? " [Пользовательская]" : string.Empty;
+                        string lockLine = !string.IsNullOrEmpty(unlock.TooltipDetail)
+                            ? (unlock.IsUnlocked ? $"\n[Открыто] {unlock.TooltipDetail}" : $"\n[ЗАКРЫТО] {unlock.TooltipDetail}")
+                            : string.Empty;
+                        hoveredTooltip = $"{sticker.DisplayName}{originTag}\n{sticker.Id}{lockLine}";
+                    }
                 }
             }
 
@@ -712,7 +832,7 @@ namespace MasteryCamo.Client
 
             try
             {
-                string dir = _stickerCatalog.StickersDir;
+                string dir = _stickerCatalog.CustomStickersDir;
                 if (!Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
 
@@ -720,7 +840,7 @@ namespace MasteryCamo.Client
                 {
                     UseShellExecute = true
                 });
-                _debugStatus = "Открыта папка наклеек.";
+                _debugStatus = "Открыта папка пользовательских наклеек.";
             }
             catch (Exception ex)
             {
@@ -1009,6 +1129,15 @@ namespace MasteryCamo.Client
                 fontSize = 11,
                 wordWrap = true,
                 normal = { textColor = new Color(0.66f, 0.68f, 0.72f) }
+            };
+
+            _lockBadgeStyle = new GUIStyle(GUI.skin.box)
+            {
+                normal = { background = _tooltipTex, textColor = new Color(1.0f, 0.42f, 0.42f) },
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 10,
+                fontStyle = FontStyle.Bold,
+                padding = new RectOffset(2, 2, 1, 1)
             };
 
             _stylesReady = true;
