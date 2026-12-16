@@ -66,13 +66,21 @@ namespace MasteryCamo.Client
             return _data.Weapons.TryGetValue(weaponId, out var assignment) ? assignment : null;
         }
 
-        public void Set(WeaponCamoAssignment assignment)
+        public void SetMemoryOnly(WeaponCamoAssignment assignment)
         {
             if (assignment == null || string.IsNullOrEmpty(assignment.WeaponId))
                 return;
 
             assignment.UpdatedUtcTicks = DateTime.UtcNow.Ticks;
             _data.Weapons[assignment.WeaponId] = assignment;
+        }
+
+        public void Set(WeaponCamoAssignment assignment)
+        {
+            if (assignment == null || string.IsNullOrEmpty(assignment.WeaponId))
+                return;
+
+            SetMemoryOnly(assignment);
             Save();
         }
 
@@ -88,22 +96,26 @@ namespace MasteryCamo.Client
             return true;
         }
 
-        private const uint IconHashVersionSalt = 2u;
+        private const uint IconHashVersionSalt = 4u;
 
         public int ComputeIconHashMix(string weaponId, int reloadGeneration)
         {
             WeaponCamoAssignment a = Get(weaponId);
-            if (a == null || string.IsNullOrEmpty(a.PresetId))
+            if (a == null || !a.HasAnyEffect)
                 return 0;
 
             unchecked
             {
                 uint hash = 2166136261u;
                 hash = (hash ^ IconHashVersionSalt) * 16777619u;
-                for (int i = 0; i < a.PresetId.Length; i++)
+
+                if (!string.IsNullOrEmpty(a.PresetId))
                 {
-                    hash ^= char.ToLowerInvariant(a.PresetId[i]);
-                    hash *= 16777619u;
+                    for (int i = 0; i < a.PresetId.Length; i++)
+                    {
+                        hash ^= char.ToLowerInvariant(a.PresetId[i]);
+                        hash *= 16777619u;
+                    }
                 }
 
                 uint flags = (a.PaintOptics ? 1u : 0u)
@@ -115,6 +127,34 @@ namespace MasteryCamo.Client
                 float clampedScale = a.TextureScale > 0.05f ? a.TextureScale : 1.0f;
                 uint scaleInt = (uint)Math.Round(clampedScale * 100.0);
                 hash = (hash ^ scaleInt) * 16777619u;
+
+                if (a.Stickers != null)
+                {
+                    for (int i = 0; i < a.Stickers.Count && i < 8; i++)
+                    {
+                        StickerSlotConfig s = a.Stickers[i];
+                        if (s == null || string.IsNullOrEmpty(s.StickerId))
+                            continue;
+
+                        hash = (hash ^ (uint)(i + 1)) * 16777619u;
+                        for (int c = 0; c < s.StickerId.Length; c++)
+                        {
+                            hash ^= char.ToLowerInvariant(s.StickerId[c]);
+                            hash *= 16777619u;
+                        }
+                        hash = (hash ^ (uint)Math.Round(s.PosX * 1000.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.PosY * 1000.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.PosZ * 1000.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.DirX * 100.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.DirY * 100.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.DirZ * 100.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.Scale * 1000.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.RotationDeg * 10.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.Depth * 1000.0)) * 16777619u;
+                        hash = (hash ^ (uint)Math.Round(s.Opacity * 100.0)) * 16777619u;
+                        hash = (hash ^ (s.MirrorOppositeSide ? 1u : 0u)) * 16777619u;
+                    }
+                }
 
                 ulong ticks = (ulong)a.UpdatedUtcTicks;
                 hash = (hash ^ (uint)(ticks & 0xFFFFFFFFUL)) * 16777619u;

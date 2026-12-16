@@ -66,6 +66,25 @@ Shader "MasteryCamo/UberWeaponCamo"
         _VeinSharpness ("Vein Sharpness", Range(1, 10)) = 4.0
         _SparkleIntensity ("Starfield Sparkle", Range(0, 2)) = 0.45
         _ReactiveLevel ("Killstreak Reactive Level", Range(0, 2)) = 0
+
+        [Header(Weapon Stickers)]
+        _StickerCount ("Active Sticker Count (0-8)", Float) = 0
+        _StickerTex0 ("Sticker 0", 2D) = "black" {}
+        _StickerTex1 ("Sticker 1", 2D) = "black" {}
+        _StickerTex2 ("Sticker 2", 2D) = "black" {}
+        _StickerTex3 ("Sticker 3", 2D) = "black" {}
+        _StickerTex4 ("Sticker 4", 2D) = "black" {}
+        _StickerTex5 ("Sticker 5", 2D) = "black" {}
+        _StickerTex6 ("Sticker 6", 2D) = "black" {}
+        _StickerTex7 ("Sticker 7", 2D) = "black" {}
+        _StickerDir0 ("Sticker 0 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
+        _StickerDir1 ("Sticker 1 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
+        _StickerDir2 ("Sticker 2 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
+        _StickerDir3 ("Sticker 3 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
+        _StickerDir4 ("Sticker 4 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
+        _StickerDir5 ("Sticker 5 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
+        _StickerDir6 ("Sticker 6 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
+        _StickerDir7 ("Sticker 7 Dir (XYZ) + Signed Opacity (W, <0=Mirror)", Vector) = (1, 0, 0, 0.92)
     }
 
     SubShader
@@ -148,6 +167,32 @@ Shader "MasteryCamo/UberWeaponCamo"
         half _SparkleIntensity;
         half _ReactiveLevel;
 
+        half _StickerCount;
+        UNITY_DECLARE_TEX2D(_StickerTex0);
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_StickerTex1);
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_StickerTex2);
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_StickerTex3);
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_StickerTex4);
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_StickerTex5);
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_StickerTex6);
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_StickerTex7);
+        float4x4 _StickerMatrix0;
+        float4x4 _StickerMatrix1;
+        float4x4 _StickerMatrix2;
+        float4x4 _StickerMatrix3;
+        float4x4 _StickerMatrix4;
+        float4x4 _StickerMatrix5;
+        float4x4 _StickerMatrix6;
+        float4x4 _StickerMatrix7;
+        float4 _StickerDir0;
+        float4 _StickerDir1;
+        float4 _StickerDir2;
+        float4 _StickerDir3;
+        float4 _StickerDir4;
+        float4 _StickerDir5;
+        float4 _StickerDir6;
+        float4 _StickerDir7;
+
         void vert(inout appdata_full v, out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
@@ -222,11 +267,51 @@ Shader "MasteryCamo/UberWeaponCamo"
             }
             else
             {
-                w1 = (_FallbackLayer < 1.5) ? 1.0 : 0.0;
+                w1 = (_FallbackLayer >= 0.5 && _FallbackLayer < 1.5) ? 1.0 : 0.0;
                 w2 = (_FallbackLayer >= 1.5 && _FallbackLayer < 2.5) ? 1.0 : 0.0;
                 w3 = (_FallbackLayer >= 2.5) ? 1.0 : 0.0;
-                stockW = 0.0;
+                stockW = (_FallbackLayer < 0.5) ? 1.0 : 0.0;
             }
+        }
+
+        float2 ComputeStickerUV(float3 proj, float3 localNormal, float4 dirOpacity)
+        {
+            float dirLenSq = dot(dirOpacity.xyz, dirOpacity.xyz);
+            float3 safeDir = (dirLenSq > 0.0001) ? (dirOpacity.xyz * rsqrt(dirLenSq)) : float3(1.0, 0.0, 0.0);
+            float ndotd = dot(localNormal, safeDir);
+            float mirror = step(dirOpacity.w, -0.0001);
+            float flipU = mirror * step(ndotd, 0.0);
+            return float2(lerp(proj.x, 1.0 - proj.x, flipU), proj.y);
+        }
+
+        void ApplyProjectedSticker(
+            fixed4 stickerSample,
+            float2 uv,
+            float3 proj,
+            float3 localNormal,
+            float4 dirOpacity,
+            float detailAO,
+            inout fixed3 albedo,
+            inout fixed3 emission,
+            inout float metallic,
+            inout float smoothness)
+        {
+            float inBounds = step(0.002, uv.x) * step(uv.x, 0.998) * step(0.002, uv.y) * step(uv.y, 0.998);
+            float dirLenSq = dot(dirOpacity.xyz, dirOpacity.xyz);
+            float3 safeDir = (dirLenSq > 0.0001) ? (dirOpacity.xyz * rsqrt(dirLenSq)) : float3(1.0, 0.0, 0.0);
+            float ndotd = dot(localNormal, safeDir);
+            float mirror = step(dirOpacity.w, -0.0001);
+            float opacity = saturate(abs(dirOpacity.w));
+            float effectiveDot = lerp(ndotd, abs(ndotd), mirror);
+            float facing = smoothstep(0.08, 0.38, effectiveDot);
+            float depthMask = 1.0 - smoothstep(0.80, 1.0, abs(proj.z));
+            float alpha = saturate(stickerSample.a * opacity * inBounds * facing * depthMask);
+
+            fixed3 stickerCol = stickerSample.rgb * lerp(0.65, 1.0, detailAO);
+            albedo = lerp(albedo, stickerCol, alpha);
+            emission = lerp(emission, fixed3(0.0, 0.0, 0.0), alpha);
+            metallic = lerp(metallic, 0.04, alpha);
+            smoothness = lerp(smoothness, 0.58, alpha);
         }
 
         void surf(Input IN, inout SurfaceOutputStandard o)
@@ -346,11 +431,73 @@ Shader "MasteryCamo/UberWeaponCamo"
             float preservedGloss = paintSmooth * (0.45 + origTex.a * 0.85);
             float finalPaintedSmooth = lerp(paintSmooth, saturate(preservedGloss), _OriginalGlossStrength);
 
-            o.Albedo = lerp(finalPaintedAlbedo, origTex.rgb, stockW);
+            fixed3 finalAlbedo = lerp(finalPaintedAlbedo, origTex.rgb, stockW);
+            float finalMetallic = lerp(paintMetallic, 0.25, stockW);
+            float finalSmoothness = lerp(finalPaintedSmooth, origTex.a, stockW);
+            fixed3 finalEmission = min(lerp(paintEmission, fixed3(0, 0, 0), stockW), fixed3(3.2, 3.2, 3.2));
+
+            if (_StickerCount > 0.5)
+            {
+                float3 p0 = mul(_StickerMatrix0, float4(IN.localPos, 1.0)).xyz;
+                float2 uv0 = ComputeStickerUV(p0, localNormal, _StickerDir0);
+                fixed4 st0 = UNITY_SAMPLE_TEX2D(_StickerTex0, uv0);
+                ApplyProjectedSticker(st0, uv0, p0, localNormal, _StickerDir0, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+            if (_StickerCount > 1.5)
+            {
+                float3 p1 = mul(_StickerMatrix1, float4(IN.localPos, 1.0)).xyz;
+                float2 uv1 = ComputeStickerUV(p1, localNormal, _StickerDir1);
+                fixed4 st1 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex1, _StickerTex0, uv1);
+                ApplyProjectedSticker(st1, uv1, p1, localNormal, _StickerDir1, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+            if (_StickerCount > 2.5)
+            {
+                float3 p2 = mul(_StickerMatrix2, float4(IN.localPos, 1.0)).xyz;
+                float2 uv2 = ComputeStickerUV(p2, localNormal, _StickerDir2);
+                fixed4 st2 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex2, _StickerTex0, uv2);
+                ApplyProjectedSticker(st2, uv2, p2, localNormal, _StickerDir2, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+            if (_StickerCount > 3.5)
+            {
+                float3 p3 = mul(_StickerMatrix3, float4(IN.localPos, 1.0)).xyz;
+                float2 uv3 = ComputeStickerUV(p3, localNormal, _StickerDir3);
+                fixed4 st3 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex3, _StickerTex0, uv3);
+                ApplyProjectedSticker(st3, uv3, p3, localNormal, _StickerDir3, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+            if (_StickerCount > 4.5)
+            {
+                float3 p4 = mul(_StickerMatrix4, float4(IN.localPos, 1.0)).xyz;
+                float2 uv4 = ComputeStickerUV(p4, localNormal, _StickerDir4);
+                fixed4 st4 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex4, _StickerTex0, uv4);
+                ApplyProjectedSticker(st4, uv4, p4, localNormal, _StickerDir4, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+            if (_StickerCount > 5.5)
+            {
+                float3 p5 = mul(_StickerMatrix5, float4(IN.localPos, 1.0)).xyz;
+                float2 uv5 = ComputeStickerUV(p5, localNormal, _StickerDir5);
+                fixed4 st5 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex5, _StickerTex0, uv5);
+                ApplyProjectedSticker(st5, uv5, p5, localNormal, _StickerDir5, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+            if (_StickerCount > 6.5)
+            {
+                float3 p6 = mul(_StickerMatrix6, float4(IN.localPos, 1.0)).xyz;
+                float2 uv6 = ComputeStickerUV(p6, localNormal, _StickerDir6);
+                fixed4 st6 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex6, _StickerTex0, uv6);
+                ApplyProjectedSticker(st6, uv6, p6, localNormal, _StickerDir6, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+            if (_StickerCount > 7.5)
+            {
+                float3 p7 = mul(_StickerMatrix7, float4(IN.localPos, 1.0)).xyz;
+                float2 uv7 = ComputeStickerUV(p7, localNormal, _StickerDir7);
+                fixed4 st7 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex7, _StickerTex0, uv7);
+                ApplyProjectedSticker(st7, uv7, p7, localNormal, _StickerDir7, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
+            }
+
+            o.Albedo = finalAlbedo;
             o.Normal = origNormal;
-            o.Metallic = lerp(paintMetallic, 0.25, stockW);
-            o.Smoothness = lerp(finalPaintedSmooth, origTex.a, stockW);
-            o.Emission = min(lerp(paintEmission, fixed3(0, 0, 0), stockW), fixed3(3.2, 3.2, 3.2));
+            o.Metallic = finalMetallic;
+            o.Smoothness = finalSmoothness;
+            o.Emission = finalEmission;
             o.Alpha = 1.0;
         }
         ENDCG

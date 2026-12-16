@@ -165,7 +165,7 @@ namespace MasteryCamo.Client
         private static bool Prefix()
         {
             PreviewSession session = Plugin.Instance?.Session;
-            return session == null || !(session.IsOpen && session.IsPointerOverUI);
+            return session == null || !(session.IsOpen && (session.IsPointerOverUI || session.IsStickerPickMode));
         }
     }
 
@@ -180,7 +180,7 @@ namespace MasteryCamo.Client
         private static bool Prefix()
         {
             PreviewSession session = Plugin.Instance?.Session;
-            return session == null || !(session.IsOpen && session.IsPointerOverUI);
+            return session == null || !(session.IsOpen && (session.IsPointerOverUI || session.IsStickerPickMode));
         }
     }
 
@@ -418,33 +418,114 @@ namespace MasteryCamo.Client
     internal sealed class ShaderReplacerReplacePatch : ModulePatch
     {
         private const string UberShaderName = "MasteryCamo/UberWeaponCamo";
+        private const string FallbackIconShaderName = "p0/Reflective/Bumped Specular SMap_Icon";
 
         protected override MethodBase GetTargetMethod()
         {
             return AccessTools.Method(typeof(ShaderReplacer), nameof(ShaderReplacer.Replace), new[] { typeof(GameObject) });
         }
 
-        [PatchPostfix]
-        private static void Postfix(ShaderReplacer __instance)
+        [PatchPrefix]
+        private static bool Prefix(ShaderReplacer __instance, GameObject model)
         {
-            if (__instance?._replacedShaders == null)
-                return;
+            if (model == null || __instance == null || __instance._replacedShaders == null)
+                return true;
 
-            for (int i = __instance._replacedShaders.Count - 1; i >= 0; i--)
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+            bool hasUber = false;
+            for (int i = 0; i < renderers.Length; i++)
             {
-                ShaderReplacer.MaterialPath entry = __instance._replacedShaders[i];
-                if (entry.OriginalShader == null || !string.Equals(entry.OriginalShader.name, UberShaderName, StringComparison.Ordinal))
+                Renderer r = renderers[i];
+                if (r == null)
                     continue;
 
-                if (entry.Renderer != null)
+                Material[] shared = r.sharedMaterials;
+                if (shared == null)
+                    continue;
+
+                for (int j = 0; j < shared.Length; j++)
                 {
-                    Material[] mats = entry.Renderer.sharedMaterials;
-                    if (mats != null && entry.MaterialIndex >= 0 && entry.MaterialIndex < mats.Length && mats[entry.MaterialIndex] != null)
-                        mats[entry.MaterialIndex].shader = entry.OriginalShader;
+                    Material m = shared[j];
+                    if (m != null && m.shader != null && string.Equals(m.shader.name, UberShaderName, StringComparison.Ordinal))
+                    {
+                        hasUber = true;
+                        break;
+                    }
                 }
 
-                __instance._replacedShaders.RemoveAt(i);
+                if (hasUber)
+                    break;
             }
+
+            if (!hasUber)
+                return true;
+
+            __instance._replacedShaders.Clear();
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || !r.enabled)
+                    continue;
+
+                Material[] shared = r.sharedMaterials;
+                if (shared == null || shared.Length == 0)
+                    continue;
+
+                bool rendererHasUber = false;
+                bool needsReplacement = false;
+                for (int j = 0; j < shared.Length; j++)
+                {
+                    Material m = shared[j];
+                    if (m == null || m.shader == null)
+                        continue;
+
+                    string shaderName = m.shader.name;
+                    if (string.Equals(shaderName, UberShaderName, StringComparison.Ordinal))
+                    {
+                        rendererHasUber = true;
+                        break;
+                    }
+
+                    if (!string.Equals(shaderName, "Diffuse", StringComparison.Ordinal) &&
+                        !string.Equals(shaderName, "Standard", StringComparison.Ordinal) &&
+                        !shaderName.Contains("_Icon"))
+                    {
+                        needsReplacement = true;
+                    }
+                }
+
+                if (rendererHasUber || !needsReplacement)
+                    continue;
+
+                Material[] mats = r.materials;
+                for (int j = 0; j < mats.Length; j++)
+                {
+                    Material m = mats[j];
+                    if (m == null || m.shader == null)
+                        continue;
+
+                    Shader origShader = m.shader;
+                    string shaderName = origShader.name;
+                    if (string.Equals(shaderName, "Diffuse", StringComparison.Ordinal) ||
+                        string.Equals(shaderName, "Standard", StringComparison.Ordinal) ||
+                        shaderName.Contains("_Icon"))
+                        continue;
+
+                    Shader iconShader = ShadersFinder.Find(shaderName + "_Icon") ?? ShadersFinder.Find(FallbackIconShaderName);
+                    if (iconShader == null)
+                        continue;
+
+                    __instance._replacedShaders.Add(new ShaderReplacer.MaterialPath
+                    {
+                        Renderer = r,
+                        MaterialIndex = j,
+                        OriginalShader = origShader
+                    });
+                    m.shader = iconShader;
+                }
+            }
+
+            return false;
         }
     }
 }

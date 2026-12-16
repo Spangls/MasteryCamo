@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using BepInEx.Logging;
 using EFT;
@@ -10,18 +12,35 @@ namespace MasteryCamo.Client
 {
     public sealed class CamoPreviewUI : IDisposable
     {
+        private enum UiTab
+        {
+            Camos,
+            Stickers
+        }
+
+        private const int MaxStickerSlots = 8;
+
         private readonly string _pluginDir;
         private readonly CamoCatalog _catalog;
+        private readonly StickerCatalog _stickerCatalog;
         private readonly CamoStore _store;
         private readonly PreviewSession _session;
         private readonly CamoMaterialManager _materials;
         private readonly CamoShaderProvider _shaderProvider;
         private readonly ManualLogSource _logger;
 
+        private UiTab _activeTab = UiTab.Camos;
         private CamoCategory _selectedCategory = CamoCategory.All;
-        private string _searchQuery = string.Empty;
+        private string _camoSearchQuery = string.Empty;
+        private string _stickerSearchQuery = string.Empty;
+        private int _selectedStickerSlot;
         private string _debugStatus = string.Empty;
-        private Vector2 _scrollPos;
+        private Vector2 _camoScrollPos;
+        private Vector2 _stickerScrollPos;
+
+        private bool _isDraggingSticker;
+        private WeaponCamoAssignment _pendingCommitAssignment;
+        private float _pendingCommitAtRealtime;
 
         private bool _stylesReady;
         private Texture2D _bgTex;
@@ -39,6 +58,7 @@ namespace MasteryCamo.Client
         public CamoPreviewUI(
             string pluginDir,
             CamoCatalog catalog,
+            StickerCatalog stickerCatalog,
             CamoStore store,
             PreviewSession session,
             CamoMaterialManager materials,
@@ -47,6 +67,7 @@ namespace MasteryCamo.Client
         {
             _pluginDir = pluginDir;
             _catalog = catalog;
+            _stickerCatalog = stickerCatalog;
             _store = store;
             _session = session;
             _materials = materials;
@@ -58,7 +79,10 @@ namespace MasteryCamo.Client
         {
             if (!_session.IsOpen || _session.CurrentWeapon == null)
             {
+                FlushPendingCommit();
+                _isDraggingSticker = false;
                 _session.IsPointerOverUI = false;
+                _session.IsStickerPickMode = false;
                 return;
             }
 
@@ -75,21 +99,31 @@ namespace MasteryCamo.Client
             WeaponCamoAssignment currentAssignment = _store.Get(weapon.Id);
             string activePresetId = currentAssignment?.PresetId;
             CamoPreset activePreset = _catalog.FindById(activePresetId);
-            CamoPreset hoveredPreset = null;
+            string hoveredTooltip = null;
 
             GUILayout.BeginArea(panelRect, _panelStyle);
             GUILayout.BeginVertical();
 
-            DrawHeader(weapon, activePreset);
+            DrawHeader(weapon, currentAssignment, activePreset);
+            GUILayout.Space(4f);
+            DrawModeTabs(currentAssignment);
             GUILayout.Space(4f);
             DrawCategoryToggles(currentAssignment);
-            DrawTextureScaleSlider(currentAssignment, activePreset);
-            GUILayout.Space(6f);
-            DrawFilters();
-            GUILayout.Space(6f);
 
-            List<CamoPreset> filtered = FilterPresets();
-            hoveredPreset = DrawTileGrid(filtered, panelWidth - 20f, activePresetId);
+            if (_activeTab == UiTab.Camos)
+            {
+                DrawTextureScaleSlider(currentAssignment, activePreset);
+                GUILayout.Space(6f);
+                DrawCamoFilters();
+                GUILayout.Space(6f);
+
+                List<CamoPreset> filtered = FilterPresets();
+                hoveredTooltip = DrawCamoTileGrid(filtered, panelWidth - 20f, activePresetId);
+            }
+            else
+            {
+                hoveredTooltip = DrawStickersTab(weapon, currentAssignment, panelWidth - 20f);
+            }
 
             GUILayout.Space(6f);
             DrawFooter(weapon);
@@ -97,12 +131,16 @@ namespace MasteryCamo.Client
             GUILayout.EndVertical();
             GUILayout.EndArea();
 
-            if (hoveredPreset != null)
-                DrawHoverTooltip(hoveredPreset, screenMouse);
+            HandleWeaponPickInput(panelRect, weapon);
+            PollPendingSliderCommit();
+
+            if (!string.IsNullOrEmpty(hoveredTooltip))
+                DrawHoverTooltip(hoveredTooltip, screenMouse);
         }
 
         public void Dispose()
         {
+            FlushPendingCommit();
             DestroyTex(ref _bgTex);
             DestroyTex(ref _cardTex);
             DestroyTex(ref _selectedTex);
@@ -110,7 +148,7 @@ namespace MasteryCamo.Client
             _stylesReady = false;
         }
 
-        private void DrawHeader(Weapon weapon, CamoPreset activePreset)
+        private void DrawHeader(Weapon weapon, WeaponCamoAssignment assignment, CamoPreset activePreset)
         {
             string weaponName = weapon.ShortName.Localized(null);
             if (string.IsNullOrEmpty(weaponName))
@@ -118,13 +156,25 @@ namespace MasteryCamo.Client
 
             GUILayout.Label($"MASTERY CAMO: {weaponName}", _headerStyle);
 
+            int stickerCount = CountActiveStickers(assignment);
+            string camoLabel = activePreset != null ? activePreset.Name : "Сток";
+            string statusText = stickerCount > 0
+                ? $"Выбрано: {camoLabel} + {stickerCount} накл."
+                : $"Выбрано: {camoLabel}";
+
             GUILayout.BeginHorizontal();
-            string statusText = activePreset != null ? $"Выбрано: {activePreset.Name}" : "Выбрано: Сток";
             GUILayout.Label(statusText, _subHeaderStyle);
             GUILayout.FlexibleSpace();
-            GUI.enabled = activePreset != null;
-            if (GUILayout.Button("Сброс", GUILayout.Width(72f), GUILayout.Height(24f)))
+
+            if (activePreset != null && GUILayout.Button("Без камо", GUILayout.Width(72f), GUILayout.Height(24f)))
+                ClearCamoOnly(weapon.Id);
+
+            bool hasAny = assignment != null && assignment.HasAnyEffect;
+            GUI.enabled = hasAny;
+            if (GUILayout.Button("Сброс", GUILayout.Width(64f), GUILayout.Height(24f)))
             {
+                _pendingCommitAssignment = null;
+                _isDraggingSticker = false;
                 if (_store.Clear(weapon.Id))
                 {
                     _session.MarkIconDirty();
@@ -135,9 +185,33 @@ namespace MasteryCamo.Client
             GUILayout.EndHorizontal();
         }
 
+        private void DrawModeTabs(WeaponCamoAssignment assignment)
+        {
+            int stickerCount = CountActiveStickers(assignment);
+
+            GUILayout.BeginHorizontal();
+            Color prevBg = GUI.backgroundColor;
+
+            GUI.backgroundColor = _activeTab == UiTab.Camos ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+            if (GUILayout.Button("Камуфляжи", GUILayout.Height(26f)))
+            {
+                FlushPendingCommit();
+                _activeTab = UiTab.Camos;
+                _isDraggingSticker = false;
+                _session.IsStickerPickMode = false;
+            }
+
+            GUI.backgroundColor = _activeTab == UiTab.Stickers ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+            if (GUILayout.Button($"Наклейки ({stickerCount}/{MaxStickerSlots})", GUILayout.Height(26f)))
+                _activeTab = UiTab.Stickers;
+
+            GUI.backgroundColor = prevBg;
+            GUILayout.EndHorizontal();
+        }
+
         private void DrawCategoryToggles(WeaponCamoAssignment assignment)
         {
-            if (assignment == null)
+            if (assignment == null || !assignment.HasAnyEffect)
                 return;
 
             GUILayout.BeginHorizontal();
@@ -198,7 +272,7 @@ namespace MasteryCamo.Client
                    !string.IsNullOrWhiteSpace(preset.Layer3?.TexturePath);
         }
 
-        private void DrawFilters()
+        private void DrawCamoFilters()
         {
             GUILayout.BeginHorizontal();
             foreach (CamoCategory cat in Enum.GetValues(typeof(CamoCategory)))
@@ -209,7 +283,7 @@ namespace MasteryCamo.Client
                 if (GUILayout.Button(GetCategoryLabel(cat), GUILayout.Height(24f)))
                 {
                     _selectedCategory = cat;
-                    _scrollPos.y = 0f;
+                    _camoScrollPos.y = 0f;
                 }
                 GUI.backgroundColor = prevBg;
             }
@@ -218,9 +292,9 @@ namespace MasteryCamo.Client
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Поиск:", GUILayout.Width(48f));
-            _searchQuery = GUILayout.TextField(_searchQuery ?? string.Empty);
-            if (!string.IsNullOrEmpty(_searchQuery) && GUILayout.Button("X", GUILayout.Width(24f)))
-                _searchQuery = string.Empty;
+            _camoSearchQuery = GUILayout.TextField(_camoSearchQuery ?? string.Empty);
+            if (!string.IsNullOrEmpty(_camoSearchQuery) && GUILayout.Button("X", GUILayout.Width(24f)))
+                _camoSearchQuery = string.Empty;
             GUILayout.EndHorizontal();
         }
 
@@ -230,9 +304,9 @@ namespace MasteryCamo.Client
             if (_selectedCategory != CamoCategory.All)
                 query = query.Where(p => p.Category == _selectedCategory);
 
-            if (!string.IsNullOrWhiteSpace(_searchQuery))
+            if (!string.IsNullOrWhiteSpace(_camoSearchQuery))
             {
-                string term = _searchQuery.Trim();
+                string term = _searchTrimmed(_camoSearchQuery);
                 query = query.Where(p =>
                     (p.Name != null && p.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) ||
                     (p.Id != null && p.Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
@@ -241,9 +315,11 @@ namespace MasteryCamo.Client
             return query.ToList();
         }
 
-        private CamoPreset DrawTileGrid(List<CamoPreset> presets, float innerWidth, string activePresetId)
+        private static string _searchTrimmed(string value) => value.Trim();
+
+        private string DrawCamoTileGrid(List<CamoPreset> presets, float innerWidth, string activePresetId)
         {
-            CamoPreset hovered = null;
+            string hoveredTooltip = null;
             const int columns = 3;
             const float spacing = 8f;
             float tileSize = Mathf.Floor((innerWidth - 22f - spacing * (columns - 1)) / columns);
@@ -256,7 +332,7 @@ namespace MasteryCamo.Client
             var contentRect = new Rect(0f, 0f, viewRect.width - 18f, contentHeight);
             bool mouseInViewport = viewRect.Contains(Event.current.mousePosition);
 
-            _scrollPos = GUI.BeginScrollView(viewRect, _scrollPos, contentRect);
+            _camoScrollPos = GUI.BeginScrollView(viewRect, _camoScrollPos, contentRect);
 
             if (presets.Count == 0)
             {
@@ -284,12 +360,383 @@ namespace MasteryCamo.Client
                     }
 
                     if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
-                        hovered = preset;
+                    {
+                        string desc = string.IsNullOrWhiteSpace(preset.Description) ? string.Empty : $"\n{preset.Description}";
+                        hoveredTooltip = $"{preset.Name} [{preset.Category}]{desc}";
+                    }
                 }
             }
 
             GUI.EndScrollView();
-            return hovered;
+            return hoveredTooltip;
+        }
+
+        private string DrawStickersTab(Weapon weapon, WeaponCamoAssignment assignment, float innerWidth)
+        {
+            if (_shaderProvider == null || !_shaderProvider.IsAvailable)
+            {
+                GUILayout.Label("Наклейки требуют MasteryUberCamo shader bundle.", _mutedStyle);
+                return null;
+            }
+
+            Color prevBg = GUI.backgroundColor;
+            for (int rowStart = 0; rowStart < MaxStickerSlots; rowStart += 4)
+            {
+                GUILayout.BeginHorizontal();
+                for (int i = rowStart; i < rowStart + 4 && i < MaxStickerSlots; i++)
+                {
+                    StickerSlotConfig slotCfg = (assignment?.Stickers != null && i < assignment.Stickers.Count) ? assignment.Stickers[i] : null;
+                    bool hasSticker = slotCfg != null && !string.IsNullOrEmpty(slotCfg.StickerId);
+                    bool selected = _selectedStickerSlot == i;
+
+                    GUI.backgroundColor = selected
+                        ? new Color(0.85f, 0.55f, 0.15f)
+                        : (hasSticker ? new Color(0.35f, 0.65f, 0.85f) : Color.white);
+
+                    string label = hasSticker ? $"Слот {i + 1} *" : $"Слот {i + 1}";
+                    if (GUILayout.Button(label, GUILayout.Height(22f)))
+                        _selectedStickerSlot = i;
+                }
+                GUILayout.EndHorizontal();
+                GUILayout.Space(2f);
+            }
+            GUI.backgroundColor = prevBg;
+
+            GUILayout.Space(2f);
+            GUILayout.BeginHorizontal();
+            GUI.backgroundColor = _session.IsStickerPickMode ? new Color(0.25f, 0.85f, 0.45f) : Color.white;
+            string pickLabel = _session.IsStickerPickMode
+                ? "Клик/удержание ЛКМ: ВКЛ (ПКМ - выход)"
+                : "Разместить кликом / перетаскиванием";
+            if (GUILayout.Button(pickLabel, GUILayout.Height(24f)))
+            {
+                _session.IsStickerPickMode = !_session.IsStickerPickMode;
+                if (!_session.IsStickerPickMode)
+                    _isDraggingSticker = false;
+            }
+            GUI.backgroundColor = prevBg;
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(3f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Слева", GUILayout.Height(22f)))
+                PlaceSlotSideSnap(weapon, _selectedStickerSlot, StickerSide.Left);
+            if (GUILayout.Button("Справа", GUILayout.Height(22f)))
+                PlaceSlotSideSnap(weapon, _selectedStickerSlot, StickerSide.Right);
+            if (GUILayout.Button("Сверху", GUILayout.Height(22f)))
+                PlaceSlotSideSnap(weapon, _selectedStickerSlot, StickerSide.Top);
+
+            StickerSlotConfig activeSlot = (assignment?.Stickers != null && _selectedStickerSlot < assignment.Stickers.Count)
+                ? assignment.Stickers[_selectedStickerSlot]
+                : null;
+            bool slotOccupied = activeSlot != null && !string.IsNullOrEmpty(activeSlot.StickerId);
+
+            GUI.enabled = slotOccupied;
+            if (GUILayout.Button("Убрать", GUILayout.Height(22f)))
+                ClearStickerSlot(weapon, _selectedStickerSlot);
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            if (slotOccupied)
+                DrawActiveStickerControls(weapon, assignment, activeSlot);
+
+            GUILayout.Space(4f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Открыть папку", GUILayout.Height(22f)))
+                OpenStickersFolder();
+            if (GUILayout.Button("Обновить список", GUILayout.Height(22f)))
+                ReloadStickersFromUi();
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Поиск:", GUILayout.Width(48f));
+            _stickerSearchQuery = GUILayout.TextField(_stickerSearchQuery ?? string.Empty);
+            if (!string.IsNullOrEmpty(_stickerSearchQuery) && GUILayout.Button("X", GUILayout.Width(24f)))
+                _stickerSearchQuery = string.Empty;
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4f);
+            return DrawStickerTileGrid(weapon, FilterStickers(), innerWidth, activeSlot?.StickerId);
+        }
+
+        private void DrawActiveStickerControls(Weapon weapon, WeaponCamoAssignment assignment, StickerSlotConfig slot)
+        {
+            GUILayout.Space(4f);
+            bool liveChanged = false;
+            bool immediateSave = false;
+
+            float scale = Mathf.Clamp(slot.Scale, 0.015f, 0.22f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Размер: {scale * 100f:0.0} см", GUILayout.Width(104f));
+            float nextScale = Mathf.Round(GUILayout.HorizontalSlider(scale, 0.015f, 0.22f) * 200f) / 200f;
+            GUILayout.EndHorizontal();
+            if (Mathf.Abs(nextScale - scale) >= 0.004f)
+            {
+                slot.Scale = nextScale;
+                liveChanged = true;
+            }
+
+            float rot = Mathf.Clamp(slot.RotationDeg, -180f, 180f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Поворот: {rot:0}°", GUILayout.Width(104f));
+            float nextRot = Mathf.Round(GUILayout.HorizontalSlider(rot, -180f, 180f));
+            if (GUILayout.Button("0°", GUILayout.Width(30f), GUILayout.Height(18f)))
+            {
+                nextRot = 0f;
+                immediateSave = true;
+            }
+            GUILayout.EndHorizontal();
+            if (Mathf.Abs(nextRot - rot) >= 1f)
+            {
+                slot.RotationDeg = nextRot;
+                liveChanged = true;
+            }
+
+            float opacity = Mathf.Clamp(slot.Opacity, 0.10f, 1.0f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Прозр.: {opacity * 100f:0}%", GUILayout.Width(104f));
+            float nextOpacity = Mathf.Round(GUILayout.HorizontalSlider(opacity, 0.10f, 1.0f) * 20f) / 20f;
+            GUILayout.EndHorizontal();
+            if (Mathf.Abs(nextOpacity - opacity) >= 0.04f)
+            {
+                slot.Opacity = nextOpacity;
+                liveChanged = true;
+            }
+
+            GUILayout.BeginHorizontal();
+            bool nextMirror = GUILayout.Toggle(slot.MirrorOppositeSide, "На обе стороны", GUILayout.Width(134f));
+            if (nextMirror != slot.MirrorOppositeSide)
+            {
+                slot.MirrorOppositeSide = nextMirror;
+                slot.Depth = StickerPlacer.ComputeAutoDepth(_session.PreviewRootObject, new Vector3(slot.DirX, slot.DirY, slot.DirZ));
+                liveChanged = true;
+                immediateSave = true;
+            }
+
+            const float nudgeStep = 0.006f;
+            GUILayout.Label("Сдвиг:", GUILayout.Width(44f));
+            if (GUILayout.Button("<", GUILayout.Height(20f))) { StickerPlacer.ApplyNudge(slot, -nudgeStep, 0f); liveChanged = true; immediateSave = true; }
+            if (GUILayout.Button(">", GUILayout.Height(20f))) { StickerPlacer.ApplyNudge(slot, nudgeStep, 0f); liveChanged = true; immediateSave = true; }
+            if (GUILayout.Button("^", GUILayout.Height(20f))) { StickerPlacer.ApplyNudge(slot, 0f, nudgeStep); liveChanged = true; immediateSave = true; }
+            if (GUILayout.Button("v", GUILayout.Height(20f))) { StickerPlacer.ApplyNudge(slot, 0f, -nudgeStep); liveChanged = true; immediateSave = true; }
+            GUILayout.EndHorizontal();
+
+            if (liveChanged)
+            {
+                _materials.UpdateStickersLive(weapon);
+                if (immediateSave)
+                {
+                    _pendingCommitAssignment = null;
+                    _store.Set(assignment);
+                    _session.MarkIconDirty();
+                }
+                else
+                {
+                    _pendingCommitAssignment = assignment;
+                    _pendingCommitAtRealtime = Time.realtimeSinceStartup + 0.25f;
+                }
+            }
+        }
+
+        private List<StickerInfo> FilterStickers()
+        {
+            if (_stickerCatalog == null)
+                return new List<StickerInfo>();
+
+            IEnumerable<StickerInfo> query = _stickerCatalog.Stickers;
+            if (!string.IsNullOrWhiteSpace(_stickerSearchQuery))
+            {
+                string term = _stickerSearchQuery.Trim();
+                query = query.Where(s =>
+                    (s.DisplayName != null && s.DisplayName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (s.Id != null && s.Id.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
+            }
+            return query.ToList();
+        }
+
+        private string DrawStickerTileGrid(Weapon weapon, List<StickerInfo> stickers, float innerWidth, string activeStickerId)
+        {
+            string hoveredTooltip = null;
+            const int columns = 3;
+            const float spacing = 8f;
+            float tileSize = Mathf.Floor((innerWidth - 22f - spacing * (columns - 1)) / columns);
+            tileSize = Mathf.Clamp(tileSize, 72f, 110f);
+
+            int rows = Mathf.Max(1, Mathf.CeilToInt(stickers.Count / (float)columns));
+            float contentHeight = rows * (tileSize + spacing) + 8f;
+
+            Rect viewRect = GUILayoutUtility.GetRect(innerWidth, 100f, GUILayout.ExpandHeight(true));
+            var contentRect = new Rect(0f, 0f, viewRect.width - 18f, contentHeight);
+            bool mouseInViewport = viewRect.Contains(Event.current.mousePosition);
+
+            _stickerScrollPos = GUI.BeginScrollView(viewRect, _stickerScrollPos, contentRect);
+
+            if (stickers.Count == 0)
+            {
+                GUI.Label(new Rect(8f, 8f, contentRect.width - 16f, 30f), "Наклейки не найдены (textures/stickers).", _mutedStyle);
+            }
+            else
+            {
+                for (int i = 0; i < stickers.Count; i++)
+                {
+                    int col = i % columns;
+                    int row = i / columns;
+                    var tileRect = new Rect(col * (tileSize + spacing), row * (tileSize + spacing), tileSize, tileSize);
+
+                    StickerInfo sticker = stickers[i];
+                    bool isSelected = !string.IsNullOrEmpty(activeStickerId) &&
+                                      string.Equals(sticker.Id, activeStickerId, StringComparison.OrdinalIgnoreCase);
+
+                    if (GUI.Button(tileRect, GUIContent.none, isSelected ? _tileSelectedStyle : _tileButtonStyle))
+                        SelectStickerForSlot(weapon, _selectedStickerSlot, sticker);
+
+                    if (sticker.Texture != null)
+                    {
+                        var imgRect = new Rect(tileRect.x + 6f, tileRect.y + 6f, tileRect.width - 12f, tileRect.height - 12f);
+                        GUI.DrawTexture(imgRect, sticker.Texture, ScaleMode.ScaleToFit);
+                    }
+
+                    if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
+                        hoveredTooltip = $"{sticker.DisplayName}\n{sticker.Id}";
+                }
+            }
+
+            GUI.EndScrollView();
+            return hoveredTooltip;
+        }
+
+        private void HandleWeaponPickInput(Rect panelRect, Weapon weapon)
+        {
+            if (!_session.IsStickerPickMode || _session.PreviewRootObject == null || _session.PreviewCamera == null)
+            {
+                _isDraggingSticker = false;
+                return;
+            }
+
+            Event ev = Event.current;
+            if (ev.type == EventType.MouseUp && ev.button == 0 && _isDraggingSticker)
+            {
+                _isDraggingSticker = false;
+                WeaponCamoAssignment current = _store.Get(weapon.Id) ?? _pendingCommitAssignment;
+                if (current != null && current.HasAnyEffect)
+                {
+                    _pendingCommitAssignment = null;
+                    _store.Set(current);
+                    _session.MarkIconDirty();
+                }
+                ev.Use();
+                return;
+            }
+
+            if (panelRect.Contains(ev.mousePosition))
+                return;
+
+            if (ev.type == EventType.MouseDown && ev.button == 1)
+            {
+                _isDraggingSticker = false;
+                _session.IsStickerPickMode = false;
+                ev.Use();
+                return;
+            }
+
+            bool isStart = ev.type == EventType.MouseDown && ev.button == 0;
+            bool isDrag = ev.type == EventType.MouseDrag && ev.button == 0 && _isDraggingSticker;
+            if (!isStart && !isDrag)
+                return;
+
+            if (isStart)
+                _isDraggingSticker = true;
+
+            ev.Use();
+            if (!StickerPlacer.TryRaycastWeapon(
+                _session.PreviewRootObject,
+                _session.PreviewCamera,
+                ev.mousePosition,
+                out Vector3 localPos,
+                out Vector3 localNormal,
+                out Vector3 localUpHint))
+            {
+                if (isStart)
+                    _debugStatus = "Мимо модели: кликните по оружию или нажмите ПКМ.";
+                return;
+            }
+
+            WeaponCamoAssignment assignment = _pendingCommitAssignment ?? GetOrCreateAssignment(weapon);
+            StickerSlotConfig slot = EnsureStickerSlot(assignment, _selectedStickerSlot);
+
+            if (string.IsNullOrEmpty(slot.StickerId))
+            {
+                StickerInfo fallback = _stickerCatalog != null && _stickerCatalog.Stickers.Count > 0 ? _stickerCatalog.Stickers[0] : null;
+                if (fallback == null)
+                {
+                    _debugStatus = "Нет загруженных наклеек в textures/stickers.";
+                    return;
+                }
+                slot.StickerId = fallback.Id;
+            }
+
+            ApplyPlacement(slot, localPos, localNormal, localUpHint, _session.PreviewRootObject);
+            _pendingCommitAssignment = assignment;
+            _store.SetMemoryOnly(assignment);
+            _materials.UpdateStickersLive(weapon);
+            _debugStatus = $"Слот {_selectedStickerSlot + 1}: удерживайте ЛКМ для перетаскивания.";
+        }
+
+        private void PollPendingSliderCommit()
+        {
+            if (_pendingCommitAssignment == null || _isDraggingSticker)
+                return;
+
+            bool mouseReleased = Event.current.type == EventType.MouseUp && Event.current.button == 0;
+            if (mouseReleased || Time.realtimeSinceStartup >= _pendingCommitAtRealtime)
+                FlushPendingCommit();
+        }
+
+        private void FlushPendingCommit()
+        {
+            if (_pendingCommitAssignment == null)
+                return;
+
+            WeaponCamoAssignment toSave = _pendingCommitAssignment;
+            _pendingCommitAssignment = null;
+            if (toSave.HasAnyEffect)
+                _store.Set(toSave);
+            _session.MarkIconDirty();
+        }
+
+        private void OpenStickersFolder()
+        {
+            if (_stickerCatalog == null)
+                return;
+
+            try
+            {
+                string dir = _stickerCatalog.StickersDir;
+                if (!Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"")
+                {
+                    UseShellExecute = true
+                });
+                _debugStatus = "Открыта папка наклеек.";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to open stickers directory: {ex.Message}");
+                _debugStatus = "Не удалось открыть папку наклеек.";
+            }
+        }
+
+        private void ReloadStickersFromUi()
+        {
+            if (_stickerCatalog == null)
+                return;
+
+            _stickerCatalog.Reload();
+            _materials.RefreshActivePreview();
+            _debugStatus = $"Обновлено наклеек: {_stickerCatalog.Stickers.Count}.";
         }
 
         private void SelectPreset(CamoPreset preset)
@@ -298,15 +745,160 @@ namespace MasteryCamo.Client
             if (weapon == null || preset == null)
                 return;
 
-            WeaponCamoAssignment existing = _store.Get(weapon.Id) ?? new WeaponCamoAssignment
-            {
-                WeaponId = weapon.Id,
-                WeaponTpl = weapon.StringTemplateId
-            };
+            FlushPendingCommit();
+            WeaponCamoAssignment existing = GetOrCreateAssignment(weapon);
             existing.PresetId = preset.Id;
             _store.Set(existing);
             _session.MarkIconDirty();
             _materials.RefreshActivePreview();
+        }
+
+        private void ClearCamoOnly(string weaponId)
+        {
+            FlushPendingCommit();
+            WeaponCamoAssignment existing = _store.Get(weaponId);
+            if (existing == null)
+                return;
+
+            existing.PresetId = string.Empty;
+            if (!existing.HasAnyEffect)
+                _store.Clear(weaponId);
+            else
+                _store.Set(existing);
+
+            _session.MarkIconDirty();
+            _materials.RefreshActivePreview();
+        }
+
+        private void SelectStickerForSlot(Weapon weapon, int slotIndex, StickerInfo sticker)
+        {
+            if (weapon == null || sticker == null)
+                return;
+
+            FlushPendingCommit();
+            WeaponCamoAssignment assignment = GetOrCreateAssignment(weapon);
+            StickerSlotConfig slot = EnsureStickerSlot(assignment, slotIndex);
+            bool needsInitialPlacement = string.IsNullOrEmpty(slot.StickerId);
+
+            slot.StickerId = sticker.Id;
+            if (needsInitialPlacement)
+            {
+                StickerPlacer.ComputeSideSnap(_session, StickerSide.Left, out Vector3 pos, out Vector3 normal, out Vector3 upHint);
+                ApplyPlacement(slot, pos, normal, upHint, _session.PreviewRootObject);
+            }
+            else if (slot.Depth < 0.16f)
+            {
+                slot.Depth = StickerPlacer.ComputeAutoDepth(_session.PreviewRootObject, new Vector3(slot.DirX, slot.DirY, slot.DirZ));
+            }
+
+            _store.Set(assignment);
+            _session.MarkIconDirty();
+            _materials.UpdateStickersLive(weapon);
+        }
+
+        private void PlaceSlotSideSnap(Weapon weapon, int slotIndex, StickerSide side)
+        {
+            if (weapon == null)
+                return;
+
+            FlushPendingCommit();
+            _isDraggingSticker = false;
+            _session.IsStickerPickMode = false;
+
+            WeaponCamoAssignment assignment = GetOrCreateAssignment(weapon);
+            StickerSlotConfig slot = EnsureStickerSlot(assignment, slotIndex);
+
+            if (string.IsNullOrEmpty(slot.StickerId))
+            {
+                StickerInfo fallback = _stickerCatalog != null && _stickerCatalog.Stickers.Count > 0 ? _stickerCatalog.Stickers[0] : null;
+                if (fallback == null)
+                {
+                    _debugStatus = "Нет загруженных наклеек в textures/stickers.";
+                    return;
+                }
+                slot.StickerId = fallback.Id;
+            }
+
+            StickerPlacer.ComputeSideSnap(_session, side, out Vector3 pos, out Vector3 normal, out Vector3 upHint);
+            ApplyPlacement(slot, pos, normal, upHint, _session.PreviewRootObject);
+            _store.Set(assignment);
+            _session.MarkIconDirty();
+            _materials.UpdateStickersLive(weapon);
+        }
+
+        private void ClearStickerSlot(Weapon weapon, int slotIndex)
+        {
+            if (weapon == null)
+                return;
+
+            FlushPendingCommit();
+            WeaponCamoAssignment assignment = _store.Get(weapon.Id);
+            if (assignment?.Stickers == null || slotIndex < 0 || slotIndex >= assignment.Stickers.Count)
+                return;
+
+            assignment.Stickers[slotIndex].StickerId = string.Empty;
+            if (!assignment.HasAnyEffect)
+                _store.Clear(weapon.Id);
+            else
+                _store.Set(assignment);
+
+            _session.MarkIconDirty();
+            _materials.UpdateStickersLive(weapon);
+        }
+
+        private WeaponCamoAssignment GetOrCreateAssignment(Weapon weapon)
+        {
+            return _store.Get(weapon.Id) ?? new WeaponCamoAssignment
+            {
+                WeaponId = weapon.Id,
+                WeaponTpl = weapon.StringTemplateId
+            };
+        }
+
+        private static StickerSlotConfig EnsureStickerSlot(WeaponCamoAssignment assignment, int slotIndex)
+        {
+            if (assignment.Stickers == null)
+                assignment.Stickers = new List<StickerSlotConfig>(MaxStickerSlots);
+
+            while (assignment.Stickers.Count <= slotIndex)
+                assignment.Stickers.Add(new StickerSlotConfig());
+
+            if (assignment.Stickers[slotIndex] == null)
+                assignment.Stickers[slotIndex] = new StickerSlotConfig();
+
+            return assignment.Stickers[slotIndex];
+        }
+
+        private static void ApplyPlacement(StickerSlotConfig slot, Vector3 pos, Vector3 normal, Vector3 upHint, GameObject weaponRoot)
+        {
+            slot.PosX = pos.x;
+            slot.PosY = pos.y;
+            slot.PosZ = pos.z;
+            slot.DirX = normal.x;
+            slot.DirY = normal.y;
+            slot.DirZ = normal.z;
+            slot.UpX = upHint.x;
+            slot.UpY = upHint.y;
+            slot.UpZ = upHint.z;
+            slot.Depth = StickerPlacer.ComputeAutoDepth(weaponRoot, normal);
+            if (slot.Scale <= 0.005f)
+                slot.Scale = 0.055f;
+            if (slot.Opacity <= 0.01f)
+                slot.Opacity = 0.92f;
+        }
+
+        private static int CountActiveStickers(WeaponCamoAssignment assignment)
+        {
+            if (assignment?.Stickers == null)
+                return 0;
+
+            int count = 0;
+            for (int i = 0; i < assignment.Stickers.Count && i < MaxStickerSlots; i++)
+            {
+                if (assignment.Stickers[i] != null && !string.IsNullOrEmpty(assignment.Stickers[i].StickerId))
+                    count++;
+            }
+            return count;
         }
 
         private void DrawFooter(Weapon weapon)
@@ -315,10 +907,12 @@ namespace MasteryCamo.Client
             if (GUILayout.Button("Перезагрузить пресеты/маски", GUILayout.Height(24f)))
             {
                 _catalog.Reload();
+                _stickerCatalog?.Reload();
                 _materials.ClearTextureCache();
                 _session.MarkIconDirty();
                 _materials.RefreshActivePreview();
-                _debugStatus = $"Обновлено: {_catalog.Presets.Count} пресетов и маски.";
+                int stCount = _stickerCatalog != null ? _stickerCatalog.Stickers.Count : 0;
+                _debugStatus = $"Обновлено: {_catalog.Presets.Count} пресетов, {stCount} наклеек.";
             }
 
             if (GUILayout.Button("Дамп текстур (_MainTex)", GUILayout.Height(24f)))
@@ -335,11 +929,8 @@ namespace MasteryCamo.Client
             GUILayout.Label(footerNote, _mutedStyle);
         }
 
-        private void DrawHoverTooltip(CamoPreset preset, Vector2 screenMouse)
+        private void DrawHoverTooltip(string text, Vector2 screenMouse)
         {
-            string desc = string.IsNullOrWhiteSpace(preset.Description) ? string.Empty : $"\n{preset.Description}";
-            string text = $"{preset.Name} [{preset.Category}]{desc}";
-
             const float width = 270f;
             float height = _tooltipStyle.CalcHeight(new GUIContent(text), width - 16f) + 12f;
             float x = Mathf.Clamp(screenMouse.x - width - 14f, 8f, Screen.width - width - 8f);

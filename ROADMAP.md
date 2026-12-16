@@ -54,14 +54,15 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - In-raid verification pass: shadows, NVG, thermals, rain wetness, barrel heat glow.
 - **Done when:** Stash icons match applied camos, category toggles work live, and no rendering artifacts appear under NVG/rain/combat.
 
-## Step 6: Shader-Projected Stickers (Optional)
-- **Needs Unity?** Yes (re-export `.bundle` once with sticker slot uniforms).
-- **Goal:** Allow placing 2-4 image stickers directly onto the weapon over camos.
+## Step 6 & 6.1: Shader-Projected Stickers (Implemented - Pending In-Game Test)
+- **Needs Unity?** Yes (re-export `.bundle` with 8 sticker slot uniforms + double-sided mirror support).
+- **Goal:** Allow placing up to 8 image stickers directly onto the weapon over camos or stock surfaces.
 - **Deliverables:**
-  - Add `_StickerTex0..3` + local projection matrices + normal fade to the uber-shader.
-  - Raycast click-to-place in 3D preview + scale/rotation/clear controls in UI.
-  - Persist sticker placements alongside weapon camo assignment.
-- **Done when:** Stickers project cleanly over Dark Matter or stock surfaces without distortion or extra render passes.
+  - `_StickerTex0..7` (shared DX11 sampler) + local projection matrices + normal/auto-depth fade + double-sided mirror toggle in `MasteryUberCamo.shader`.
+  - Raycast click & hold-LMB drag-to-place in 3D preview + live uniform updates without material rebuilds + scale/rotation/opacity/side-snap/clear controls in UI.
+  - Persist sticker placements alongside weapon camo assignment; rest-pose matrix cache fixing PMC menu `PATROL` animation offset & reload magazine placement; `ShaderReplacer.Replace` Prefix preserving stash icon matrices.
+  - Stickers directory open button + auto-reload on menu open.
+- **Done when:** Stickers project cleanly over Dark Matter or stock surfaces across preview, stash icons, PMC menu, and hideout reloads.
 
 ## Step 7: Killstreak Reactivity & Quest/Achievement Progression (Optional)
 - **Needs Unity?** No (drives existing `_ReactiveLevel` shader scalar).

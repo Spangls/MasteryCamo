@@ -14,12 +14,16 @@ namespace MasteryCamo.Client
         public bool IsWaitingForPreview { get; private set; }
         public bool IsOpen { get; private set; }
         public bool IsPointerOverUI { get; set; }
+        public bool IsStickerPickMode { get; set; }
         public Weapon StashWeapon { get; private set; }
         public Weapon CurrentWeapon { get; private set; }
         public string CurrentWeaponId { get; private set; } = string.Empty;
         public GameObject PreviewRootObject { get; private set; }
         public Transform PreviewRotator { get; private set; }
         public Camera PreviewCamera { get; private set; }
+        public Vector3 WeaponViewerSideLocal { get; private set; } = Vector3.right;
+        public Vector3 WeaponUpLocal { get; private set; } = Vector3.up;
+        public Vector3 WeaponBarrelLocal { get; private set; } = Vector3.forward;
 
         public void OpenForWeapon(ItemUiContext uiContext, Weapon weapon)
         {
@@ -33,8 +37,10 @@ namespace MasteryCamo.Client
             IsWaitingForPreview = true;
             IsOpen = false;
             IsPointerOverUI = false;
+            IsStickerPickMode = false;
             _waitStartedRealtime = Time.realtimeSinceStartup;
 
+            Plugin.Instance?.Stickers?.ReloadIfChanged();
             uiContext.ModWeapon(weapon);
         }
 
@@ -78,7 +84,36 @@ namespace MasteryCamo.Client
             PreviewRootObject = previewObj;
             PreviewRotator = rotator;
             PreviewCamera = previewCamera;
+            CaptureWeaponAxes(previewObj, previewCamera);
             return true;
+        }
+
+        private void CaptureWeaponAxes(GameObject previewObj, Camera previewCamera)
+        {
+            if (previewObj == null || previewCamera == null)
+                return;
+
+            Transform rootTf = CamoMaterialManager.ResolveWeaponSpaceTransform(previewObj) ?? previewObj.transform;
+            Transform camTf = previewCamera.transform;
+            WeaponViewerSideLocal = SnapToNearestAxis(rootTf.InverseTransformDirection(-camTf.forward));
+            WeaponUpLocal = SnapToNearestAxis(rootTf.InverseTransformDirection(camTf.up));
+            WeaponBarrelLocal = SnapToNearestAxis(rootTf.InverseTransformDirection(camTf.right));
+        }
+
+        private static Vector3 SnapToNearestAxis(Vector3 v)
+        {
+            if (v.sqrMagnitude < 1e-6f)
+                return Vector3.right;
+
+            float ax = Mathf.Abs(v.x);
+            float ay = Mathf.Abs(v.y);
+            float az = Mathf.Abs(v.z);
+
+            if (ax >= ay && ax >= az)
+                return new Vector3(v.x >= 0f ? 1f : -1f, 0f, 0f);
+            if (ay >= ax && ay >= az)
+                return new Vector3(0f, v.y >= 0f ? 1f : -1f, 0f);
+            return new Vector3(0f, 0f, v.z >= 0f ? 1f : -1f);
         }
 
         public void Close()
@@ -87,6 +122,7 @@ namespace MasteryCamo.Client
             IsWaitingForPreview = false;
             IsOpen = false;
             IsPointerOverUI = false;
+            IsStickerPickMode = false;
             StashWeapon = null;
             CurrentWeapon = null;
             CurrentWeaponId = string.Empty;

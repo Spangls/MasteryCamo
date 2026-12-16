@@ -10,12 +10,18 @@ try {
 
     $stageDir = Join-Path $PSScriptRoot 'dist/BepInEx/plugins/MasteryCamo'
     $stageCamosTexDir = Join-Path $stageDir 'textures/camos'
-    New-Item -ItemType Directory -Force -Path $stageDir, (Join-Path $stageDir 'camos'), (Join-Path $stageDir 'masks'), $stageCamosTexDir | Out-Null
+    $stageStickersTexDir = Join-Path $stageDir 'textures/stickers'
+    New-Item -ItemType Directory -Force -Path $stageDir, (Join-Path $stageDir 'camos'), (Join-Path $stageDir 'masks'), $stageCamosTexDir, $stageStickersTexDir | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Client/bin/Release/MasteryCamo.Client.dll') -Destination $stageDir -Force
 
     $sampleCamosDir = Join-Path $PSScriptRoot 'Assets/SampleCamos'
     if (Test-Path -LiteralPath $sampleCamosDir) {
         Copy-Item -Path (Join-Path $sampleCamosDir '*') -Destination $stageCamosTexDir -Force
+    }
+
+    $sampleStickersDir = Join-Path $PSScriptRoot 'Assets/SampleStickers'
+    if (Test-Path -LiteralPath $sampleStickersDir) {
+        Copy-Item -Path (Join-Path $sampleStickersDir '*') -Destination $stageStickersTexDir -Force
     }
 
     $shaderBundle = Join-Path $PSScriptRoot 'Assets/Bundles/masterycamo_shaders.bundle'

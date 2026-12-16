@@ -16,6 +16,7 @@ namespace MasteryCamo.Client
         public string PluginDir { get; private set; }
         public CamoStore Store { get; private set; }
         public CamoCatalog Catalog { get; private set; }
+        public StickerCatalog Stickers { get; private set; }
         public PreviewSession Session { get; private set; }
         public CamoShaderProvider ShaderProvider { get; private set; }
         public CamoMaterialManager Materials { get; private set; }
@@ -37,16 +38,19 @@ namespace MasteryCamo.Client
             Catalog = new CamoCatalog(PluginDir, Logger);
             Catalog.Reload();
 
+            Stickers = new StickerCatalog(PluginDir, Logger);
+            Stickers.Reload();
+
             Session = new PreviewSession();
             ShaderProvider = new CamoShaderProvider(PluginDir, Logger);
             ShaderProvider.Load();
 
-            Materials = new CamoMaterialManager(PluginDir, Store, Catalog, Session, ShaderProvider, Logger);
-            _previewUi = new CamoPreviewUI(PluginDir, Catalog, Store, Session, Materials, ShaderProvider, Logger);
+            Materials = new CamoMaterialManager(PluginDir, Store, Catalog, Stickers, Session, ShaderProvider, Logger);
+            _previewUi = new CamoPreviewUI(PluginDir, Catalog, Stickers, Store, Session, Materials, ShaderProvider, Logger);
             CreateContextMenuIcon();
 
             PatchHooks.EnableAll();
-            Logger.LogInfo($"{PluginName} {PluginVersion} initialized ({Catalog.Presets.Count} presets).");
+            Logger.LogInfo($"{PluginName} {PluginVersion} initialized ({Catalog.Presets.Count} presets, {Stickers.Stickers.Count} stickers).");
         }
 
         private void OnGUI()
@@ -60,6 +64,7 @@ namespace MasteryCamo.Client
             _previewUi?.Dispose();
             Materials?.Dispose();
             ShaderProvider?.Dispose();
+            Stickers?.Dispose();
             Catalog?.Dispose();
             if (ContextMenuIcon != null)
                 Destroy(ContextMenuIcon);

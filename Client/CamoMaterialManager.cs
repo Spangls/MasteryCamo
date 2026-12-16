@@ -25,6 +25,12 @@ namespace MasteryCamo.Client
             public string RootWeaponId;
         }
 
+        private sealed class RestPoseCache
+        {
+            public readonly Dictionary<int, Matrix4x4> RendererToWeapon = new Dictionary<int, Matrix4x4>();
+            public readonly Dictionary<string, Matrix4x4> SlotBoneToWeapon = new Dictionary<string, Matrix4x4>(StringComparer.Ordinal);
+        }
+
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         private static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
@@ -92,10 +98,46 @@ namespace MasteryCamo.Client
         private static readonly int SparkleIntensityId = Shader.PropertyToID("_SparkleIntensity");
         private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
 
+        private static readonly int StickerCountId = Shader.PropertyToID("_StickerCount");
+        private static readonly int[] StickerTexIds =
+        {
+            Shader.PropertyToID("_StickerTex0"),
+            Shader.PropertyToID("_StickerTex1"),
+            Shader.PropertyToID("_StickerTex2"),
+            Shader.PropertyToID("_StickerTex3"),
+            Shader.PropertyToID("_StickerTex4"),
+            Shader.PropertyToID("_StickerTex5"),
+            Shader.PropertyToID("_StickerTex6"),
+            Shader.PropertyToID("_StickerTex7")
+        };
+        private static readonly int[] StickerMatrixIds =
+        {
+            Shader.PropertyToID("_StickerMatrix0"),
+            Shader.PropertyToID("_StickerMatrix1"),
+            Shader.PropertyToID("_StickerMatrix2"),
+            Shader.PropertyToID("_StickerMatrix3"),
+            Shader.PropertyToID("_StickerMatrix4"),
+            Shader.PropertyToID("_StickerMatrix5"),
+            Shader.PropertyToID("_StickerMatrix6"),
+            Shader.PropertyToID("_StickerMatrix7")
+        };
+        private static readonly int[] StickerDirIds =
+        {
+            Shader.PropertyToID("_StickerDir0"),
+            Shader.PropertyToID("_StickerDir1"),
+            Shader.PropertyToID("_StickerDir2"),
+            Shader.PropertyToID("_StickerDir3"),
+            Shader.PropertyToID("_StickerDir4"),
+            Shader.PropertyToID("_StickerDir5"),
+            Shader.PropertyToID("_StickerDir6"),
+            Shader.PropertyToID("_StickerDir7")
+        };
+
         private readonly string _pluginDir;
         private readonly string _masksDir;
         private readonly CamoStore _store;
         private readonly CamoCatalog _catalog;
+        private readonly StickerCatalog _stickerCatalog;
         private readonly PreviewSession _session;
         private readonly CamoShaderProvider _shaderProvider;
         private readonly ManualLogSource _logger;
@@ -107,12 +149,14 @@ namespace MasteryCamo.Client
         private readonly Dictionary<string, Texture2D> _layerTextures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Texture2D> _zoneMasks = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<int, LiveWeaponEntry> _liveWeapons = new Dictionary<int, LiveWeaponEntry>();
+        private readonly Dictionary<int, RestPoseCache> _restPosesByRootKey = new Dictionary<int, RestPoseCache>();
         private Texture2D _whiteFallbackTex;
 
         public CamoMaterialManager(
             string pluginDir,
             CamoStore store,
             CamoCatalog catalog,
+            StickerCatalog stickerCatalog,
             PreviewSession session,
             CamoShaderProvider shaderProvider,
             ManualLogSource logger)
@@ -121,6 +165,7 @@ namespace MasteryCamo.Client
             _masksDir = Path.Combine(pluginDir, "masks");
             _store = store;
             _catalog = catalog;
+            _stickerCatalog = stickerCatalog;
             _session = session;
             _shaderProvider = shaderProvider;
             _logger = logger;
@@ -197,17 +242,22 @@ namespace MasteryCamo.Client
             if (rootPool != null)
                 _weaponRootByPoolId[rootPool.GetInstanceID()] = rootWeaponId;
 
+            Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
+            int fallbackOwnerId = rootPool != null ? rootPool.GetInstanceID() : weaponRootObj.GetInstanceID();
+            RestPoseCache restCache = CaptureOrGetRestPoseCache(weaponRootObj, fallbackOwnerId, spaceTransform);
+
             RestoreHierarchy(weaponRootObj);
 
             WeaponCamoAssignment assignment = _store.Get(rootWeaponId);
-            CamoPreset preset = _catalog.FindById(assignment?.PresetId);
-            if (assignment == null || preset == null)
+            if (assignment == null || !assignment.HasAnyEffect)
                 return;
 
-            Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
+            CamoPreset preset = _catalog.FindById(assignment.PresetId);
+            bool hasStickers = assignment.HasActiveStickers && _shaderProvider != null && _shaderProvider.IsAvailable;
+            if (preset == null && !hasStickers)
+                return;
 
             Dictionary<Transform, (Item Item, string SlotId)> slotLookup = BuildSlotLookup(weaponRootObj);
-            int fallbackOwnerId = rootPool != null ? rootPool.GetInstanceID() : weaponRootObj.GetInstanceID();
             float textureScale = NormalizeTextureScale(assignment.TextureScale);
 
             foreach (Renderer renderer in weaponRootObj.GetComponentsInChildren<Renderer>(true))
@@ -223,7 +273,7 @@ namespace MasteryCamo.Client
                 string partTpl = partItem != null ? partItem.StringTemplateId : weapon.StringTemplateId;
                 AssetPoolObject ownerPool = renderer.GetComponentInParent<AssetPoolObject>();
                 int ownerPoolId = ownerPool != null ? ownerPool.GetInstanceID() : fallbackOwnerId;
-                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, preset, layer, textureScale, spaceTransform);
+                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache);
             }
         }
 
@@ -232,12 +282,17 @@ namespace MasteryCamo.Client
             if (firearms == null || modObject == null || firearms.WeaponPrefab == null)
                 return;
 
-            if (!_weaponRootByPoolId.TryGetValue(firearms.WeaponPrefab.GetInstanceID(), out string rootWeaponId))
+            int rootPoolId = firearms.WeaponPrefab.GetInstanceID();
+            if (!_weaponRootByPoolId.TryGetValue(rootPoolId, out string rootWeaponId))
                 return;
 
             WeaponCamoAssignment assignment = _store.Get(rootWeaponId);
-            CamoPreset preset = _catalog.FindById(assignment?.PresetId);
-            if (assignment == null || preset == null)
+            if (assignment == null || !assignment.HasAnyEffect)
+                return;
+
+            CamoPreset preset = _catalog.FindById(assignment.PresetId);
+            bool hasStickers = assignment.HasActiveStickers && _shaderProvider != null && _shaderProvider.IsAvailable;
+            if (preset == null && !hasStickers)
                 return;
 
             PaintLayer layer = CamoLayerClassifier.ClassifySlot(slot?.ID, slot?.ContainedItem, out AttachmentCategory category);
@@ -249,15 +304,37 @@ namespace MasteryCamo.Client
             GameObject weaponRootObj = firearms.WeaponPrefab.gameObject;
             Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
 
+            _restPosesByRootKey.TryGetValue(rootPoolId, out RestPoseCache restCache);
+            ContainerCollectionView.SlotView slotView = (firearms.ContainerCollectionView != null && slot != null)
+                ? firearms.ContainerCollectionView.GetViewForSlot(slot)
+                : null;
+            Matrix4x4 restBoneToWeapon = Matrix4x4.identity;
+            bool hasRestSlotBone = slot != null &&
+                                   slotView != null &&
+                                   slotView.Bone != null &&
+                                   restCache != null &&
+                                   restCache.SlotBoneToWeapon.TryGetValue(slot.ID, out restBoneToWeapon);
+
             AssetPoolObject modPool = modObject.GetComponent<AssetPoolObject>() ?? modObject.GetComponentInParent<AssetPoolObject>() ?? firearms.WeaponPrefab;
-            int ownerPoolId = modPool != null ? modPool.GetInstanceID() : firearms.WeaponPrefab.GetInstanceID();
+            int ownerPoolId = modPool != null ? modPool.GetInstanceID() : rootPoolId;
             string partTpl = slot?.ContainedItem?.StringTemplateId ?? string.Empty;
             float textureScale = NormalizeTextureScale(assignment.TextureScale);
 
             foreach (Renderer renderer in modObject.GetComponentsInChildren<Renderer>(true))
             {
-                if (CamoLayerClassifier.IsPaintableRenderer(renderer))
-                    ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, preset, layer, textureScale, spaceTransform);
+                if (!CamoLayerClassifier.IsPaintableRenderer(renderer))
+                    continue;
+
+                Matrix4x4? overrideMatrix = null;
+                if (hasRestSlotBone)
+                {
+                    Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
+                        ? smr.rootBone
+                        : renderer.transform;
+                    overrideMatrix = restBoneToWeapon * (slotView.Bone.worldToLocalMatrix * srcTransform.localToWorldMatrix);
+                }
+
+                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache, overrideMatrix);
             }
         }
 
@@ -279,6 +356,8 @@ namespace MasteryCamo.Client
             int poolId = poolObj.GetInstanceID();
             _weaponRootByPoolId.Remove(poolId);
             _liveWeapons.Remove(poolObj.gameObject.GetInstanceID());
+            _restPosesByRootKey.Remove(poolId);
+            _restPosesByRootKey.Remove(poolObj.gameObject.GetInstanceID());
 
             if (_renderersByPoolId.TryGetValue(poolId, out List<int> rendererIds))
             {
@@ -339,6 +418,63 @@ namespace MasteryCamo.Client
                 ApplyToWeaponObject(_session.PreviewRootObject, _session.CurrentWeapon, isPreview: true);
         }
 
+        public void UpdateStickersLive(Weapon weapon)
+        {
+            if (weapon == null || _shaderProvider == null || !_shaderProvider.IsAvailable)
+                return;
+
+            string targetRootId = ResolveOriginalWeaponId(weapon.Id);
+            WeaponCamoAssignment assignment = _store.Get(targetRootId);
+            if (assignment == null || !assignment.HasAnyEffect)
+            {
+                RefreshActivePreview();
+                return;
+            }
+
+            var staleIds = new List<int>();
+            int updatedMaterials = 0;
+            bool missingPatchedWeapon = false;
+
+            foreach (var kvp in _liveWeapons)
+            {
+                if (kvp.Value.RootObj == null)
+                {
+                    staleIds.Add(kvp.Key);
+                    continue;
+                }
+
+                if (!string.Equals(kvp.Value.RootWeaponId, targetRootId, StringComparison.Ordinal))
+                    continue;
+
+                int weaponUpdated = 0;
+                foreach (Renderer renderer in kvp.Value.RootObj.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!_patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup) || backup.OwnedInstances == null)
+                        continue;
+
+                    for (int i = 0; i < backup.OwnedInstances.Count; i++)
+                    {
+                        Material mat = backup.OwnedInstances[i];
+                        if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                        {
+                            BindStickers(mat, assignment);
+                            weaponUpdated++;
+                            updatedMaterials++;
+                        }
+                    }
+                }
+
+                if (weaponUpdated == 0)
+                    missingPatchedWeapon = true;
+            }
+
+            for (int i = 0; i < staleIds.Count; i++)
+                _liveWeapons.Remove(staleIds[i]);
+
+            if (updatedMaterials == 0 || missingPatchedWeapon)
+                RefreshActivePreview();
+        }
+
         public void ClearTextureCache()
         {
             foreach (Texture2D tex in _layerTextures.Values)
@@ -365,6 +501,7 @@ namespace MasteryCamo.Client
             _renderersByPoolId.Clear();
             _weaponRootByPoolId.Clear();
             _liveWeapons.Clear();
+            _restPosesByRootKey.Clear();
             _clonedToOriginalId.Clear();
             ClearTextureCache();
             if (_whiteFallbackTex != null)
@@ -427,14 +564,78 @@ namespace MasteryCamo.Client
             return (rootWeapon, string.Empty);
         }
 
+        private RestPoseCache CaptureOrGetRestPoseCache(GameObject weaponRootObj, int cacheKey, Transform spaceTransform)
+        {
+            if (weaponRootObj == null || spaceTransform == null)
+                return null;
+
+            if (_restPosesByRootKey.TryGetValue(cacheKey, out RestPoseCache existing))
+                return existing;
+
+            var cache = new RestPoseCache();
+            Matrix4x4 worldToWeapon = spaceTransform.worldToLocalMatrix;
+
+            foreach (Renderer renderer in weaponRootObj.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!CamoLayerClassifier.IsPaintableRenderer(renderer))
+                    continue;
+
+                Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
+                    ? smr.rootBone
+                    : renderer.transform;
+                cache.RendererToWeapon[renderer.GetInstanceID()] = worldToWeapon * srcTransform.localToWorldMatrix;
+            }
+
+            var visitedPools = new HashSet<int>();
+            foreach (AssetPoolObject poolObj in weaponRootObj.GetComponentsInChildren<AssetPoolObject>(true))
+                CollectRestSlotBones(poolObj, visitedPools, worldToWeapon, cache.SlotBoneToWeapon);
+
+            _restPosesByRootKey[cacheKey] = cache;
+            return cache;
+        }
+
+        private static void CollectRestSlotBones(
+            AssetPoolObject poolObj,
+            HashSet<int> visitedPools,
+            Matrix4x4 worldToWeapon,
+            Dictionary<string, Matrix4x4> slotBoneToWeapon)
+        {
+            if (poolObj == null || !visitedPools.Add(poolObj.GetInstanceID()))
+                return;
+
+            ContainerCollectionView view = poolObj.ContainerCollectionView;
+            if (view == null || view.ContainerBones == null)
+                return;
+
+            foreach (var kvp in view.ContainerBones)
+            {
+                string slotId = kvp.Key?.ID;
+                ContainerCollectionView.SlotView slotView = kvp.Value;
+                if (slotView == null)
+                    continue;
+
+                if (!string.IsNullOrEmpty(slotId) && slotView.Bone != null && !slotBoneToWeapon.ContainsKey(slotId))
+                    slotBoneToWeapon[slotId] = worldToWeapon * slotView.Bone.localToWorldMatrix;
+
+                if (slotView.ItemView != null)
+                {
+                    foreach (AssetPoolObject childPool in slotView.ItemView.GetComponentsInChildren<AssetPoolObject>(true))
+                        CollectRestSlotBones(childPool, visitedPools, worldToWeapon, slotBoneToWeapon);
+                }
+            }
+        }
+
         private void ApplyLayerToRenderer(
             Renderer renderer,
             int ownerPoolId,
             string partTpl,
+            WeaponCamoAssignment assignment,
             CamoPreset preset,
             PaintLayer baseLayer,
             float textureScale,
-            Transform weaponRootTransform)
+            Transform weaponRootTransform,
+            RestPoseCache restCache = null,
+            Matrix4x4? overrideAttachmentToWeapon = null)
         {
             Material[] originals = renderer.sharedMaterials;
             if (originals == null || originals.Length == 0)
@@ -443,9 +644,21 @@ namespace MasteryCamo.Client
             Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
                 ? smr.rootBone
                 : renderer.transform;
-            Matrix4x4 attachmentToWeapon = weaponRootTransform != null
-                ? weaponRootTransform.worldToLocalMatrix * srcTransform.localToWorldMatrix
-                : Matrix4x4.identity;
+            Matrix4x4 attachmentToWeapon;
+            if (overrideAttachmentToWeapon.HasValue)
+            {
+                attachmentToWeapon = overrideAttachmentToWeapon.Value;
+            }
+            else if (restCache != null && restCache.RendererToWeapon.TryGetValue(renderer.GetInstanceID(), out Matrix4x4 cachedMatrix))
+            {
+                attachmentToWeapon = cachedMatrix;
+            }
+            else
+            {
+                attachmentToWeapon = weaponRootTransform != null
+                    ? weaponRootTransform.worldToLocalMatrix * srcTransform.localToWorldMatrix
+                    : Matrix4x4.identity;
+            }
 
             var replaced = new Material[originals.Length];
             var owned = new List<Material>(originals.Length);
@@ -460,7 +673,7 @@ namespace MasteryCamo.Client
                     continue;
                 }
 
-                Texture2D zoneMask = useUber ? FindZoneMask(partTpl, src.name) : null;
+                Texture2D zoneMask = (useUber && preset != null) ? FindZoneMask(partTpl, src.name) : null;
                 PaintLayer effectiveLayer = zoneMask != null
                     ? baseLayer
                     : CamoLayerClassifier.RefineLayerByMaterial(baseLayer, src.name, renderer.name);
@@ -474,9 +687,10 @@ namespace MasteryCamo.Client
                 Material inst;
                 if (useUber)
                 {
-                    inst = CreateUberMaterial(src, preset, effectiveLayer, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon);
+                    PaintLayer shaderFallback = preset != null ? effectiveLayer : PaintLayer.None;
+                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon);
                 }
-                else
+                else if (preset != null)
                 {
                     CamoLayerConfig cfg = GetLayerConfig(preset, effectiveLayer);
                     if (cfg == null)
@@ -487,6 +701,11 @@ namespace MasteryCamo.Client
 
                     inst = new Material(src) { name = src.name + "_MasteryCamo" };
                     ApplyFallbackLayerProperties(inst, cfg, textureScale);
+                }
+                else
+                {
+                    replaced[i] = src;
+                    continue;
                 }
 
                 replaced[i] = inst;
@@ -516,6 +735,7 @@ namespace MasteryCamo.Client
 
         private Material CreateUberMaterial(
             Material src,
+            WeaponCamoAssignment assignment,
             CamoPreset preset,
             PaintLayer fallbackLayer,
             float textureScale,
@@ -536,10 +756,10 @@ namespace MasteryCamo.Client
             }
 
             mat.SetFloat(BumpScaleId, 1.0f);
-            mat.SetFloat(OriginalDetailStrengthId, Mathf.Clamp01(preset.OriginalDetailStrength));
-            mat.SetFloat(OriginalGlossStrengthId, Mathf.Clamp01(preset.OriginalGlossStrength));
+            mat.SetFloat(OriginalDetailStrengthId, preset != null ? Mathf.Clamp01(preset.OriginalDetailStrength) : 0.55f);
+            mat.SetFloat(OriginalGlossStrengthId, preset != null ? Mathf.Clamp01(preset.OriginalGlossStrength) : 0.65f);
 
-            if (zoneMask != null)
+            if (preset != null && zoneMask != null)
             {
                 mat.SetTexture(ZoneMaskTexId, zoneMask);
                 mat.SetFloat(UseZoneMaskId, 1.0f);
@@ -550,62 +770,103 @@ namespace MasteryCamo.Client
             }
 
             mat.SetFloat(FallbackLayerId, (float)(int)fallbackLayer);
-            mat.SetFloat(ProjectionModeId, preset.ProjectionMode);
+            mat.SetFloat(ProjectionModeId, preset != null ? preset.ProjectionMode : 0f);
             mat.SetFloat(UseWeaponSpaceId, useWeaponSpace ? 1.0f : 0.0f);
-            mat.SetFloat(TriplanarScaleId, preset.TriplanarScale > 0.05f ? preset.TriplanarScale : 4.0f);
+            mat.SetFloat(TriplanarScaleId, preset != null && preset.TriplanarScale > 0.05f ? preset.TriplanarScale : 4.0f);
             mat.SetFloat(GlobalTextureScaleId, textureScale);
             mat.SetMatrix(AttachmentToWeaponMatrixId, attachmentToWeapon);
 
-            BindUberLayer(
-                mat, preset.Layer1,
-                Layer1ColorId, Layer1TexId, Layer1UseTexId, Layer1TilingId,
-                Layer1MetallicId, Layer1SmoothnessId, Layer1EmissionId, Layer1EmissionIntensityId);
-
-            BindUberLayer(
-                mat, preset.Layer2 ?? preset.Layer1,
-                Layer2ColorId, Layer2TexId, Layer2UseTexId, Layer2TilingId,
-                Layer2MetallicId, Layer2SmoothnessId, Layer2EmissionId, Layer2EmissionIntensityId);
-
-            BindUberLayer(
-                mat, preset.Layer3 ?? preset.Layer2 ?? preset.Layer1,
-                Layer3ColorId, Layer3TexId, Layer3UseTexId, Layer3TilingId,
-                Layer3MetallicId, Layer3SmoothnessId, Layer3EmissionId, Layer3EmissionIntensityId);
-
-            if (_shaderProvider.NebulaNoiseTex != null)
-                mat.SetTexture(NoiseTexId, _shaderProvider.NebulaNoiseTex);
-            if (_shaderProvider.VeinVoronoiTex != null)
-                mat.SetTexture(VeinTexId, _shaderProvider.VeinVoronoiTex);
-
-            MasteryEffectConfig mastery = preset.Mastery;
-            if (mastery != null && mastery.Mode > 0)
+            if (preset != null)
             {
-                mat.SetFloat(MasteryModeId, mastery.Mode);
-                mat.SetVector(MasteryTargetMaskId, new Vector4(
-                    mastery.ApplyToLayer1 ? 1f : 0f,
-                    mastery.ApplyToLayer2 ? 1f : 0f,
-                    mastery.ApplyToLayer3 ? 1f : 0f,
-                    0f));
+                BindUberLayer(
+                    mat, preset.Layer1,
+                    Layer1ColorId, Layer1TexId, Layer1UseTexId, Layer1TilingId,
+                    Layer1MetallicId, Layer1SmoothnessId, Layer1EmissionId, Layer1EmissionIntensityId);
 
-                mat.SetColor(MasteryColorDeepId, ParseColor(mastery.DeepColorHex, new Color(0.04f, 0.01f, 0.12f)));
-                mat.SetColor(MasteryColorMidId, ParseColor(mastery.MidColorHex, new Color(0.36f, 0.06f, 0.72f)));
-                mat.SetColor(MasteryColorHighId, ParseColor(mastery.HighColorHex, new Color(0.92f, 0.18f, 0.98f)));
-                mat.SetColor(FresnelColorId, ParseColor(mastery.FresnelColorHex, new Color(0.12f, 0.88f, 1.0f)));
-                mat.SetFloat(FresnelPowerId, Mathf.Clamp(mastery.FresnelPower, 0.5f, 8.0f));
-                mat.SetFloat(FresnelIntensityId, Mathf.Clamp(mastery.FresnelIntensity, 0f, 3.0f));
-                mat.SetVector(ScrollParamsId, new Vector4(mastery.ScrollAx, mastery.ScrollAy, mastery.ScrollBx, mastery.ScrollBy));
-                mat.SetFloat(ParallaxDepthId, Mathf.Clamp(mastery.ParallaxDepth, 0f, 0.15f));
-                mat.SetColor(VeinColorId, ParseColor(mastery.VeinColorHex, new Color(0.78f, 0.28f, 1.0f)));
-                mat.SetFloat(VeinIntensityId, Mathf.Clamp(mastery.VeinIntensity, 0f, 4.0f));
-                mat.SetFloat(VeinSharpnessId, Mathf.Clamp(mastery.VeinSharpness, 1f, 10.0f));
-                mat.SetFloat(SparkleIntensityId, Mathf.Clamp(mastery.SparkleIntensity, 0f, 2.0f));
-                mat.SetFloat(ReactiveLevelId, 0f);
+                BindUberLayer(
+                    mat, preset.Layer2 ?? preset.Layer1,
+                    Layer2ColorId, Layer2TexId, Layer2UseTexId, Layer2TilingId,
+                    Layer2MetallicId, Layer2SmoothnessId, Layer2EmissionId, Layer2EmissionIntensityId);
+
+                BindUberLayer(
+                    mat, preset.Layer3 ?? preset.Layer2 ?? preset.Layer1,
+                    Layer3ColorId, Layer3TexId, Layer3UseTexId, Layer3TilingId,
+                    Layer3MetallicId, Layer3SmoothnessId, Layer3EmissionId, Layer3EmissionIntensityId);
+
+                if (_shaderProvider.NebulaNoiseTex != null)
+                    mat.SetTexture(NoiseTexId, _shaderProvider.NebulaNoiseTex);
+                if (_shaderProvider.VeinVoronoiTex != null)
+                    mat.SetTexture(VeinTexId, _shaderProvider.VeinVoronoiTex);
+
+                MasteryEffectConfig mastery = preset.Mastery;
+                if (mastery != null && mastery.Mode > 0)
+                {
+                    mat.SetFloat(MasteryModeId, mastery.Mode);
+                    mat.SetVector(MasteryTargetMaskId, new Vector4(
+                        mastery.ApplyToLayer1 ? 1f : 0f,
+                        mastery.ApplyToLayer2 ? 1f : 0f,
+                        mastery.ApplyToLayer3 ? 1f : 0f,
+                        0f));
+
+                    mat.SetColor(MasteryColorDeepId, ParseColor(mastery.DeepColorHex, new Color(0.04f, 0.01f, 0.12f)));
+                    mat.SetColor(MasteryColorMidId, ParseColor(mastery.MidColorHex, new Color(0.36f, 0.06f, 0.72f)));
+                    mat.SetColor(MasteryColorHighId, ParseColor(mastery.HighColorHex, new Color(0.92f, 0.18f, 0.98f)));
+                    mat.SetColor(FresnelColorId, ParseColor(mastery.FresnelColorHex, new Color(0.12f, 0.88f, 1.0f)));
+                    mat.SetFloat(FresnelPowerId, Mathf.Clamp(mastery.FresnelPower, 0.5f, 8.0f));
+                    mat.SetFloat(FresnelIntensityId, Mathf.Clamp(mastery.FresnelIntensity, 0f, 3.0f));
+                    mat.SetVector(ScrollParamsId, new Vector4(mastery.ScrollAx, mastery.ScrollAy, mastery.ScrollBx, mastery.ScrollBy));
+                    mat.SetFloat(ParallaxDepthId, Mathf.Clamp(mastery.ParallaxDepth, 0f, 0.15f));
+                    mat.SetColor(VeinColorId, ParseColor(mastery.VeinColorHex, new Color(0.78f, 0.28f, 1.0f)));
+                    mat.SetFloat(VeinIntensityId, Mathf.Clamp(mastery.VeinIntensity, 0f, 4.0f));
+                    mat.SetFloat(VeinSharpnessId, Mathf.Clamp(mastery.VeinSharpness, 1f, 10.0f));
+                    mat.SetFloat(SparkleIntensityId, Mathf.Clamp(mastery.SparkleIntensity, 0f, 2.0f));
+                    mat.SetFloat(ReactiveLevelId, 0f);
+                }
+                else
+                {
+                    mat.SetFloat(MasteryModeId, 0f);
+                }
             }
             else
             {
                 mat.SetFloat(MasteryModeId, 0f);
             }
 
+            BindStickers(mat, assignment);
             return mat;
+        }
+
+        private void BindStickers(Material mat, WeaponCamoAssignment assignment)
+        {
+            int activeCount = 0;
+            if (assignment?.Stickers != null && _stickerCatalog != null)
+            {
+                for (int i = 0; i < assignment.Stickers.Count && activeCount < 8; i++)
+                {
+                    StickerSlotConfig slot = assignment.Stickers[i];
+                    if (slot == null || string.IsNullOrEmpty(slot.StickerId))
+                        continue;
+
+                    StickerInfo info = _stickerCatalog.GetById(slot.StickerId);
+                    if (info == null || info.Texture == null)
+                        continue;
+
+                    Vector3 dir = new Vector3(slot.DirX, slot.DirY, slot.DirZ);
+                    if (dir.sqrMagnitude < 1e-6f)
+                        dir = Vector3.right;
+                    dir.Normalize();
+
+                    float signedOpacity = Mathf.Clamp(slot.Opacity, 0.01f, 1.0f) * (slot.MirrorOppositeSide ? -1f : 1f);
+                    mat.SetTexture(StickerTexIds[activeCount], info.Texture);
+                    mat.SetMatrix(StickerMatrixIds[activeCount], StickerPlacer.BuildProjectionMatrix(slot, info.AspectRatio));
+                    mat.SetVector(StickerDirIds[activeCount], new Vector4(dir.x, dir.y, dir.z, signedOpacity));
+                    activeCount++;
+                }
+            }
+
+            mat.SetFloat(StickerCountId, activeCount);
+            for (int i = activeCount; i < 8; i++)
+                mat.SetVector(StickerDirIds[i], Vector4.zero);
         }
 
         private void BindUberLayer(
@@ -820,7 +1081,7 @@ namespace MasteryCamo.Client
             }
         }
 
-        private static Transform ResolveWeaponSpaceTransform(GameObject weaponRootObj)
+        public static Transform ResolveWeaponSpaceTransform(GameObject weaponRootObj)
         {
             if (weaponRootObj == null)
                 return null;

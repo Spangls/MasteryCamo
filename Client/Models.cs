@@ -81,6 +81,25 @@ namespace MasteryCamo.Client
         public UnlockRequirement UnlockRequirement { get; set; }
     }
 
+    public sealed class StickerSlotConfig
+    {
+        public string StickerId { get; set; } = string.Empty;
+        public float PosX { get; set; }
+        public float PosY { get; set; }
+        public float PosZ { get; set; }
+        public float DirX { get; set; } = 1.0f;
+        public float DirY { get; set; }
+        public float DirZ { get; set; }
+        public float UpX { get; set; }
+        public float UpY { get; set; } = 1.0f;
+        public float UpZ { get; set; }
+        public float Scale { get; set; } = 0.055f;
+        public float RotationDeg { get; set; }
+        public float Depth { get; set; } = 0.18f;
+        public float Opacity { get; set; } = 0.92f;
+        public bool MirrorOppositeSide { get; set; }
+    }
+
     public sealed class WeaponCamoAssignment
     {
         public string WeaponId { get; set; } = string.Empty;
@@ -91,7 +110,25 @@ namespace MasteryCamo.Client
         public bool PaintMagazines { get; set; } = true;
         public bool PaintTactical { get; set; } = true;
         public float TextureScale { get; set; } = 1.0f;
+        public List<StickerSlotConfig> Stickers { get; set; } = new List<StickerSlotConfig>();
         public long UpdatedUtcTicks { get; set; }
+
+        public bool HasActiveStickers
+        {
+            get
+            {
+                if (Stickers == null)
+                    return false;
+                for (int i = 0; i < Stickers.Count; i++)
+                {
+                    if (Stickers[i] != null && !string.IsNullOrEmpty(Stickers[i].StickerId))
+                        return true;
+                }
+                return false;
+            }
+        }
+
+        public bool HasAnyEffect => !string.IsNullOrEmpty(PresetId) || HasActiveStickers;
     }
 
     public sealed class CamoStoreFile

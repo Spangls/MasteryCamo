@@ -47,6 +47,38 @@ Material:
         m_Texture: {fileID: 2800000, guid: 2ab505e652a82d244ae255419962be87, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _StickerTex0:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StickerTex1:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StickerTex2:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StickerTex3:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StickerTex4:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StickerTex5:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StickerTex6:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _StickerTex7:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _VeinTex:
         m_Texture: {fileID: 2800000, guid: 769603d2ca249914a97d88e412371763, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -81,6 +113,7 @@ Material:
     - _ProjectionMode: 0
     - _ReactiveLevel: 0
     - _SparkleIntensity: 0.45
+    - _StickerCount: 0
     - _TriplanarScale: 4
     - _UseWeaponSpace: 0
     - _UseZoneMask: 0
@@ -102,5 +135,13 @@ Material:
     - _MasteryColorMid: {r: 0.35999998, g: 0.059999965, b: 0.72, a: 1}
     - _MasteryTargetMask: {r: 1, g: 0, b: 0, a: 0}
     - _ScrollParams: {r: 0.06, g: 0.04, b: -0.04, a: 0.07}
+    - _StickerDir0: {r: 1, g: 0, b: 0, a: 0.92}
+    - _StickerDir1: {r: 1, g: 0, b: 0, a: 0.92}
+    - _StickerDir2: {r: 1, g: 0, b: 0, a: 0.92}
+    - _StickerDir3: {r: 1, g: 0, b: 0, a: 0.92}
+    - _StickerDir4: {r: 1, g: 0, b: 0, a: 0.92}
+    - _StickerDir5: {r: 1, g: 0, b: 0, a: 0.92}
+    - _StickerDir6: {r: 1, g: 0, b: 0, a: 0.92}
+    - _StickerDir7: {r: 1, g: 0, b: 0, a: 0.92}
     - _VeinColor: {r: 0.78, g: 0.27999997, b: 1, a: 1}
   m_BuildTextureStacks: []
