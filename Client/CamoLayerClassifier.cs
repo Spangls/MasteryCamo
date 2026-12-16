@@ -26,7 +26,8 @@ namespace MasteryCamo.Client
         private static readonly string[] ExcludedRendererTokens =
         {
             "muzzleflash", "muzzlejet", "muzzle_jet", "fireport", "smoke", "beam", "laser_beam", "laser_ray", "laser_dot",
-            "lens", "glass", "collimator", "reticle", "sight_glass", "scope_glass",
+            "lens", "lense", "linza", "steklo", "mirror", "optic_front", "front_lens", "objective",
+            "glass", "collimator", "reticle", "sight_glass", "scope_glass",
             "hologram", "flare", "patron", "shell", "bullet", "tracer", "heat_haze", "shadow"
         };
 
@@ -39,7 +40,8 @@ namespace MasteryCamo.Client
 
         private static readonly string[] ExcludedMaterialTokens =
         {
-            "lens", "glass", "reticle", "collimator", "optic_glass", "glow", "laser_beam", "laser_ray", "laser_dot",
+            "lens", "lense", "linza", "steklo", "mirror", "optic_front", "front_lens", "objective",
+            "glass", "reticle", "collimator", "optic_glass", "glow", "laser_beam", "laser_ray", "laser_dot",
             "led", "screen", "hologram", "sight_dot", "tritium"
         };
 
@@ -113,6 +115,30 @@ namespace MasteryCamo.Client
 
             category = AttachmentCategory.Core;
             return PaintLayer.Layer2;
+        }
+
+        public static PaintLayer RefineLayerByMaterial(PaintLayer baseLayer, string materialName, string rendererName)
+        {
+            if (baseLayer == PaintLayer.None)
+                return PaintLayer.None;
+
+            string mat = (materialName ?? string.Empty).ToLowerInvariant();
+            string rend = (rendererName ?? string.Empty).ToLowerInvariant();
+
+            if (ContainsAny(mat, "rubber", "butt_pad", "buttpad", "strap", "cloth", "leather") ||
+                ContainsAny(rend, "rubber", "butt_pad", "buttpad", "strap", "cloth", "leather"))
+            {
+                return PaintLayer.None;
+            }
+
+            if (baseLayer == PaintLayer.Layer1 &&
+                (ContainsAny(mat, "_details", "_metal") ||
+                 ContainsAny(rend, "catch", "bolt", "trigger", "selector", "charge", "button")))
+            {
+                return PaintLayer.Layer3;
+            }
+
+            return baseLayer;
         }
 
         public static bool ShouldPaintCategory(WeaponCamoAssignment assignment, AttachmentCategory category)

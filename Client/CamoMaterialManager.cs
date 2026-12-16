@@ -16,11 +16,12 @@ namespace MasteryCamo.Client
             public Renderer Renderer;
             public Material[] OriginalSharedMaterials;
             public List<Material> OwnedInstances;
-            public int PoolObjectId;
         }
 
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        private static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
+        private static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
         private static readonly int SpecColorId = Shader.PropertyToID("_SpecColor");
         private static readonly int GlossnessId = Shader.PropertyToID("_Glossness");
         private static readonly int SpecularnessId = Shader.PropertyToID("_Specularness");
@@ -28,10 +29,68 @@ namespace MasteryCamo.Client
         private static readonly int GlossinessId = Shader.PropertyToID("_Glossiness");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
+        private static readonly int OriginalDetailStrengthId = Shader.PropertyToID("_OriginalDetailStrength");
+        private static readonly int OriginalGlossStrengthId = Shader.PropertyToID("_OriginalGlossStrength");
+        private static readonly int ZoneMaskTexId = Shader.PropertyToID("_ZoneMaskTex");
+        private static readonly int UseZoneMaskId = Shader.PropertyToID("_UseZoneMask");
+        private static readonly int FallbackLayerId = Shader.PropertyToID("_FallbackLayer");
+        private static readonly int ProjectionModeId = Shader.PropertyToID("_ProjectionMode");
+        private static readonly int UseWeaponSpaceId = Shader.PropertyToID("_UseWeaponSpace");
+        private static readonly int TriplanarScaleId = Shader.PropertyToID("_TriplanarScale");
+        private static readonly int GlobalTextureScaleId = Shader.PropertyToID("_GlobalTextureScale");
+        private static readonly int AttachmentToWeaponMatrixId = Shader.PropertyToID("_AttachmentToWeaponMatrix");
+
+        private static readonly int Layer1ColorId = Shader.PropertyToID("_Layer1Color");
+        private static readonly int Layer1TexId = Shader.PropertyToID("_Layer1Tex");
+        private static readonly int Layer1UseTexId = Shader.PropertyToID("_Layer1UseTex");
+        private static readonly int Layer1TilingId = Shader.PropertyToID("_Layer1Tiling");
+        private static readonly int Layer1MetallicId = Shader.PropertyToID("_Layer1Metallic");
+        private static readonly int Layer1SmoothnessId = Shader.PropertyToID("_Layer1Smoothness");
+        private static readonly int Layer1EmissionId = Shader.PropertyToID("_Layer1Emission");
+        private static readonly int Layer1EmissionIntensityId = Shader.PropertyToID("_Layer1EmissionIntensity");
+
+        private static readonly int Layer2ColorId = Shader.PropertyToID("_Layer2Color");
+        private static readonly int Layer2TexId = Shader.PropertyToID("_Layer2Tex");
+        private static readonly int Layer2UseTexId = Shader.PropertyToID("_Layer2UseTex");
+        private static readonly int Layer2TilingId = Shader.PropertyToID("_Layer2Tiling");
+        private static readonly int Layer2MetallicId = Shader.PropertyToID("_Layer2Metallic");
+        private static readonly int Layer2SmoothnessId = Shader.PropertyToID("_Layer2Smoothness");
+        private static readonly int Layer2EmissionId = Shader.PropertyToID("_Layer2Emission");
+        private static readonly int Layer2EmissionIntensityId = Shader.PropertyToID("_Layer2EmissionIntensity");
+
+        private static readonly int Layer3ColorId = Shader.PropertyToID("_Layer3Color");
+        private static readonly int Layer3TexId = Shader.PropertyToID("_Layer3Tex");
+        private static readonly int Layer3UseTexId = Shader.PropertyToID("_Layer3UseTex");
+        private static readonly int Layer3TilingId = Shader.PropertyToID("_Layer3Tiling");
+        private static readonly int Layer3MetallicId = Shader.PropertyToID("_Layer3Metallic");
+        private static readonly int Layer3SmoothnessId = Shader.PropertyToID("_Layer3Smoothness");
+        private static readonly int Layer3EmissionId = Shader.PropertyToID("_Layer3Emission");
+        private static readonly int Layer3EmissionIntensityId = Shader.PropertyToID("_Layer3EmissionIntensity");
+
+        private static readonly int MasteryModeId = Shader.PropertyToID("_MasteryMode");
+        private static readonly int MasteryTargetMaskId = Shader.PropertyToID("_MasteryTargetMask");
+        private static readonly int NoiseTexId = Shader.PropertyToID("_NoiseTex");
+        private static readonly int VeinTexId = Shader.PropertyToID("_VeinTex");
+        private static readonly int MasteryColorDeepId = Shader.PropertyToID("_MasteryColorDeep");
+        private static readonly int MasteryColorMidId = Shader.PropertyToID("_MasteryColorMid");
+        private static readonly int MasteryColorHighId = Shader.PropertyToID("_MasteryColorHigh");
+        private static readonly int FresnelColorId = Shader.PropertyToID("_FresnelColor");
+        private static readonly int FresnelPowerId = Shader.PropertyToID("_FresnelPower");
+        private static readonly int FresnelIntensityId = Shader.PropertyToID("_FresnelIntensity");
+        private static readonly int ScrollParamsId = Shader.PropertyToID("_ScrollParams");
+        private static readonly int ParallaxDepthId = Shader.PropertyToID("_ParallaxDepth");
+        private static readonly int VeinColorId = Shader.PropertyToID("_VeinColor");
+        private static readonly int VeinIntensityId = Shader.PropertyToID("_VeinIntensity");
+        private static readonly int VeinSharpnessId = Shader.PropertyToID("_VeinSharpness");
+        private static readonly int SparkleIntensityId = Shader.PropertyToID("_SparkleIntensity");
+        private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
+
         private readonly string _pluginDir;
+        private readonly string _masksDir;
         private readonly CamoStore _store;
         private readonly CamoCatalog _catalog;
         private readonly PreviewSession _session;
+        private readonly CamoShaderProvider _shaderProvider;
         private readonly ManualLogSource _logger;
 
         private readonly Dictionary<string, string> _clonedToOriginalId = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -39,14 +98,23 @@ namespace MasteryCamo.Client
         private readonly Dictionary<int, List<int>> _renderersByPoolId = new Dictionary<int, List<int>>();
         private readonly Dictionary<int, string> _weaponRootByPoolId = new Dictionary<int, string>();
         private readonly Dictionary<string, Texture2D> _layerTextures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Texture2D> _zoneMasks = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private Texture2D _whiteFallbackTex;
 
-        public CamoMaterialManager(string pluginDir, CamoStore store, CamoCatalog catalog, PreviewSession session, ManualLogSource logger)
+        public CamoMaterialManager(
+            string pluginDir,
+            CamoStore store,
+            CamoCatalog catalog,
+            PreviewSession session,
+            CamoShaderProvider shaderProvider,
+            ManualLogSource logger)
         {
             _pluginDir = pluginDir;
+            _masksDir = Path.Combine(pluginDir, "masks");
             _store = store;
             _catalog = catalog;
             _session = session;
+            _shaderProvider = shaderProvider;
             _logger = logger;
         }
 
@@ -121,9 +189,11 @@ namespace MasteryCamo.Client
             if (assignment == null || preset == null)
                 return;
 
+            Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
+
             Dictionary<Transform, (Item Item, string SlotId)> slotLookup = BuildSlotLookup(weaponRootObj);
             int fallbackOwnerId = rootPool != null ? rootPool.GetInstanceID() : weaponRootObj.GetInstanceID();
-            float textureScale = assignment.TextureScale > 0.05f ? Mathf.Clamp(assignment.TextureScale, 0.25f, 6.0f) : 1.0f;
+            float textureScale = NormalizeTextureScale(assignment.TextureScale);
 
             foreach (Renderer renderer in weaponRootObj.GetComponentsInChildren<Renderer>(true))
             {
@@ -135,9 +205,10 @@ namespace MasteryCamo.Client
                 if (layer == PaintLayer.None || !CamoLayerClassifier.ShouldPaintCategory(assignment, category))
                     continue;
 
+                string partTpl = partItem != null ? partItem.StringTemplateId : weapon.StringTemplateId;
                 AssetPoolObject ownerPool = renderer.GetComponentInParent<AssetPoolObject>();
                 int ownerPoolId = ownerPool != null ? ownerPool.GetInstanceID() : fallbackOwnerId;
-                ApplyLayerToRenderer(renderer, ownerPoolId, preset, layer, textureScale);
+                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, preset, layer, textureScale, spaceTransform);
             }
         }
 
@@ -160,14 +231,18 @@ namespace MasteryCamo.Client
 
             RestoreHierarchy(modObject);
 
+            GameObject weaponRootObj = firearms.WeaponPrefab.gameObject;
+            Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
+
             AssetPoolObject modPool = modObject.GetComponent<AssetPoolObject>() ?? modObject.GetComponentInParent<AssetPoolObject>() ?? firearms.WeaponPrefab;
             int ownerPoolId = modPool != null ? modPool.GetInstanceID() : firearms.WeaponPrefab.GetInstanceID();
-            float textureScale = assignment.TextureScale > 0.05f ? Mathf.Clamp(assignment.TextureScale, 0.25f, 6.0f) : 1.0f;
+            string partTpl = slot?.ContainedItem?.StringTemplateId ?? string.Empty;
+            float textureScale = NormalizeTextureScale(assignment.TextureScale);
 
             foreach (Renderer renderer in modObject.GetComponentsInChildren<Renderer>(true))
             {
                 if (CamoLayerClassifier.IsPaintableRenderer(renderer))
-                    ApplyLayerToRenderer(renderer, ownerPoolId, preset, layer, textureScale);
+                    ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, preset, layer, textureScale, spaceTransform);
             }
         }
 
@@ -222,6 +297,13 @@ namespace MasteryCamo.Client
                     UnityEngine.Object.Destroy(tex);
             }
             _layerTextures.Clear();
+
+            foreach (Texture2D mask in _zoneMasks.Values)
+            {
+                if (mask != null)
+                    UnityEngine.Object.Destroy(mask);
+            }
+            _zoneMasks.Clear();
         }
 
         public void Dispose()
@@ -294,18 +376,29 @@ namespace MasteryCamo.Client
             return (rootWeapon, string.Empty);
         }
 
-        private void ApplyLayerToRenderer(Renderer renderer, int ownerPoolId, CamoPreset preset, PaintLayer layer, float textureScale)
+        private void ApplyLayerToRenderer(
+            Renderer renderer,
+            int ownerPoolId,
+            string partTpl,
+            CamoPreset preset,
+            PaintLayer baseLayer,
+            float textureScale,
+            Transform weaponRootTransform)
         {
-            CamoLayerConfig cfg = GetLayerConfig(preset, layer);
-            if (cfg == null)
-                return;
-
             Material[] originals = renderer.sharedMaterials;
             if (originals == null || originals.Length == 0)
                 return;
 
+            Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
+                ? smr.rootBone
+                : renderer.transform;
+            Matrix4x4 attachmentToWeapon = weaponRootTransform != null
+                ? weaponRootTransform.worldToLocalMatrix * srcTransform.localToWorldMatrix
+                : Matrix4x4.identity;
+
             var replaced = new Material[originals.Length];
             var owned = new List<Material>(originals.Length);
+            bool useUber = _shaderProvider != null && _shaderProvider.IsAvailable;
 
             for (int i = 0; i < originals.Length; i++)
             {
@@ -316,8 +409,35 @@ namespace MasteryCamo.Client
                     continue;
                 }
 
-                var inst = new Material(src) { name = src.name + "_MasteryCamo" };
-                ApplyLayerProperties(inst, cfg, textureScale);
+                Texture2D zoneMask = useUber ? FindZoneMask(partTpl, src.name) : null;
+                PaintLayer effectiveLayer = zoneMask != null
+                    ? baseLayer
+                    : CamoLayerClassifier.RefineLayerByMaterial(baseLayer, src.name, renderer.name);
+
+                if (effectiveLayer == PaintLayer.None)
+                {
+                    replaced[i] = src;
+                    continue;
+                }
+
+                Material inst;
+                if (useUber)
+                {
+                    inst = CreateUberMaterial(src, preset, effectiveLayer, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon);
+                }
+                else
+                {
+                    CamoLayerConfig cfg = GetLayerConfig(preset, effectiveLayer);
+                    if (cfg == null)
+                    {
+                        replaced[i] = src;
+                        continue;
+                    }
+
+                    inst = new Material(src) { name = src.name + "_MasteryCamo" };
+                    ApplyFallbackLayerProperties(inst, cfg, textureScale);
+                }
+
                 replaced[i] = inst;
                 owned.Add(inst);
             }
@@ -332,8 +452,7 @@ namespace MasteryCamo.Client
             {
                 Renderer = renderer,
                 OriginalSharedMaterials = originals,
-                OwnedInstances = owned,
-                PoolObjectId = ownerPoolId
+                OwnedInstances = owned
             };
 
             if (!_renderersByPoolId.TryGetValue(ownerPoolId, out List<int> list))
@@ -344,7 +463,141 @@ namespace MasteryCamo.Client
             list.Add(rendererId);
         }
 
-        private void ApplyLayerProperties(Material mat, CamoLayerConfig cfg, float textureScale)
+        private Material CreateUberMaterial(
+            Material src,
+            CamoPreset preset,
+            PaintLayer fallbackLayer,
+            float textureScale,
+            Texture2D zoneMask,
+            bool useWeaponSpace,
+            Matrix4x4 attachmentToWeapon)
+        {
+            var mat = new Material(_shaderProvider.UberShader) { name = src.name + "_MasteryUber" };
+
+            Texture origMain = src.HasProperty(MainTexId) ? src.GetTexture(MainTexId) : null;
+            mat.SetTexture(MainTexId, origMain != null ? origMain : GetWhiteFallbackTexture());
+
+            if (src.HasProperty(BumpMapId))
+            {
+                Texture origBump = src.GetTexture(BumpMapId);
+                if (origBump != null)
+                    mat.SetTexture(BumpMapId, origBump);
+            }
+
+            mat.SetFloat(BumpScaleId, 1.0f);
+            mat.SetFloat(OriginalDetailStrengthId, Mathf.Clamp01(preset.OriginalDetailStrength));
+            mat.SetFloat(OriginalGlossStrengthId, Mathf.Clamp01(preset.OriginalGlossStrength));
+
+            if (zoneMask != null)
+            {
+                mat.SetTexture(ZoneMaskTexId, zoneMask);
+                mat.SetFloat(UseZoneMaskId, 1.0f);
+            }
+            else
+            {
+                mat.SetFloat(UseZoneMaskId, 0.0f);
+            }
+
+            mat.SetFloat(FallbackLayerId, (float)(int)fallbackLayer);
+            mat.SetFloat(ProjectionModeId, preset.ProjectionMode);
+            mat.SetFloat(UseWeaponSpaceId, useWeaponSpace ? 1.0f : 0.0f);
+            mat.SetFloat(TriplanarScaleId, preset.TriplanarScale > 0.05f ? preset.TriplanarScale : 4.0f);
+            mat.SetFloat(GlobalTextureScaleId, textureScale);
+            mat.SetMatrix(AttachmentToWeaponMatrixId, attachmentToWeapon);
+
+            BindUberLayer(
+                mat, preset.Layer1,
+                Layer1ColorId, Layer1TexId, Layer1UseTexId, Layer1TilingId,
+                Layer1MetallicId, Layer1SmoothnessId, Layer1EmissionId, Layer1EmissionIntensityId);
+
+            BindUberLayer(
+                mat, preset.Layer2 ?? preset.Layer1,
+                Layer2ColorId, Layer2TexId, Layer2UseTexId, Layer2TilingId,
+                Layer2MetallicId, Layer2SmoothnessId, Layer2EmissionId, Layer2EmissionIntensityId);
+
+            BindUberLayer(
+                mat, preset.Layer3 ?? preset.Layer2 ?? preset.Layer1,
+                Layer3ColorId, Layer3TexId, Layer3UseTexId, Layer3TilingId,
+                Layer3MetallicId, Layer3SmoothnessId, Layer3EmissionId, Layer3EmissionIntensityId);
+
+            if (_shaderProvider.NebulaNoiseTex != null)
+                mat.SetTexture(NoiseTexId, _shaderProvider.NebulaNoiseTex);
+            if (_shaderProvider.VeinVoronoiTex != null)
+                mat.SetTexture(VeinTexId, _shaderProvider.VeinVoronoiTex);
+
+            MasteryEffectConfig mastery = preset.Mastery;
+            if (mastery != null && mastery.Mode > 0)
+            {
+                mat.SetFloat(MasteryModeId, mastery.Mode);
+                mat.SetVector(MasteryTargetMaskId, new Vector4(
+                    mastery.ApplyToLayer1 ? 1f : 0f,
+                    mastery.ApplyToLayer2 ? 1f : 0f,
+                    mastery.ApplyToLayer3 ? 1f : 0f,
+                    0f));
+
+                mat.SetColor(MasteryColorDeepId, ParseColor(mastery.DeepColorHex, new Color(0.04f, 0.01f, 0.12f)));
+                mat.SetColor(MasteryColorMidId, ParseColor(mastery.MidColorHex, new Color(0.36f, 0.06f, 0.72f)));
+                mat.SetColor(MasteryColorHighId, ParseColor(mastery.HighColorHex, new Color(0.92f, 0.18f, 0.98f)));
+                mat.SetColor(FresnelColorId, ParseColor(mastery.FresnelColorHex, new Color(0.12f, 0.88f, 1.0f)));
+                mat.SetFloat(FresnelPowerId, Mathf.Clamp(mastery.FresnelPower, 0.5f, 8.0f));
+                mat.SetFloat(FresnelIntensityId, Mathf.Clamp(mastery.FresnelIntensity, 0f, 3.0f));
+                mat.SetVector(ScrollParamsId, new Vector4(mastery.ScrollAx, mastery.ScrollAy, mastery.ScrollBx, mastery.ScrollBy));
+                mat.SetFloat(ParallaxDepthId, Mathf.Clamp(mastery.ParallaxDepth, 0f, 0.15f));
+                mat.SetColor(VeinColorId, ParseColor(mastery.VeinColorHex, new Color(0.78f, 0.28f, 1.0f)));
+                mat.SetFloat(VeinIntensityId, Mathf.Clamp(mastery.VeinIntensity, 0f, 4.0f));
+                mat.SetFloat(VeinSharpnessId, Mathf.Clamp(mastery.VeinSharpness, 1f, 10.0f));
+                mat.SetFloat(SparkleIntensityId, Mathf.Clamp(mastery.SparkleIntensity, 0f, 2.0f));
+                mat.SetFloat(ReactiveLevelId, 0f);
+            }
+            else
+            {
+                mat.SetFloat(MasteryModeId, 0f);
+            }
+
+            return mat;
+        }
+
+        private void BindUberLayer(
+            Material mat,
+            CamoLayerConfig cfg,
+            int colorId,
+            int texId,
+            int useTexId,
+            int tilingId,
+            int metallicId,
+            int smoothnessId,
+            int emissionId,
+            int emissionIntId)
+        {
+            if (cfg == null)
+                return;
+
+            mat.SetColor(colorId, ParseColor(cfg.ColorHex, Color.white));
+            mat.SetFloat(metallicId, Mathf.Clamp01(cfg.Metallic));
+            mat.SetFloat(smoothnessId, Mathf.Clamp01(cfg.Smoothness));
+            mat.SetColor(emissionId, ParseColor(cfg.EmissionHex, Color.black));
+            mat.SetFloat(emissionIntId, Mathf.Clamp(cfg.EmissionIntensity, 0f, 4f));
+
+            Texture2D layerTex = GetOrLoadLayerTexture(cfg.TexturePath);
+            if (layerTex != null)
+            {
+                float tiling = cfg.Tiling > 0.01f ? cfg.Tiling : 1f;
+                float aspect = Mathf.Clamp(layerTex.height > 0 ? (float)layerTex.width / layerTex.height : 1f, 0.1f, 10f);
+                float scaleX = aspect < 1f ? tiling / aspect : tiling;
+                float scaleY = aspect > 1f ? tiling * aspect : tiling;
+
+                mat.SetTexture(texId, layerTex);
+                mat.SetFloat(useTexId, 1.0f);
+                mat.SetVector(tilingId, new Vector4(scaleX, scaleY, 0f, 0f));
+            }
+            else
+            {
+                mat.SetFloat(useTexId, 0.0f);
+                mat.SetVector(tilingId, new Vector4(1f, 1f, 0f, 0f));
+            }
+        }
+
+        private void ApplyFallbackLayerProperties(Material mat, CamoLayerConfig cfg, float textureScale)
         {
             Color baseColor = ParseColor(cfg.ColorHex, Color.white);
             if (mat.HasProperty(ColorId))
@@ -394,6 +647,60 @@ namespace MasteryCamo.Client
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor(EmissionColorId, emission);
             }
+        }
+
+        private Texture2D FindZoneMask(string partTpl, string materialName)
+        {
+            if (string.IsNullOrEmpty(partTpl) || !Directory.Exists(_masksDir))
+                return null;
+
+            string safeMat = SanitizeToken(materialName);
+            string specificKey = $"{partTpl}_{safeMat}";
+            if (!string.IsNullOrEmpty(safeMat))
+            {
+                if (_zoneMasks.TryGetValue(specificKey, out Texture2D cachedSpecific))
+                    return cachedSpecific;
+
+                string specificPath = Path.Combine(_masksDir, specificKey + ".png");
+                if (File.Exists(specificPath))
+                {
+                    Texture2D loaded = LoadLinearMask(specificPath);
+                    _zoneMasks[specificKey] = loaded;
+                    return loaded;
+                }
+                _zoneMasks[specificKey] = null;
+            }
+
+            if (_zoneMasks.TryGetValue(partTpl, out Texture2D cachedTpl))
+                return cachedTpl;
+
+            string tplPath = Path.Combine(_masksDir, partTpl + ".png");
+            Texture2D tplMask = File.Exists(tplPath) ? LoadLinearMask(tplPath) : null;
+            _zoneMasks[partTpl] = tplMask;
+            return tplMask;
+        }
+
+        private Texture2D LoadLinearMask(string fullPath)
+        {
+            try
+            {
+                byte[] bytes = File.ReadAllBytes(fullPath);
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true, true);
+                if (ImageConversion.LoadImage(tex, bytes, false))
+                {
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    tex.filterMode = FilterMode.Bilinear;
+                    return tex;
+                }
+
+                UnityEngine.Object.Destroy(tex);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to load RGB mask '{fullPath}': {ex.Message}");
+            }
+
+            return null;
         }
 
         private Texture2D GetWhiteFallbackTexture()
@@ -455,10 +762,37 @@ namespace MasteryCamo.Client
             {
                 for (int i = 0; i < backup.OwnedInstances.Count; i++)
                 {
-                    if (backup.OwnedInstances[i] != null)
-                        UnityEngine.Object.Destroy(backup.OwnedInstances[i]);
+                    Material owned = backup.OwnedInstances[i];
+                    if (owned != null)
+                        UnityEngine.Object.Destroy(owned);
                 }
             }
+        }
+
+        private static Transform ResolveWeaponSpaceTransform(GameObject weaponRootObj)
+        {
+            if (weaponRootObj == null)
+                return null;
+
+            WeaponPrefab weaponPrefab = weaponRootObj.GetComponent<WeaponPrefab>() ?? weaponRootObj.GetComponentInChildren<WeaponPrefab>(true);
+            if (weaponPrefab != null && weaponPrefab._localWeaponRoot != null)
+                return weaponPrefab._localWeaponRoot;
+
+            foreach (Transform t in weaponRootObj.GetComponentsInChildren<Transform>(true))
+            {
+                if (string.Equals(t.name, "Weapon_root", StringComparison.OrdinalIgnoreCase))
+                    return t;
+            }
+
+            if (weaponPrefab != null && weaponPrefab._objectInstance != null)
+                return weaponPrefab._objectInstance.transform;
+
+            return weaponRootObj.transform;
+        }
+
+        private static float NormalizeTextureScale(float rawScale)
+        {
+            return rawScale > 0.05f ? Mathf.Clamp(rawScale, 0.25f, 6.0f) : 1.0f;
         }
 
         private static CamoLayerConfig GetLayerConfig(CamoPreset preset, PaintLayer layer)
@@ -470,6 +804,21 @@ namespace MasteryCamo.Client
                 case PaintLayer.Layer3: return preset.Layer3 ?? preset.Layer2 ?? preset.Layer1;
                 default: return null;
             }
+        }
+
+        private static string SanitizeToken(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return string.Empty;
+
+            string cleaned = raw.Replace(" (Instance)", string.Empty);
+            var chars = new char[cleaned.Length];
+            for (int i = 0; i < cleaned.Length; i++)
+            {
+                char c = cleaned[i];
+                chars[i] = char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_';
+            }
+            return new string(chars).Trim('_');
         }
 
         private static Color ParseColor(string hex, Color fallback)

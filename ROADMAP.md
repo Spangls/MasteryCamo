@@ -35,7 +35,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - One-click Editor build script (`BuildAssetBundles`) outputting `masterycamo_shaders.bundle`.
 - **Done when:** `.bundle` builds with zero shader compiler errors for DX11 and loads into EFT `0.16.9` without pink/missing-shader fallback.
 
-## Step 4: Shader Integration, MCX-SPEAR Pilot Masks & Starter Mastery Presets
+## Step 4: Shader Integration, MCX-SPEAR Pilot Masks & Starter Mastery Presets (Implemented - Pending In-Game Test)
 - **Needs Unity?** Only if shader tweaks are needed after first in-game test.
 - **Goal:** Connect the uber-shader to the C# material manager and validate on the `MCX-SPEAR` pilot build.
 - **Deliverables:**

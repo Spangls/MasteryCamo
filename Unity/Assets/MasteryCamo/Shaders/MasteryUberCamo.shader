@@ -70,7 +70,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
     SubShader
     {
-        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" }
+        Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "DisableBatching" = "True" }
         LOD 300
 
         CGPROGRAM
@@ -101,7 +101,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         half _TriplanarScale;
         half _GlobalTextureScale;
 
-        float4x4 _WeaponRootInvMatrix;
+        float4x4 _AttachmentToWeaponMatrix;
 
         fixed4 _Layer1Color;
         sampler2D _Layer1Tex;
@@ -151,21 +151,19 @@ Shader "MasteryCamo/UberWeaponCamo"
         void vert(inout appdata_full v, out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
-            float3 worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
-            float3 worldNormal = UnityObjectToWorldNormal(v.normal);
-            float3 worldViewDir = UnityWorldSpaceViewDir(worldPos);
+            float3 objViewDir = ObjSpaceViewDir(v.vertex);
 
             if (_UseWeaponSpace > 0.5)
             {
-                o.localPos = mul(_WeaponRootInvMatrix, float4(worldPos, 1.0)).xyz;
-                o.localNormal = normalize(mul((float3x3)_WeaponRootInvMatrix, worldNormal));
-                o.localViewDir = normalize(mul((float3x3)_WeaponRootInvMatrix, worldViewDir));
+                o.localPos = mul(_AttachmentToWeaponMatrix, float4(v.vertex.xyz, 1.0)).xyz;
+                o.localNormal = normalize(mul((float3x3)_AttachmentToWeaponMatrix, v.normal));
+                o.localViewDir = normalize(mul((float3x3)_AttachmentToWeaponMatrix, objViewDir));
             }
             else
             {
                 o.localPos = v.vertex.xyz;
                 o.localNormal = normalize(v.normal);
-                o.localViewDir = normalize(ObjSpaceViewDir(v.vertex));
+                o.localViewDir = normalize(objViewDir);
             }
         }
 
@@ -271,28 +269,46 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                 if (_MasteryMode < 1.5)
                 {
-                    // Mode 1: Dark Matter cosmic nebula + parallax + glowing veins + starfield + Fresnel
+                    // Mode 1: BO6 Dark Matter v2 - deep cosmic void, warped plasma rivers, dual-parallax starfield, blazing Fresnel rim
                     float3 parallaxPosA = IN.localPos - viewOffset;
-                    float3 parallaxPosB = IN.localPos - viewOffset * 1.65;
+                    float3 parallaxPosB = IN.localPos - viewOffset * 1.9;
+                    float3 starPosFar = IN.localPos - viewOffset * 2.5;
 
                     fixed4 nA = SampleTriplanar(_NoiseTex, parallaxPosA, triW, baseScale, _ScrollParams.xy * t);
-                    fixed4 nB = SampleTriplanar(_NoiseTex, parallaxPosB, triW, baseScale * 1.55, _ScrollParams.zw * t + float2(nA.r * 0.18, nA.g * 0.18));
-                    fixed4 vSample = SampleTriplanar(_VeinTex, parallaxPosA, triW, baseScale * 1.15, _ScrollParams.xy * (t * 0.45));
+                    float2 domainWarp = (nA.rg - 0.5) * 0.30;
+                    fixed4 nB = SampleTriplanar(_NoiseTex, parallaxPosB, triW, baseScale * 1.35, _ScrollParams.zw * t + domainWarp);
+                    fixed4 nPlasma = SampleTriplanar(_NoiseTex, parallaxPosA, triW, baseScale * 1.15, _ScrollParams.zw * (t * 0.75) + (nA.rg - 0.5) * 0.25);
 
-                    float nebula = saturate(nA.r * 0.55 + nB.g * 0.45);
-                    fixed3 cosmicCol = lerp(_MasteryColorDeep.rgb, _MasteryColorMid.rgb, smoothstep(0.18, 0.58, nebula));
-                    cosmicCol = lerp(cosmicCol, _MasteryColorHigh.rgb, smoothstep(0.55, 0.92, nebula));
-                    cosmicCol += _FresnelColor.rgb * (fresnel * 0.55);
+                    fixed4 starsNear = SampleTriplanar(_VeinTex, parallaxPosA, triW, baseScale * 1.4, _ScrollParams.xy * (t * 0.12));
+                    fixed4 starsFar = SampleTriplanar(_VeinTex, starPosFar, triW, baseScale * 2.2, _ScrollParams.zw * (t * 0.08));
 
-                    float veinCrack = pow(saturate(vSample.r), _VeinSharpness);
-                    float starSpark = saturate((vSample.b - 0.62) * 3.5) * (0.4 + 0.6 * ndotv);
-                    fixed3 dmGlow = _VeinColor.rgb * (veinCrack * _VeinIntensity * reactiveBoost)
-                                  + _MasteryColorHigh.rgb * (nB.b * 0.35 * reactiveBoost)
-                                  + (_FresnelColor.rgb * (fresnel * 0.45 + starSpark * _SparkleIntensity));
+                    float nebula = pow(saturate(nA.r * 0.52 + nB.g * 0.48), 1.65);
+                    fixed3 cosmicCol = lerp(_MasteryColorDeep.rgb, _MasteryColorMid.rgb, smoothstep(0.10, 0.52, nebula));
+                    cosmicCol = lerp(cosmicCol, _MasteryColorHigh.rgb, smoothstep(0.50, 0.90, nebula));
+
+                    float pulse = 0.5 + 0.5 * sin(t * 1.15 + nA.r * 5.0);
+                    fixed3 shiftedAccent = lerp(_VeinColor.rgb, _MasteryColorHigh.rgb, pulse);
+                    shiftedAccent = lerp(shiftedAccent, _FresnelColor.rgb, 0.12 * (1.0 - pulse));
+
+                    float plasmaOuter = pow(saturate(nPlasma.b), max(_VeinSharpness * 0.70, 0.8));
+                    float plasmaCore = pow(saturate(nPlasma.b), _VeinSharpness * 1.45);
+                    float stars = saturate(starsNear.b * 1.1 + starsFar.b * 0.75) * (0.45 + 0.55 * ndotv);
+                    float rimEnergy = fresnel * (0.65 + 0.70 * nB.r);
+
+                    cosmicCol += _FresnelColor.rgb * (rimEnergy * 0.22);
+
+                    fixed3 dmGlow = shiftedAccent * (plasmaOuter * _VeinIntensity * reactiveBoost)
+                                  + lerp(_MasteryColorHigh.rgb, _FresnelColor.rgb, 0.18) * (plasmaCore * _VeinIntensity * 0.95 * reactiveBoost)
+                                  + _MasteryColorMid.rgb * (smoothstep(0.28, 0.85, nebula) * 0.45 * reactiveBoost)
+                                  + _FresnelColor.rgb * (rimEnergy * 0.40)
+                                  + lerp(fixed3(1.0, 0.92, 1.0), _FresnelColor.rgb, 0.25) * (stars * _SparkleIntensity * 1.4);
+
+                    dmGlow *= lerp(0.65, 1.0, detailAO);
 
                     paintAlbedo = lerp(paintAlbedo, cosmicCol, masteryMask);
                     paintEmission = lerp(paintEmission, dmGlow, masteryMask);
-                    paintSmooth = lerp(paintSmooth, max(paintSmooth, 0.80), masteryMask);
+                    paintMetallic = lerp(paintMetallic, 0.45, masteryMask);
+                    paintSmooth = lerp(paintSmooth, max(paintSmooth, 0.84), masteryMask);
                 }
                 else if (_MasteryMode < 2.5)
                 {
@@ -334,7 +350,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             o.Normal = origNormal;
             o.Metallic = lerp(paintMetallic, 0.25, stockW);
             o.Smoothness = lerp(finalPaintedSmooth, origTex.a, stockW);
-            o.Emission = min(lerp(paintEmission, fixed3(0, 0, 0), stockW), fixed3(2.5, 2.5, 2.5));
+            o.Emission = min(lerp(paintEmission, fixed3(0, 0, 0), stockW), fixed3(3.2, 3.2, 3.2));
             o.Alpha = 1.0;
         }
         ENDCG

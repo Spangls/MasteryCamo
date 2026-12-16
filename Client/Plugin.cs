@@ -17,6 +17,7 @@ namespace MasteryCamo.Client
         public CamoStore Store { get; private set; }
         public CamoCatalog Catalog { get; private set; }
         public PreviewSession Session { get; private set; }
+        public CamoShaderProvider ShaderProvider { get; private set; }
         public CamoMaterialManager Materials { get; private set; }
         public Sprite ContextMenuIcon { get; private set; }
 
@@ -37,8 +38,11 @@ namespace MasteryCamo.Client
             Catalog.Reload();
 
             Session = new PreviewSession();
-            Materials = new CamoMaterialManager(PluginDir, Store, Catalog, Session, Logger);
-            _previewUi = new CamoPreviewUI(PluginDir, Catalog, Store, Session, Materials, Logger);
+            ShaderProvider = new CamoShaderProvider(PluginDir, Logger);
+            ShaderProvider.Load();
+
+            Materials = new CamoMaterialManager(PluginDir, Store, Catalog, Session, ShaderProvider, Logger);
+            _previewUi = new CamoPreviewUI(PluginDir, Catalog, Store, Session, Materials, ShaderProvider, Logger);
             CreateContextMenuIcon();
 
             PatchHooks.EnableAll();
@@ -55,6 +59,7 @@ namespace MasteryCamo.Client
         {
             _previewUi?.Dispose();
             Materials?.Dispose();
+            ShaderProvider?.Dispose();
             Catalog?.Dispose();
             if (ContextMenuIcon != null)
                 Destroy(ContextMenuIcon);

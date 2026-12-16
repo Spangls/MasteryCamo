@@ -34,8 +34,32 @@ namespace MasteryCamo.Client
         public int KillsRequired { get; set; }
     }
 
+    public sealed class MasteryEffectConfig
+    {
+        public int Mode { get; set; }
+        public bool ApplyToLayer1 { get; set; } = true;
+        public bool ApplyToLayer2 { get; set; }
+        public bool ApplyToLayer3 { get; set; }
+        public string DeepColorHex { get; set; } = "#0A031F";
+        public string MidColorHex { get; set; } = "#5C0FB8";
+        public string HighColorHex { get; set; } = "#EB2EFA";
+        public string FresnelColorHex { get; set; } = "#1FE0FF";
+        public float FresnelPower { get; set; } = 2.6f;
+        public float FresnelIntensity { get; set; } = 1.15f;
+        public float ScrollAx { get; set; } = 0.06f;
+        public float ScrollAy { get; set; } = 0.04f;
+        public float ScrollBx { get; set; } = -0.04f;
+        public float ScrollBy { get; set; } = 0.07f;
+        public float ParallaxDepth { get; set; } = 0.035f;
+        public string VeinColorHex { get; set; } = "#C747FF";
+        public float VeinIntensity { get; set; } = 1.45f;
+        public float VeinSharpness { get; set; } = 4.0f;
+        public float SparkleIntensity { get; set; } = 0.45f;
+    }
+
     public sealed class CamoPreset
     {
+        public int PresetSchemaVersion { get; set; }
         public string Id { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
 
@@ -46,9 +70,14 @@ namespace MasteryCamo.Client
         public string PreviewColorHex { get; set; } = "#444444";
         public string PreviewAccentHex { get; set; } = "#888888";
         public string ThumbnailPath { get; set; } = string.Empty;
+        public float OriginalDetailStrength { get; set; } = 0.55f;
+        public float OriginalGlossStrength { get; set; } = 0.65f;
+        public int ProjectionMode { get; set; }
+        public float TriplanarScale { get; set; } = 4.0f;
         public CamoLayerConfig Layer1 { get; set; } = new CamoLayerConfig();
         public CamoLayerConfig Layer2 { get; set; } = new CamoLayerConfig();
         public CamoLayerConfig Layer3 { get; set; } = new CamoLayerConfig();
+        public MasteryEffectConfig Mastery { get; set; }
         public UnlockRequirement UnlockRequirement { get; set; }
     }
 

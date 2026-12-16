@@ -125,9 +125,9 @@ namespace MasteryCamo.Editor
                 for (int x = 0; x < TexSize; x++)
                 {
                     float u = (float)x / TexSize;
-                    float r = PeriodicFbm(u, v, 6, 5, 11);
-                    float g = PeriodicFbm(u + 0.37f, v + 0.61f, 6, 5, 43);
-                    float b = PeriodicRidgedFbm(u + 0.19f, v + 0.83f, 8, 4, 97);
+                    float r = PeriodicFbm(u, v, 5, 5, 11);
+                    float g = PeriodicFbm(u + 0.37f, v + 0.61f, 5, 5, 43);
+                    float b = Mathf.Pow(PeriodicRidgedFbm(u + 0.19f, v + 0.83f, 7, 4, 97), 2.1f);
                     pixels[y * TexSize + x] = new Color(r, g, b, 1f);
                 }
             }
@@ -198,8 +198,23 @@ namespace MasteryCamo.Editor
 
                     float edgeDist = f2 - f1;
                     float crack = 1f - Mathf.Clamp01(edgeDist * 4.5f);
-                    float starBase = PeriodicValueNoise((float)x / TexSize, (float)y / TexSize, 64, 509);
-                    float stars = Mathf.Pow(starBase, 9.0f);
+
+                    const int starGrid = 28;
+                    float sx = ((float)x / TexSize) * starGrid;
+                    float sy = ((float)y / TexSize) * starGrid;
+                    int csx = Mathf.FloorToInt(sx) % starGrid;
+                    int csy = Mathf.FloorToInt(sy) % starGrid;
+                    float stars = 0f;
+                    if (Hash01(csx, csy, 613) > 0.62f)
+                    {
+                        float starX = csx + 0.2f + Hash01(csx, csy, 719) * 0.6f;
+                        float starY = csy + 0.2f + Hash01(csx, csy, 827) * 0.6f;
+                        float sdx = sx - starX;
+                        float sdy = sy - starY;
+                        float sDist = Mathf.Sqrt(sdx * sdx + sdy * sdy);
+                        float brightness = 0.55f + 0.45f * Hash01(csx, csy, 937);
+                        stars = Mathf.Pow(1f - Mathf.Clamp01(sDist * 7.5f), 4.0f) * brightness;
+                    }
 
                     pixels[y * TexSize + x] = new Color(crack, bestCellId, stars, 1f);
                 }

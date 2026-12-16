@@ -15,6 +15,7 @@ namespace MasteryCamo.Client
         private readonly CamoStore _store;
         private readonly PreviewSession _session;
         private readonly CamoMaterialManager _materials;
+        private readonly CamoShaderProvider _shaderProvider;
         private readonly ManualLogSource _logger;
 
         private CamoCategory _selectedCategory = CamoCategory.All;
@@ -41,6 +42,7 @@ namespace MasteryCamo.Client
             CamoStore store,
             PreviewSession session,
             CamoMaterialManager materials,
+            CamoShaderProvider shaderProvider,
             ManualLogSource logger)
         {
             _pluginDir = pluginDir;
@@ -48,6 +50,7 @@ namespace MasteryCamo.Client
             _store = store;
             _session = session;
             _materials = materials;
+            _shaderProvider = shaderProvider;
             _logger = logger;
         }
 
@@ -184,7 +187,8 @@ namespace MasteryCamo.Client
             if (preset == null)
                 return false;
 
-            return !string.IsNullOrWhiteSpace(preset.Layer1?.TexturePath) ||
+            return (preset.Mastery != null && preset.Mastery.Mode > 0) ||
+                   !string.IsNullOrWhiteSpace(preset.Layer1?.TexturePath) ||
                    !string.IsNullOrWhiteSpace(preset.Layer2?.TexturePath) ||
                    !string.IsNullOrWhiteSpace(preset.Layer3?.TexturePath);
         }
@@ -302,12 +306,12 @@ namespace MasteryCamo.Client
         private void DrawFooter(Weapon weapon)
         {
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Перезагрузить пресеты", GUILayout.Height(24f)))
+            if (GUILayout.Button("Перезагрузить пресеты/маски", GUILayout.Height(24f)))
             {
                 _catalog.Reload();
                 _materials.ClearTextureCache();
                 _materials.RefreshActivePreview();
-                _debugStatus = $"Пресеты перезагружены ({_catalog.Presets.Count}).";
+                _debugStatus = $"Обновлено: {_catalog.Presets.Count} пресетов и маски.";
             }
 
             if (GUILayout.Button("Дамп текстур (_MainTex)", GUILayout.Height(24f)))
@@ -317,9 +321,10 @@ namespace MasteryCamo.Client
             }
             GUILayout.EndHorizontal();
 
-            string footerNote = string.IsNullOrEmpty(_debugStatus)
-                ? "Шаг 2: placeholder-покраска 3D, перезарядка и дамп текстур. Шейдер Dark Matter - Шаг 3-4."
-                : _debugStatus;
+            string defaultStatus = (_shaderProvider != null && _shaderProvider.IsAvailable)
+                ? "Шейдер: MasteryUberCamo активен."
+                : "Внимание: bundles\\masterycamo_shaders.bundle не найден (fallback режим).";
+            string footerNote = string.IsNullOrEmpty(_debugStatus) ? defaultStatus : _debugStatus;
             GUILayout.Label(footerNote, _mutedStyle);
         }
 

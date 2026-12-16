@@ -91,93 +91,174 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
+        private const int CurrentPresetSchemaVersion = 4;
+
         private void EnsureDefaultPresets()
         {
             Directory.CreateDirectory(_camosDir);
-            if (Directory.GetFiles(_camosDir, "*.json").Length > 0)
-                return;
 
             var defaults = new List<CamoPreset>
             {
                 new CamoPreset
                 {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "dark_matter",
                     Name = "Dark Matter",
                     Category = CamoCategory.Mastery,
-                    Description = "BO6-inspired cosmic nebula with iridescent violet/cyan shifts and glowing veins.",
-                    PreviewColorHex = "#3A1366",
-                    PreviewAccentHex = "#E038FF",
-                    Layer1 = new CamoLayerConfig
+                    Description = "BO6-style cosmic void with dual-depth starfield, flowing plasma veins, and neon Fresnel rim.",
+                    PreviewColorHex = "#240847",
+                    PreviewAccentHex = "#FF2AF5",
+                    OriginalDetailStrength = 0.42f,
+                    OriginalGlossStrength = 0.55f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.2f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#2E0C58", Metallic = 0.55f, Smoothness = 0.84f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#1E083A", Metallic = 0.72f, Smoothness = 0.80f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#1A1128", Metallic = 0.88f, Smoothness = 0.78f, EmissionHex = "#7A22CC", EmissionIntensity = 0.15f },
+                    Mastery = new MasteryEffectConfig
                     {
-                        ColorHex = "#3A1366", Metallic = 0.55f, Smoothness = 0.78f,
-                        EmissionHex = "#B438FF", EmissionIntensity = 1.6f, Tiling = 1.5f, ScrollSpeedX = 0.08f, ScrollSpeedY = 0.05f
-                    },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#262033", Metallic = 0.85f, Smoothness = 0.65f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#24E6FF", Metallic = 0.9f, Smoothness = 0.85f, EmissionHex = "#24E6FF", EmissionIntensity = 1.1f }
+                        Mode = 1,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        DeepColorHex = "#04010B",
+                        MidColorHex = "#4B0AA8",
+                        HighColorHex = "#FF2AF5",
+                        FresnelColorHex = "#B030FF",
+                        FresnelPower = 4.2f,
+                        FresnelIntensity = 0.60f,
+                        ScrollAx = 0.06f,
+                        ScrollAy = 0.04f,
+                        ScrollBx = -0.04f,
+                        ScrollBy = 0.07f,
+                        ParallaxDepth = 0.055f,
+                        VeinColorHex = "#C83BFF",
+                        VeinIntensity = 1.95f,
+                        VeinSharpness = 3.2f,
+                        SparkleIntensity = 1.15f
+                    }
                 },
                 new CamoPreset
                 {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "gold_mastery",
                     Name = "Gold",
                     Category = CamoCategory.Mastery,
-                    Description = "Polished 24k gold primary finish paired with matte charcoal hardware.",
-                    PreviewColorHex = "#D4A438",
+                    Description = "Polished 24k gold primary finish paired with satin gunmetal hardware.",
+                    PreviewColorHex = "#E3B341",
                     PreviewAccentHex = "#FFF0A8",
-                    Layer1 = new CamoLayerConfig { ColorHex = "#D4A438", Metallic = 0.95f, Smoothness = 0.86f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#2F3036", Metallic = 0.35f, Smoothness = 0.45f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#F5D77A", Metallic = 1.0f, Smoothness = 0.92f }
+                    OriginalDetailStrength = 0.50f,
+                    OriginalGlossStrength = 0.65f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.0f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#E3B341", Metallic = 0.96f, Smoothness = 0.86f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#353840", Metallic = 0.65f, Smoothness = 0.62f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#F5D77A", Metallic = 1.0f, Smoothness = 0.92f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 3,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = false,
+                        ApplyToLayer3 = true,
+                        FresnelColorHex = "#FFE89E",
+                        FresnelPower = 3.0f,
+                        FresnelIntensity = 0.65f
+                    }
                 },
                 new CamoPreset
                 {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "platinum_mastery",
                     Name = "Platinum",
                     Category = CamoCategory.Mastery,
-                    Description = "Brushed mirror platinum with dark gunmetal accents.",
-                    PreviewColorHex = "#C9D0D8",
+                    Description = "Brushed mirror platinum with dark titanium accents.",
+                    PreviewColorHex = "#D2D8E0",
                     PreviewAccentHex = "#FFFFFF",
-                    Layer1 = new CamoLayerConfig { ColorHex = "#C9D0D8", Metallic = 0.96f, Smoothness = 0.88f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#383C44", Metallic = 0.7f, Smoothness = 0.5f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#EEF3F8", Metallic = 1.0f, Smoothness = 0.95f }
+                    OriginalDetailStrength = 0.50f,
+                    OriginalGlossStrength = 0.65f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.0f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#D2D8E0", Metallic = 0.97f, Smoothness = 0.88f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#B4BCC6", Metallic = 0.94f, Smoothness = 0.82f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#343842", Metallic = 0.78f, Smoothness = 0.60f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 3,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        FresnelColorHex = "#FFFFFF",
+                        FresnelPower = 3.2f,
+                        FresnelIntensity = 0.55f
+                    }
                 },
                 new CamoPreset
                 {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "polyatomic_prism",
                     Name = "Polyatomic",
                     Category = CamoCategory.Mastery,
-                    Description = "Iridescent purple crystal facets with neon indigo edge response.",
+                    Description = "Iridescent purple crystal facets with glowing Voronoi edges.",
                     PreviewColorHex = "#6228B8",
                     PreviewAccentHex = "#57D8FF",
-                    Layer1 = new CamoLayerConfig
+                    OriginalDetailStrength = 0.48f,
+                    OriginalGlossStrength = 0.60f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.0f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#6228B8", Metallic = 0.82f, Smoothness = 0.86f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#341C68", Metallic = 0.75f, Smoothness = 0.78f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#38E4FF", Metallic = 0.88f, Smoothness = 0.88f, EmissionHex = "#38E4FF", EmissionIntensity = 0.55f },
+                    Mastery = new MasteryEffectConfig
                     {
-                        ColorHex = "#6228B8", Metallic = 0.78f, Smoothness = 0.82f,
-                        EmissionHex = "#7A42FF", EmissionIntensity = 0.8f, Tiling = 2.0f
-                    },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#262438", Metallic = 0.5f, Smoothness = 0.55f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#57D8FF", Metallic = 0.85f, Smoothness = 0.88f, EmissionHex = "#57D8FF", EmissionIntensity = 0.6f }
+                        Mode = 2,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        DeepColorHex = "#160B36",
+                        MidColorHex = "#5E22C4",
+                        HighColorHex = "#B53BFF",
+                        FresnelColorHex = "#38E4FF",
+                        FresnelPower = 2.5f,
+                        FresnelIntensity = 1.15f,
+                        ParallaxDepth = 0.02f,
+                        VeinColorHex = "#8C52FF",
+                        VeinIntensity = 1.15f,
+                        VeinSharpness = 3.2f
+                    }
                 },
                 new CamoPreset
                 {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "tactical_two_tone",
                     Name = "Tactical Two-Tone",
                     Category = CamoCategory.Military,
                     Description = "Flat dark earth receiver paired with ranger olive furniture.",
-                    PreviewColorHex = "#7A6A52",
-                    PreviewAccentHex = "#48523A",
-                    Layer1 = new CamoLayerConfig { ColorHex = "#7A6A52", Metallic = 0.1f, Smoothness = 0.35f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#48523A", Metallic = 0.08f, Smoothness = 0.3f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#262626", Metallic = 0.6f, Smoothness = 0.45f }
+                    PreviewColorHex = "#8C7A5B",
+                    PreviewAccentHex = "#4E5A40",
+                    OriginalDetailStrength = 0.78f,
+                    OriginalGlossStrength = 0.80f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.0f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#8C7A5B", Metallic = 0.24f, Smoothness = 0.48f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#4E5A40", Metallic = 0.24f, Smoothness = 0.48f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#2A2C30", Metallic = 0.62f, Smoothness = 0.48f }
                 },
                 new CamoPreset
                 {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "obsidian_matte",
                     Name = "Matte Black",
                     Category = CamoCategory.Solid,
                     Description = "Low-sheen stealth black finish across all paintable zones.",
-                    PreviewColorHex = "#1B1C20",
-                    PreviewAccentHex = "#343740",
-                    Layer1 = new CamoLayerConfig { ColorHex = "#1B1C20", Metallic = 0.15f, Smoothness = 0.25f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#141518", Metallic = 0.1f, Smoothness = 0.22f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#2E3138", Metallic = 0.4f, Smoothness = 0.4f }
+                    PreviewColorHex = "#222428",
+                    PreviewAccentHex = "#3A3E48",
+                    OriginalDetailStrength = 0.65f,
+                    OriginalGlossStrength = 0.75f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.0f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#222428", Metallic = 0.18f, Smoothness = 0.28f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#1A1B1F", Metallic = 0.14f, Smoothness = 0.25f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#383B44", Metallic = 0.52f, Smoothness = 0.44f }
                 }
             };
 
@@ -186,7 +267,23 @@ namespace MasteryCamo.Client
             foreach (var preset in defaults)
             {
                 string path = Path.Combine(_camosDir, preset.Id + ".json");
+                if (File.Exists(path) && !NeedsPresetUpgrade(path))
+                    continue;
+
                 File.WriteAllText(path, JsonConvert.SerializeObject(preset, Formatting.Indented));
+            }
+        }
+
+        private static bool NeedsPresetUpgrade(string path)
+        {
+            try
+            {
+                var existing = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(path));
+                return existing == null || existing.PresetSchemaVersion < CurrentPresetSchemaVersion;
+            }
+            catch
+            {
+                return true;
             }
         }
 
@@ -210,6 +307,7 @@ namespace MasteryCamo.Client
 
                 target.Add(new CamoPreset
                 {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = SanitizeId(baseName),
                     Name = FormatDisplayName(baseName),
                     Category = isSpecial ? CamoCategory.Special : CamoCategory.Military,
@@ -217,9 +315,13 @@ namespace MasteryCamo.Client
                     PreviewColorHex = "#3B4A42",
                     PreviewAccentHex = "#90A498",
                     ThumbnailPath = relPath,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = relPath, Metallic = 0.15f, Smoothness = 0.4f, Tiling = 2.5f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#B8BCC2", TexturePath = relPath, Metallic = 0.25f, Smoothness = 0.35f, Tiling = 2.5f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#52565E", Metallic = 0.5f, Smoothness = 0.45f }
+                    OriginalDetailStrength = 0.60f,
+                    OriginalGlossStrength = 0.70f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.0f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = relPath, Metallic = 0.15f, Smoothness = 0.42f, Tiling = 1.0f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#D2D5DC", TexturePath = relPath, Metallic = 0.25f, Smoothness = 0.38f, Tiling = 1.0f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#52565E", Metallic = 0.55f, Smoothness = 0.48f }
                 });
             }
         }

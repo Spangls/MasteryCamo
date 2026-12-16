@@ -85,6 +85,10 @@ $oih = Assert-Type 'EFT.ObjectInHands'
 Assert-Field $oih '_weaponPrefab'
 Assert-Field $oih 'ContainerCollectionView'
 
+$wpref = Assert-Type 'WeaponPrefab'
+Assert-Field $wpref '_localWeaponRoot'
+Assert-Field $wpref '_objectInstance'
+
 $ccv = Assert-Type 'ContainerCollectionView'
 Assert-Field $ccv 'ContainerBones'
 Assert-Method $ccv 'GetViewForSlot' 1
