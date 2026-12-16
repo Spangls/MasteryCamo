@@ -543,6 +543,7 @@ namespace MasteryCamo.Client
                     UnityEngine.Object.Destroy(mask);
             }
             _zoneMasks.Clear();
+            _stickerCatalog?.ClearFullTextureCache();
         }
 
         public void Dispose()
@@ -903,7 +904,8 @@ namespace MasteryCamo.Client
                         continue;
 
                     StickerInfo info = _stickerCatalog.GetById(slot.StickerId);
-                    if (info == null || info.Texture == null)
+                    Texture2D fullTex = info != null ? _stickerCatalog.GetFullTexture(slot.StickerId) : null;
+                    if (info == null || fullTex == null)
                         continue;
 
                     Vector3 dir = new Vector3(slot.DirX, slot.DirY, slot.DirZ);
@@ -912,7 +914,7 @@ namespace MasteryCamo.Client
                     dir.Normalize();
 
                     float signedOpacity = Mathf.Clamp(slot.Opacity, 0.01f, 1.0f) * (slot.MirrorOppositeSide ? -1f : 1f);
-                    mat.SetTexture(StickerTexIds[activeCount], info.Texture);
+                    mat.SetTexture(StickerTexIds[activeCount], fullTex);
                     mat.SetMatrix(StickerMatrixIds[activeCount], StickerPlacer.BuildProjectionMatrix(slot, info.AspectRatio));
                     mat.SetVector(StickerDirIds[activeCount], new Vector4(dir.x, dir.y, dir.z, signedOpacity));
                     activeCount++;

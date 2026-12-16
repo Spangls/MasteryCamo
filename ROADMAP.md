@@ -90,13 +90,13 @@ Work is split into small, self-contained steps so each session fits comfortably 
     - PMCs (<45 lvl): common tactical/solid camos; high-level PMCs (45+): higher chance for rare/mastery finishes.
     - Bosses (`bossBully`/Reshala, `bossKilla`, etc.): signature weapon camos/stickers (e.g., Gold primary for Reshala).
   - Ephemeral raid-only map keyed by weapon `_id` so unlooted bot guns do not bloat `assignments.json`; promoted into persistent `assignments.json` only if extracted/kept by the player.
-  - Configurable pools, probabilities, and boss overrides in `bot_camos.json` + F12 toggle.
+  - Configurable tier pools (`bot_camos.json` mapping tier ranges/roles to explicit camo preset IDs rather than filesystem folders, avoiding stale duplicates across updates), probabilities, and boss overrides + F12 toggle.
 - **Done when:** Bots/bosses spawn with configured camo pools across any loadout mod, and looted bot trophy guns retain their camo in stash.
 
 ## In-Raid & Edge-Case Verification Checklist
-- **Dropped weapon in raid:** Drop a painted/stickered gun on the ground and check if `CreateLootPrefab` keeps camo/stickers visible before picking it back up.
+- **Dropped weapon in raid:** Drop a painted/stickered gun on the ground and check if `CreateLootPrefab` keeps camo/stickers visible before picking it back up. *(Verified for camo & reactivity on ground; pending sticker check.)*
 - **Insurance return (SPT 4.1.6):** Insure a painted gun, die/drop it in raid, and check whether returned mail item keeps the same `_id` (and camo/stickers) or regenerates IDs.
 - **Raid lighting & VFX:** Verify camos/stickers under NVG, thermal optics, rain wetness, barrel overheat, and world shadows.
-- **Killstreak reactivity:** Confirm `_ReactiveLevel` increases with raid kills (`KillstreakTracker`) and resets cleanly on raid exit/death.
-- **Progression unlocks:** Verify lock badges & progress tooltips in UI, `EnableProgressionLocks` F12 toggle, and unlocked `textures/stickers/custom/` drops.
+- **Killstreak reactivity:** Confirm `_ReactiveLevel` increases with raid kills (`KillstreakTracker`) and resets cleanly on raid exit/death. *(Verified for Dark Matter & Polyatomic.)*
+- **Progression unlocks:** Verify lock badges & progress tooltips in UI, `UnlockAll` F12 toggle, and unlocked `textures/stickers/custom/` drops. *(Verified for `UnlockAll` and custom/preset split.)*
 - **Bot isolation (pre-Step 9):** Confirm bots' weapons stay stock and do not inherit player camo/sticker materials via shared pools.

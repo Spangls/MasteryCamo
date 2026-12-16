@@ -12,6 +12,7 @@ namespace MasteryCamo.Client
     {
         private readonly string _pluginDir;
         private readonly string _camosDir;
+        private readonly string _thumbCacheDir;
         private readonly ManualLogSource _logger;
         private readonly List<CamoPreset> _presets = new List<CamoPreset>();
         private readonly Dictionary<string, CamoPreset> _byId = new Dictionary<string, CamoPreset>(StringComparer.OrdinalIgnoreCase);
@@ -24,6 +25,7 @@ namespace MasteryCamo.Client
         {
             _pluginDir = pluginDir;
             _camosDir = Path.Combine(pluginDir, "camos");
+            _thumbCacheDir = Path.Combine(pluginDir, "cache", "thumbs", "camos");
             _logger = logger;
         }
 
@@ -61,10 +63,12 @@ namespace MasteryCamo.Client
                     .OrderBy(p => p.Category)
                     .ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase));
 
+                var validCacheFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var preset in _presets)
-                    _thumbnails[preset.Id] = BuildThumbnail(preset);
+                    _thumbnails[preset.Id] = BuildThumbnail(preset, validCacheFiles);
 
-                _logger.LogInfo($"Loaded {_presets.Count} camo presets from '{_camosDir}'.");
+                int pruned = ThumbnailCache.PruneOrphans(_thumbCacheDir, validCacheFiles, _logger);
+                _logger.LogInfo($"Loaded {_presets.Count} camo presets from '{_camosDir}' (pruned {pruned} orphan camo thumbs).");
             }
             catch (Exception ex)
             {
@@ -406,7 +410,7 @@ namespace MasteryCamo.Client
             return string.Join(" ", parts);
         }
 
-        private Texture2D BuildThumbnail(CamoPreset preset)
+        private Texture2D BuildThumbnail(CamoPreset preset, HashSet<string> validCacheFiles)
         {
             string texPath = ResolvePath(preset.ThumbnailPath);
             if (string.IsNullOrEmpty(texPath))
@@ -414,22 +418,12 @@ namespace MasteryCamo.Client
 
             if (!string.IsNullOrEmpty(texPath) && File.Exists(texPath))
             {
-                try
-                {
-                    byte[] bytes = File.ReadAllBytes(texPath);
-                    var loaded = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    if (ImageConversion.LoadImage(loaded, bytes, false))
-                    {
-                        loaded.wrapMode = TextureWrapMode.Clamp;
-                        return loaded;
-                    }
+                string cachePath = Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id));
+                validCacheFiles?.Add(Path.GetFullPath(cachePath));
 
-                    UnityEngine.Object.Destroy(loaded);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning($"Failed to load thumbnail '{texPath}': {ex.Message}");
-                }
+                Texture2D cached = ThumbnailCache.LoadOrCreateThumbnail(texPath, cachePath, centerCropSquare: true, _logger);
+                if (cached != null)
+                    return cached;
             }
 
             return CreateGradientThumbnail(preset.PreviewColorHex, preset.PreviewAccentHex);

@@ -15,6 +15,7 @@ dist/
 # Runtime / dumped data
 dumps/
 data/
+cache/
 
 # Unity generated folders
 Unity/Library/

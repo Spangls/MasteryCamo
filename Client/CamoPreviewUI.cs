@@ -697,10 +697,10 @@ namespace MasteryCamo.Client
                         }
                     }
 
-                    if (sticker.Texture != null)
+                    if (sticker.Thumbnail != null)
                     {
                         var imgRect = new Rect(tileRect.x + 6f, tileRect.y + 6f, tileRect.width - 12f, tileRect.height - 12f);
-                        GUI.DrawTexture(imgRect, sticker.Texture, ScaleMode.ScaleToFit);
+                        GUI.DrawTexture(imgRect, sticker.Thumbnail, ScaleMode.ScaleToFit);
                     }
 
                     GUI.color = prevColor;
