@@ -1,6 +1,8 @@
 # Build outputs & staging
 Client/bin/
 Client/obj/
+Server/bin/
+Server/obj/
 dist/
 
 # Visual Studio / Rider

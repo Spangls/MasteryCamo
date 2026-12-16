@@ -64,13 +64,14 @@ Work is split into small, self-contained steps so each session fits comfortably 
   - Stickers directory open button + auto-reload on menu open.
 - **Done when:** Stickers project cleanly over Dark Matter or stock surfaces across preview, stash icons, PMC menu, and hideout reloads.
 
-## Step 7: Killstreak Reactivity & Quest/Achievement Progression (Implemented - Pending In-Game Test)
+## Step 7: Killstreak Reactivity & Native Achievement Progression (Implemented - Pending Server & Raid Test)
 - **Needs Unity?** No (drives existing `_ReactiveLevel` shader scalar).
 - **Goal:** Add gameplay progression and dynamic mastery feedback.
 - **Deliverables:**
   - Raid kill counter hook scaling `_ReactiveLevel` (intensity/glow/color shift) on reactive mastery camos.
-  - Optional `UnlockRequirement` evaluation against EFT quests/achievements in player profile for both camo presets and preset stickers (keeping user-added stickers under a custom subfolder always unlocked).
-- **Done when:** Mastery camos evolve visually during a raid streak and presets/stickers respect unlock state when enabled.
+  - Native SPT 4.1.6 server mod (`MasteryCamo.Server`) registering 5 custom Mastery Achievements (`Gold`, `Platinum`, `Polyatomic`, `Dark Matter`, `Solar Nova`) with in-raid popups, progress bars, custom PNG emblems, and RU/EN localization.
+  - Optional `UnlockRequirement` evaluation against EFT quests/achievements/counters in player profile for both camo presets and preset stickers (keeping user-added stickers under `textures/stickers/custom/` always unlocked), plus `UnlockAll` F12 toggle.
+- **Done when:** Mastery camos evolve visually during a raid streak, custom Mastery achievements unlock with native raid notifications, and presets/stickers respect unlock state when enabled.
 
 ## Step 8: Animated GIF Stickers & Camos (Optional)
 - **Needs Unity?** No (swaps frame `Texture2D` in `Update()` on existing `_StickerTexK` / `_LayerKTex` material uniforms).

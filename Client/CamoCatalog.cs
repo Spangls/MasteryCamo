@@ -93,7 +93,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 6;
+        private const int CurrentPresetSchemaVersion = 7;
 
         private void EnsureDefaultPresets()
         {
@@ -141,9 +141,8 @@ namespace MasteryCamo.Client
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
-                        KillsRequired = 300,
-                        BossKillsRequired = 5,
-                        Hint = "Мастерство: 300 убийств и 5 боссов"
+                        AchievementId = "6a7b8c9d0000000000000004",
+                        Hint = "Ачивка «Мастерство: Тёмная материя» (5 боссов)"
                     }
                 },
                 new CamoPreset
@@ -174,8 +173,8 @@ namespace MasteryCamo.Client
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
-                        KillsRequired = 25,
-                        Hint = "Золото: 25 убийств"
+                        AchievementId = "6a7b8c9d0000000000000001",
+                        Hint = "Ачивка «Мастерство: Золото» (10 убийств)"
                     }
                 },
                 new CamoPreset
@@ -206,9 +205,8 @@ namespace MasteryCamo.Client
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
-                        KillsRequired = 75,
-                        HeadshotsRequired = 15,
-                        Hint = "Платина: 75 убийств и 15 в голову"
+                        AchievementId = "6a7b8c9d0000000000000002",
+                        Hint = "Ачивка «Мастерство: Платина» (25 в голову)"
                     }
                 },
                 new CamoPreset
@@ -246,9 +244,8 @@ namespace MasteryCamo.Client
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
-                        KillsRequired = 150,
-                        PmcKillsRequired = 25,
-                        Hint = "Полиатомик: 150 убийств и 25 ЧВК"
+                        AchievementId = "6a7b8c9d0000000000000003",
+                        Hint = "Ачивка «Мастерство: Полиатомик» (25 ЧВК)"
                     }
                 },
                 new CamoPreset
@@ -291,10 +288,8 @@ namespace MasteryCamo.Client
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
-                        KillsRequired = 1000,
-                        PmcKillsRequired = 200,
-                        BossKillsRequired = 50,
-                        Hint = "1000 убийств, 200 ЧВК и 50 боссов"
+                        AchievementId = "6a7b8c9d0000000000000005",
+                        Hint = "Ачивка «Мастерство: Солнечная сверхновая» (50 ЧВК и 5 боссов)"
                     }
                 },
                 new CamoPreset

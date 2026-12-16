@@ -1,0 +1,12 @@
+{
+  "6a7b8c9d0000000000000001 Name": "Mastery: Gold",
+  "6a7b8c9d0000000000000001 Description": "Eliminate 10 enemies. Unlocks the Gold camo in MasteryCamo.",
+  "6a7b8c9d0000000000000002 Name": "Mastery: Platinum",
+  "6a7b8c9d0000000000000002 Description": "Eliminate 25 enemies with headshots. Unlocks the Platinum camo in MasteryCamo.",
+  "6a7b8c9d0000000000000003 Name": "Mastery: Polyatomic",
+  "6a7b8c9d0000000000000003 Description": "Eliminate 25 PMCs. Unlocks the reactive Polyatomic camo in MasteryCamo.",
+  "6a7b8c9d0000000000000004 Name": "Mastery: Dark Matter",
+  "6a7b8c9d0000000000000004 Description": "Eliminate 5 Bosses. Unlocks the reactive Dark Matter camo in MasteryCamo.",
+  "6a7b8c9d0000000000000005 Name": "Mastery: Solar Nova",
+  "6a7b8c9d0000000000000005 Description": "Eliminate 50 PMCs and 5 Bosses. Unlocks the reactive Solar Nova camo in MasteryCamo."
+}

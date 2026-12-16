@@ -83,9 +83,16 @@ namespace MasteryCamo.Client
                 details.Add($"Хедшоты: {Math.Min(cur, req.HeadshotsRequired)}/{req.HeadshotsRequired}");
             }
 
-            string summary = !string.IsNullOrWhiteSpace(req.Hint)
-                ? $"{req.Hint} ({string.Join(", ", details)})"
-                : string.Join(", ", details);
+            bool hasNumericCounters = req.KillsRequired > 0 ||
+                                      req.PmcKillsRequired > 0 ||
+                                      req.BossKillsRequired > 0 ||
+                                      req.HeadshotsRequired > 0;
+
+            string summary;
+            if (!string.IsNullOrWhiteSpace(req.Hint))
+                summary = hasNumericCounters ? $"{req.Hint} ({string.Join(", ", details)})" : req.Hint;
+            else
+                summary = string.Join(", ", details);
 
             return new UnlockResult
             {
