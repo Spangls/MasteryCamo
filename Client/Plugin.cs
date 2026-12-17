@@ -57,9 +57,9 @@ namespace MasteryCamo.Client
             PreviewStudioLight = Config.Bind(
                 "Preview",
                 "StudioLight",
-                1.0f,
+                0.0f,
                 new ConfigDescription(
-                    "Studio lighting intensity in the MASTERY CAMO 3D preview window (0 = stock dark EFT room, 1 = balanced daylight spotlights, 2.5 = bright inspection light).",
+                    "Studio lighting intensity in the MASTERY CAMO 3D preview window (0 = stock EFT room (default), 1 = 6-lamp studio fill, 2.5 = bright inspection light).",
                     new AcceptableValueRange<float>(0.0f, 2.5f)));
             PreviewStudioLight.SettingChanged += (_, __) => Session?.SetStudioLightIntensity(PreviewStudioLight.Value);
 

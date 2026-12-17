@@ -653,7 +653,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             fixed3 preBaseSpec = lerp(preDielectricSpec, finalAlbedo, preMetalSat);
             fixed3 preSpecColor = lerp(preBaseSpec, customSpecColor, customSpecWeight * effectivePaintWeight);
 
-            float envStrength = saturate(_StudioReflection * 0.48);
+            float envStrength = saturate(_StudioReflection * 0.22);
             if (envStrength > 0.001)
             {
                 float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
@@ -681,7 +681,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                 fixed3 rawEnv = (envSample * envSpecWeight * roughDamp) * envStrength;
                 // Soft shoulder compression keeps 0.9/0.9 metals rich & saturated without blowing out to white.
-                fixed3 compressedEnv = rawEnv / (fixed3(1.0, 1.0, 1.0) + rawEnv * 1.15);
+                fixed3 compressedEnv = rawEnv / (fixed3(1.0, 1.0, 1.0) + rawEnv * 1.60);
                 finalEmission = min(finalEmission + compressedEnv, fixed3(3.2, 3.2, 3.2));
             }
 
