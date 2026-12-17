@@ -189,35 +189,7 @@ namespace MasteryCamo.Client
                     var defaults = new StickerPresetsManifest
                     {
                         SchemaVersion = 2,
-                        Presets = new List<StickerPresetEntry>
-                        {
-                            new StickerPresetEntry { Id = "bear", DisplayName = "BEAR" },
-                            new StickerPresetEntry { Id = "usec", DisplayName = "USEC" },
-                            new StickerPresetEntry { Id = "scav", DisplayName = "Scav" },
-                            new StickerPresetEntry { Id = "eft", DisplayName = "Escape from Tarkov" },
-                            new StickerPresetEntry
-                            {
-                                Id = "ubey",
-                                DisplayName = "Ubey",
-                                UnlockRequirement = new UnlockRequirement
-                                {
-                                    KillsRequired = 50,
-                                    Hint = "Eliminate 50 enemies",
-                                    HintRu = "Убить 50 врагов"
-                                }
-                            },
-                            new StickerPresetEntry
-                            {
-                                Id = "killa",
-                                DisplayName = "Killa",
-                                UnlockRequirement = new UnlockRequirement
-                                {
-                                    BossKillsRequired = 1,
-                                    Hint = "Eliminate 1 boss",
-                                    HintRu = "Убить 1 босса"
-                                }
-                            }
-                        }
+                        Presets = new List<StickerPresetEntry>()
                     };
                     File.WriteAllText(_manifestPath, JsonConvert.SerializeObject(defaults, Formatting.Indented));
                 }
@@ -225,32 +197,6 @@ namespace MasteryCamo.Client
                 var manifest = JsonConvert.DeserializeObject<StickerPresetsManifest>(File.ReadAllText(_manifestPath));
                 if (manifest?.Presets != null)
                 {
-                    if (manifest.SchemaVersion < 2)
-                    {
-                        for (int i = 0; i < manifest.Presets.Count; i++)
-                        {
-                            StickerPresetEntry entry = manifest.Presets[i];
-                            if (entry?.UnlockRequirement == null)
-                                continue;
-
-                            if (string.Equals(entry.Id, "ubey", StringComparison.OrdinalIgnoreCase) &&
-                                string.IsNullOrWhiteSpace(entry.UnlockRequirement.HintRu))
-                            {
-                                entry.UnlockRequirement.Hint = "Eliminate 50 enemies";
-                                entry.UnlockRequirement.HintRu = "Убить 50 врагов";
-                            }
-                            else if (string.Equals(entry.Id, "killa", StringComparison.OrdinalIgnoreCase) &&
-                                     string.IsNullOrWhiteSpace(entry.UnlockRequirement.HintRu))
-                            {
-                                entry.UnlockRequirement.Hint = "Eliminate 1 boss";
-                                entry.UnlockRequirement.HintRu = "Убить 1 босса";
-                            }
-                        }
-
-                        manifest.SchemaVersion = 2;
-                        File.WriteAllText(_manifestPath, JsonConvert.SerializeObject(manifest, Formatting.Indented));
-                    }
-
                     for (int i = 0; i < manifest.Presets.Count; i++)
                     {
                         StickerPresetEntry entry = manifest.Presets[i];

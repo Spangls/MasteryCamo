@@ -23,7 +23,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **Projected Weapon Stickers**
   - Up to **8 sticker slots** per weapon.
   - Click and drag directly on the 3D weapon model to place stickers anywhere, adjust scale and rotation, and mirror stickers onto the opposite side.
-  - Includes built-in preset stickers plus a `custom` folder with a folder shortcut and live in-game reload button.
+  - Supports dropping custom `.png` stickers into `textures/stickers/custom/` (with a folder shortcut and live in-game reload button) as well as optional unlockable preset packs via `stickers_presets.json` (no third-party sticker images are bundled).
 - **Native EFT Mastery Achievements**
   - Adds **5 Mastery achievements** (*Gold*, *Platinum*, *Polyatomic*, *Dark Matter*, *Solar Nova*) integrated into Tarkov's achievement system with raid completion popups.
   - Retroactively checks your existing profile stats on startup/profile sync so kills earned before installing the mod still count.
