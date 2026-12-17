@@ -768,6 +768,13 @@ namespace MasteryCamo.Client
             _stickerCatalog?.ClearFullTextureCache();
         }
 
+        public void RestoreAllPatchedRenderers()
+        {
+            var allRendererIds = new List<int>(_patchedRenderers.Keys);
+            for (int i = 0; i < allRendererIds.Count; i++)
+                RestoreRendererById(allRendererIds[i]);
+        }
+
         public void Dispose()
         {
             var allRendererIds = new List<int>(_patchedRenderers.Keys);

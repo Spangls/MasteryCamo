@@ -17,9 +17,11 @@ namespace MasteryCamo.Client
         private readonly CamoCatalog _catalog;
         private readonly CamoMaterialManager _materials;
         private readonly PreviewSession _session;
+        private readonly Func<bool> _isTooltipsEnabled;
         private readonly ImGuiColorPickerPopup _colorPicker = new ImGuiColorPickerPopup();
 
         private Vector2 _scrollPos;
+        private bool _mouseInScrollView;
         private int _selectedLayer;
         private int _selectedMasteryColor;
         private string _lastPresetId = string.Empty;
@@ -55,20 +57,22 @@ namespace MasteryCamo.Client
             "Fresnel"
         };
 
-        public CamoPresetEditorPanel(CamoCatalog catalog, CamoMaterialManager materials, PreviewSession session)
+        public CamoPresetEditorPanel(CamoCatalog catalog, CamoMaterialManager materials, PreviewSession session, Func<bool> isTooltipsEnabled)
         {
             _catalog = catalog;
             _materials = materials;
             _session = session;
+            _isTooltipsEnabled = isTooltipsEnabled;
         }
 
         public void ClosePopups() => _colorPicker.Close();
 
         public void Dispose() => _colorPicker.Dispose();
 
-        public void Draw(CamoPreset preset, out string statusMessage)
+        public void Draw(CamoPreset preset, out string statusMessage, out string hoveredTooltip)
         {
             statusMessage = null;
+            hoveredTooltip = null;
 
             if (preset == null)
             {
@@ -86,6 +90,7 @@ namespace MasteryCamo.Client
             }
 
             bool dirty = false;
+            bool captureHover = _isTooltipsEnabled != null && _isTooltipsEnabled() && !_colorPicker.IsOpen;
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(UiLocale.T("Save JSON", "Сохранить JSON"), GUILayout.Height(24f)))
@@ -125,28 +130,40 @@ namespace MasteryCamo.Client
 
             // Global surface & shader settings
             float detail = preset.OriginalDetailStrength;
-            if (DrawFloatSlider(UiLocale.T("Wear/detail", "Рельеф/износ"), ref detail, 0f, 1f, 0.01f))
+            string detailTip = UiLocale.T(
+                "OriginalDetailStrength (0.00-1.00)\nControls how strongly EFT's original normal map, scratches, engravings, and wear show through.\n0.00 = completely smooth paint\n0.45-0.60 = crisp factory markings\n1.00 = maximum stock relief",
+                "OriginalDetailStrength (0.00-1.00)\nНасколько сильно через камо проступают родной рельеф (normal map), царапины, насечки и гравировки EFT.\n0.00 = идеально гладкая заливка\n0.45-0.60 = чёткие заводские детали\n1.00 = максимум родного износа");
+            if (DrawFloatSlider(UiLocale.T("Wear/detail", "Рельеф/износ"), ref detail, 0f, 1f, 0.01f, detailTip, captureHover, ref hoveredTooltip))
             {
                 preset.OriginalDetailStrength = detail;
                 dirty = true;
             }
 
             float origGloss = preset.OriginalGlossStrength;
-            if (DrawFloatSlider(UiLocale.T("Stock gloss", "Родной глянец"), ref origGloss, 0f, 1f, 0.01f))
+            string origGlossTip = UiLocale.T(
+                "OriginalGlossStrength (0.00-1.00)\nBlends EFT's original surface roughness map into the camo.\n0.00 = pure preset Gloss (uniform finish even on matte polymer)\n0.50-0.75 = balanced factory variation\n1.00 = mostly follows original weapon roughness",
+                "OriginalGlossStrength (0.00-1.00)\nПодмешивает родную карту глянца/шершавости EFT поверх настроек пресета.\n0.00 = чистый глянец пресета (равномерный металл/лак даже на матовом пластике)\n0.50-0.75 = баланс с родной фактурой\n1.00 = почти полностью родная шероховатость");
+            if (DrawFloatSlider(UiLocale.T("Stock gloss", "Родной глянец"), ref origGloss, 0f, 1f, 0.01f, origGlossTip, captureHover, ref hoveredTooltip))
             {
                 preset.OriginalGlossStrength = origGloss;
                 dirty = true;
             }
 
             float studioRefl = preset.StudioReflection;
-            if (DrawFloatSlider(UiLocale.T("Studio refl.", "Студийный блик"), ref studioRefl, 0f, 2f, 0.02f))
+            string studioTip = UiLocale.T(
+                "StudioReflection (0.00-2.00)\nAdds virtual studio softbox highlights so dark metallics and gloss black plastics stay readable in dim EFT lighting.\n0.00 = off (EFT world reflections only)\n0.30-0.85 = soft showroom sheen\n1.50-2.00 = bright mirror specular bands",
+                "StudioReflection (0.00-2.00)\nДобавляет виртуальные студийные блики (софтбоксы), чтобы тёмные металлы и глянцевый пластик читались в полумраке EFT.\n0.00 = выкл (только свет сцены EFT)\n0.30-0.85 = мягкий студийный блик\n1.50-2.00 = яркий зеркальный блеск");
+            if (DrawFloatSlider(UiLocale.T("Studio refl.", "Студийный блик"), ref studioRefl, 0f, 2f, 0.02f, studioTip, captureHover, ref hoveredTooltip))
             {
                 preset.StudioReflection = studioRefl;
                 dirty = true;
             }
 
             float baseScale = preset.TriplanarScale;
-            if (DrawFloatSlider(UiLocale.T("Base scale", "Баз. масштаб"), ref baseScale, 0.25f, 8f, 0.05f))
+            string scaleTip = UiLocale.T(
+                "TriplanarScale (0.25-8.00)\nBase pattern density in weapon coordinates (multiplied by the user Scale slider).\nLower = larger, zoomed-in pattern\nHigher = finer, more repeated pattern",
+                "TriplanarScale (0.25-8.00)\nБазовая плотность узора в координатах оружия (дополнительно умножается на слайдер Масштаб).\nМеньше = крупнее рисунок\nБольше = мельче и чаще повторы");
+            if (DrawFloatSlider(UiLocale.T("Base scale", "Баз. масштаб"), ref baseScale, 0.25f, 8f, 0.05f, scaleTip, captureHover, ref hoveredTooltip))
             {
                 preset.TriplanarScale = baseScale;
                 dirty = true;
@@ -187,28 +204,40 @@ namespace MasteryCamo.Client
             }
 
             float metallic = layer.Metallic;
-            if (DrawFloatSlider(UiLocale.T("Metallic", "Металлик"), ref metallic, 0f, 1f, 0.01f))
+            string metallicTip = UiLocale.T(
+                "Layer Metallic (0.00-1.00)\nControls metallic light response vs painted polymer/enamel.\n0.00 = matte/gloss paint or plastic\n0.50 = anodized / satin alloy\n0.90-1.00 = bare chrome, gold, or Damascus steel",
+                "Metallic слоя (0.00-1.00)\nПереход между краской/пластиком и чистым металлом.\n0.00 = краска или пластик\n0.50 = анодированный / сатиновый сплав\n0.90-1.00 = чистый металл (хром, золото, дамаск)");
+            if (DrawFloatSlider(UiLocale.T("Metallic", "Металлик"), ref metallic, 0f, 1f, 0.01f, metallicTip, captureHover, ref hoveredTooltip))
             {
                 layer.Metallic = metallic;
                 dirty = true;
             }
 
             float smoothness = layer.Smoothness;
-            if (DrawFloatSlider(UiLocale.T("Gloss", "Глянец"), ref smoothness, 0f, 1f, 0.01f))
+            string smoothTip = UiLocale.T(
+                "Layer Smoothness / Gloss (0.00-1.00)\nControls micro-roughness and sharpness of specular reflections.\n0.00-0.25 = matte chalk/rubber\n0.45-0.65 = satin finish\n0.85-1.00 = wet lacquer / mirror polish",
+                "Глянец / Smoothness слоя (0.00-1.00)\nУправляет шириной и резкостью бликов на поверхности.\n0.00-0.25 = матовый\n0.45-0.65 = полуматовый / сатин\n0.85-1.00 = мокрый лак / зеркальная полировка");
+            if (DrawFloatSlider(UiLocale.T("Gloss", "Глянец"), ref smoothness, 0f, 1f, 0.01f, smoothTip, captureHover, ref hoveredTooltip))
             {
                 layer.Smoothness = smoothness;
                 dirty = true;
             }
 
             float tiling = layer.Tiling > 0.05f ? layer.Tiling : 1f;
-            if (DrawFloatSlider(UiLocale.T("Tiling", "Тайлинг"), ref tiling, 0.2f, 6f, 0.05f))
+            string tilingTip = UiLocale.T(
+                "Layer Tiling (0.20-6.00)\nExtra texture repeat multiplier for this layer only, stacked on top of Base Scale.\n1.00 = default\n> 1.00 = denser pattern on this layer",
+                "Тайлинг слоя (0.20-6.00)\nОтдельный множитель повторения текстуры только для этого слоя поверх базового масштаба.\n1.00 = по умолчанию\n> 1.00 = мельче рисунок на этом слое");
+            if (DrawFloatSlider(UiLocale.T("Tiling", "Тайлинг"), ref tiling, 0.2f, 6f, 0.05f, tilingTip, captureHover, ref hoveredTooltip))
             {
                 layer.Tiling = tiling;
                 dirty = true;
             }
 
             float emitInt = layer.EmissionIntensity;
-            if (DrawFloatSlider(UiLocale.T("Emission", "Свечение"), ref emitInt, 0f, 3f, 0.02f))
+            string emitTip = UiLocale.T(
+                "Layer Emission Intensity (0.00-3.00)\nSelf-illumination glow visible in dark rooms and night raids (uses Emit color below).\n0.00 = no glow\n0.50 = subtle neon accent\n2.00-3.00 = bright bloom glow",
+                "Интенсивность свечения слоя (0.00-3.00)\nСамосвечение слоя, заметное в темноте и ночных рейдах (цвет задаётся ниже).\n0.00 = без свечения\n0.50 = мягкая подсветка\n2.00-3.00 = яркое свечение с блумом");
+            if (DrawFloatSlider(UiLocale.T("Emission", "Свечение"), ref emitInt, 0f, 3f, 0.02f, emitTip, captureHover, ref hoveredTooltip))
             {
                 layer.EmissionIntensity = emitInt;
                 dirty = true;
@@ -267,6 +296,14 @@ namespace MasteryCamo.Client
                 }
                 GUILayout.EndHorizontal();
 
+                Rect modeRowRect = GUILayoutUtility.GetLastRect();
+                if (captureHover && Event.current.type == EventType.Repaint && _mouseInScrollView && modeRowRect.Contains(Event.current.mousePosition))
+                {
+                    hoveredTooltip = UiLocale.T(
+                        "Mastery Shader Mode (click to cycle)\n0: Off = standard 3-layer camo\n1: DarkMatter = cosmic nebula + veins + stars\n2: Polyatomic = Voronoi crystal facets\n3: Metal = anisotropic metallic sheen\n4: Timascus = dual-depth parallax bands\n5: HarmonicBreach = converging animated mosaic",
+                        "Режим Mastery-шейдера (клик переключает)\n0: Выкл = обычный 3-слойный камо\n1: DarkMatter = космос + жилы + звёзды\n2: Polyatomic = кристаллы Вороного\n3: Metal = усиленный металлик-перелив\n4: Timascus = двухслойный параллакс\n5: HarmonicBreach = сходящаяся анимация плиток");
+                }
+
                 GUILayout.BeginHorizontal();
                 bool l1 = GUILayout.Toggle(m.ApplyToLayer1, "L1");
                 bool l2 = GUILayout.Toggle(m.ApplyToLayer2, "L2");
@@ -306,42 +343,60 @@ namespace MasteryCamo.Client
                 }
 
                 float fInt = m.FresnelIntensity;
-                if (DrawFloatSlider(UiLocale.T("Fresnel str.", "Френель сила"), ref fInt, 0f, 2f, 0.02f))
+                string fIntTip = UiLocale.T(
+                    "Fresnel Intensity (0.00-2.00)\nStrength of the grazing-angle colored rim iridescence along weapon edges.\n0.00 = no rim shift\n0.60-1.00 = noticeable edge sheen\n2.00 = strong neon rim glow",
+                    "Сила эффекта Френеля (0.00-2.00)\nЯркость цветного перелива по краям и граням под острым углом.\n0.00 = выкл\n0.60-1.00 = заметный перелив граней\n2.00 = сильное неоновое свечение краёв");
+                if (DrawFloatSlider(UiLocale.T("Fresnel str.", "Френель сила"), ref fInt, 0f, 2f, 0.02f, fIntTip, captureHover, ref hoveredTooltip))
                 {
                     m.FresnelIntensity = fInt;
                     dirty = true;
                 }
 
                 float fPow = m.FresnelPower;
-                if (DrawFloatSlider(UiLocale.T("Fresnel pow.", "Френель степ."), ref fPow, 0.5f, 8f, 0.05f))
+                string fPowTip = UiLocale.T(
+                    "Fresnel Power (0.50-8.00)\nControls how wide or narrow the grazing-angle rim band stays.\n0.50-1.50 = wide tint across the surface\n3.00-4.50 = focused on weapon edges\n8.00 = razor-thin edge outline",
+                    "Степень Френеля (0.50-8.00)\nШирина зоны перелива по краям модели.\n0.50-1.50 = широкий оттенок на всю поверхность\n3.00-4.50 = акцент на гранях\n8.00 = очень тонкая каёмка");
+                if (DrawFloatSlider(UiLocale.T("Fresnel pow.", "Френель степ."), ref fPow, 0.5f, 8f, 0.05f, fPowTip, captureHover, ref hoveredTooltip))
                 {
                     m.FresnelPower = fPow;
                     dirty = true;
                 }
 
                 float scroll = m.ScrollAx;
-                if (DrawFloatSlider(UiLocale.T("Wave speed", "Скорость волны"), ref scroll, 0f, 0.5f, 0.005f))
+                string scrollTip = UiLocale.T(
+                    "Scroll / Wave Speed (0.00-0.50)\nAnimation speed for drifting cosmic plasma (Mode 1/4) or converging wave sweeps (Mode 5).\n0.00 = frozen animation\n0.05-0.15 = smooth flow\n0.40-0.50 = fast pulse",
+                    "Скорость волны / анимации (0.00-0.50)\nСкорость течения космоса (режим 1/4) или сходящихся волн (режим 5).\n0.00 = анимация на паузе\n0.05-0.15 = плавное течение\n0.40-0.50 = быстрый перелив");
+                if (DrawFloatSlider(UiLocale.T("Wave speed", "Скорость волны"), ref scroll, 0f, 0.5f, 0.005f, scrollTip, captureHover, ref hoveredTooltip))
                 {
                     m.ScrollAx = scroll;
                     dirty = true;
                 }
 
                 float parallax = m.ParallaxDepth;
-                if (DrawFloatSlider(UiLocale.T("Parallax", "Параллакс"), ref parallax, 0f, 0.15f, 0.002f))
+                string parallaxTip = UiLocale.T(
+                    "Parallax Depth (0.00-0.15)\nSimulated depth of inner starfield/crystal layers beneath the surface when tilting the gun (Modes 1, 2, 4).\n0.00 = flat texture\n0.04-0.08 = crisp 3D depth\n0.15 = extreme depth (can ghost on thin parts)",
+                    "Глубина параллакса (0.00-0.15)\nИмитация глубины внутреннего слоя под лаком при наклоне оружия (режимы 1, 2, 4).\n0.00 = плоский рисунок\n0.04-0.08 = аккуратный 3D-объём\n0.15 = сильная глубина (может двоиться на тонких деталях)");
+                if (DrawFloatSlider(UiLocale.T("Parallax", "Параллакс"), ref parallax, 0f, 0.15f, 0.002f, parallaxTip, captureHover, ref hoveredTooltip))
                 {
                     m.ParallaxDepth = parallax;
                     dirty = true;
                 }
 
                 float veinInt = m.VeinIntensity;
-                if (DrawFloatSlider(UiLocale.T("Vein str.", "Интенс. жил"), ref veinInt, 0f, 3f, 0.02f))
+                string veinTip = UiLocale.T(
+                    "Vein Intensity (0.00-3.00)\nBrightness of glowing plasma veins / crystal cell edges (Modes 1, 2).\n0.00 = hidden veins\n1.00-2.00 = bright emissive veins\n3.00 = maximum overdrive glow",
+                    "Интенсивность жил / граней (0.00-3.00)\nЯркость светящихся прожилок и границ кристаллов (режимы 1, 2).\n0.00 = скрыть жилы\n1.00-2.00 = яркие светящиеся линии\n3.00 = максимальное свечение");
+                if (DrawFloatSlider(UiLocale.T("Vein str.", "Интенс. жил"), ref veinInt, 0f, 3f, 0.02f, veinTip, captureHover, ref hoveredTooltip))
                 {
                     m.VeinIntensity = veinInt;
                     dirty = true;
                 }
 
                 float sparkle = m.SparkleIntensity;
-                if (DrawFloatSlider(UiLocale.T("Sparkles", "Искры"), ref sparkle, 0f, 2f, 0.02f))
+                string sparkleTip = UiLocale.T(
+                    "Sparkle Intensity (0.00-2.00)\nBrightness of twinkling micro-stars and metallic glitter flakes (Mode 1).\n0.00 = no sparkles\n0.50-1.25 = starry shimmer\n2.00 = intense glitter",
+                    "Яркость искр / звёзд (0.00-2.00)\nМерцающие микрозвёзды и металлические блёстки (режим 1).\n0.00 = без искр\n0.50-1.25 = звёздное мерцание\n2.00 = яркие блёстки");
+                if (DrawFloatSlider(UiLocale.T("Sparkles", "Искры"), ref sparkle, 0f, 2f, 0.02f, sparkleTip, captureHover, ref hoveredTooltip))
                 {
                     m.SparkleIntensity = sparkle;
                     dirty = true;
@@ -349,6 +404,9 @@ namespace MasteryCamo.Client
             }
 
             GUILayout.EndScrollView();
+            Rect scrollRect = GUILayoutUtility.GetLastRect();
+            if (Event.current.type == EventType.Repaint)
+                _mouseInScrollView = scrollRect.Contains(Event.current.mousePosition);
 
             if (dirty)
             {
@@ -416,13 +474,25 @@ namespace MasteryCamo.Client
             return preset.Layer3 ?? (preset.Layer3 = new CamoLayerConfig());
         }
 
-        private static bool DrawFloatSlider(string label, ref float value, float min, float max, float step)
+        private bool DrawFloatSlider(
+            string label,
+            ref float value,
+            float min,
+            float max,
+            float step,
+            string tooltip,
+            bool captureHover,
+            ref string hoveredTooltip)
         {
             GUILayout.BeginHorizontal();
             GUILayout.Label($"{label}: {value:0.00}", GUILayout.Width(134f));
             float raw = GUILayout.HorizontalSlider(value, min, max);
             float snapped = Mathf.Clamp(Mathf.Round(raw / step) * step, min, max);
             GUILayout.EndHorizontal();
+
+            Rect rowRect = GUILayoutUtility.GetLastRect();
+            if (captureHover && Event.current.type == EventType.Repaint && _mouseInScrollView && !string.IsNullOrEmpty(tooltip) && rowRect.Contains(Event.current.mousePosition))
+                hoveredTooltip = tooltip;
 
             if (Mathf.Abs(snapped - value) >= step * 0.45f)
             {

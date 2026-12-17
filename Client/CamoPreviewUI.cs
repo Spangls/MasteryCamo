@@ -86,6 +86,7 @@ namespace MasteryCamo.Client
             CamoShaderProvider shaderProvider,
             ProgressionEvaluator progression,
             Func<bool> isEditorEnabled,
+            Func<bool> isEditorTooltipsEnabled,
             ManualLogSource logger)
         {
             _pluginDir = pluginDir;
@@ -98,7 +99,7 @@ namespace MasteryCamo.Client
             _shaderProvider = shaderProvider;
             _progression = progression;
             _isEditorEnabled = isEditorEnabled;
-            _editorPanel = new CamoPresetEditorPanel(catalog, materials, session);
+            _editorPanel = new CamoPresetEditorPanel(catalog, materials, session, isEditorTooltipsEnabled);
             _modulesPanel = new CamoModulesPanel(store, templateLayers, session, materials);
             _logger = logger;
         }
@@ -199,9 +200,11 @@ namespace MasteryCamo.Client
             }
             else
             {
-                _editorPanel.Draw(activePreset, out string editorStatus);
+                _editorPanel.Draw(activePreset, out string editorStatus, out string editorTooltip);
                 if (!string.IsNullOrEmpty(editorStatus))
                     _debugStatus = editorStatus;
+                if (!string.IsNullOrEmpty(editorTooltip))
+                    hoveredTooltip = editorTooltip;
             }
 
             GUILayout.Space(4f);
@@ -1242,6 +1245,8 @@ namespace MasteryCamo.Client
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(UiLocale.T("Reload presets/masks", "Перезагрузить"), GUILayout.Height(22f)))
             {
+                _materials.RestoreAllPatchedRenderers();
+                _shaderProvider?.Load();
                 _catalog.Reload();
                 _stickerCatalog?.Reload();
                 _templateLayers?.Load();
@@ -1272,7 +1277,7 @@ namespace MasteryCamo.Client
 
         private void DrawHoverTooltip(string text, Vector2 screenMouse)
         {
-            const float width = 270f;
+            const float width = 300f;
             float height = _tooltipStyle.CalcHeight(new GUIContent(text), width - 16f) + 12f;
             float x = Mathf.Clamp(screenMouse.x - width - 14f, 8f, Screen.width - width - 8f);
             float y = Mathf.Clamp(screenMouse.y + 12f, 8f, Screen.height - height - 8f);

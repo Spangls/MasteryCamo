@@ -87,7 +87,7 @@ namespace MasteryCamo.Client
             return IsWaitingForPreview || IsOpen;
         }
 
-        public bool TryAcceptPreview(Item item, GameObject previewObj, Transform rotator, Camera previewCamera)
+        public bool TryAcceptPreview(Item item, GameObject previewObj, Transform rotator, Camera previewCamera, GameObject stockLightsRoot = null)
         {
             CheckWaitTimeout();
             if (!IsWaitingForPreview || !(item is Weapon weapon))
@@ -101,7 +101,7 @@ namespace MasteryCamo.Client
             PreviewRotator = rotator;
             PreviewCamera = previewCamera;
             _lightingRig?.Dispose();
-            _lightingRig = new PreviewLightingRig(previewCamera, previewObj, Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
+            _lightingRig = new PreviewLightingRig(previewCamera, rotator, previewObj, stockLightsRoot, Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
             _partHighlighter?.Dispose();
             _partHighlighter = new PreviewPartHighlighter(previewCamera);
             CaptureWeaponAxes(previewObj, previewCamera);

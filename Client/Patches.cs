@@ -144,6 +144,9 @@ namespace MasteryCamo.Client
         private static readonly AccessTools.FieldRef<WeaponPreview, GameObject> OriginalObjectRef =
             AccessTools.FieldRefAccess<WeaponPreview, GameObject>("_originalObject");
 
+        private static readonly AccessTools.FieldRef<WeaponPreview, GameObject> PreviewLightsRef =
+            AccessTools.FieldRefAccess<WeaponPreview, GameObject>("_weaponPreviewLights");
+
         protected override MethodBase GetTargetMethod()
         {
             return AccessTools.Method(typeof(WeaponPreview.CG_SetupItemPreview), "method_1");
@@ -159,7 +162,8 @@ namespace MasteryCamo.Client
             WeaponPreview preview = __instance.weaponPreview_0;
             Item currentItem = CurrentItemRef(preview);
             GameObject originalObj = OriginalObjectRef(preview);
-            if (session.TryAcceptPreview(currentItem, originalObj, preview.Rotator, preview.WeaponPreviewCamera))
+            GameObject stockLights = PreviewLightsRef(preview);
+            if (session.TryAcceptPreview(currentItem, originalObj, preview.Rotator, preview.WeaponPreviewCamera, stockLights))
                 Plugin.Instance?.Materials?.ApplyToWeaponObject(originalObj, session.CurrentWeapon, isPreview: true);
         }
     }

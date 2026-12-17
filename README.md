@@ -82,6 +82,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - `MaxReactiveLevel` (`2.0` by default, range `0.5-2.5`): maximum reactivity intensity multiplier.
 - **Debug**
   - `EnablePresetEditor` (`false` by default): enables the live Preset Editor tab inside the customization window.
+  - `ShowEditorTooltips` (`false` by default): shows detailed parameter tooltips when hovering over controls in the live Preset Editor.
 
 ## Planned Features
 

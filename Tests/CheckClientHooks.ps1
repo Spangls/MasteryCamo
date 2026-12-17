@@ -70,6 +70,7 @@ Assert-Method $wp 'get_WeaponPreviewCamera'
 Assert-Field $wp 'Rotator'
 Assert-Field $wp '_currentItem'
 Assert-Field $wp '_originalObject'
+Assert-Field $wp '_weaponPreviewLights'
 
 $cgSetup = $wp.NestedTypes | Where-Object { $_.Name -eq 'CG_SetupItemPreview' } | Select-Object -First 1
 if (-not $cgSetup) { throw 'Missing nested type EFT.UI.WeaponModding.WeaponPreview/CG_SetupItemPreview' }

@@ -389,6 +389,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             float reactiveBoost = 1.0 + _ReactiveLevel * 0.65;
             float ndotv = saturate(dot(localNormal, localView));
             float fresnel = pow(1.0 - ndotv, _FresnelPower) * _FresnelIntensity;
+            float mode3MetalSignal = 0.0;
 
             if (_MasteryMode > 0.5 && masteryMask > 0.001)
             {
@@ -463,13 +464,21 @@ Shader "MasteryCamo/UberWeaponCamo"
                 }
                 else if (_MasteryMode < 3.5)
                 {
-                    // Mode 3: Mastery Metal (Gold / Platinum / Engraved sheen)
-                    fixed4 grain = SampleTriplanar(_NoiseTex, IN.localPos, triW, baseScale * 2.2, float2(0.0, 0.0));
-                    fixed3 metalTint = paintAlbedo * lerp(0.86, 1.14, grain.r) + _FresnelColor.rgb * (fresnel * 0.22);
+                    // Mode 3: Clean Mastery Metal (no blotchy noise overlay)
+                    // Deep matte pixels (peakCh <= 0.065) stay matte; dark-charcoal gloss stripes and bright metals become crisp polished metal.
+                    float peakCh = max(paintAlbedo.r, max(paintAlbedo.g, paintAlbedo.b));
+                    float metalSignal = smoothstep(0.065, 0.145, peakCh);
 
-                    paintAlbedo = lerp(paintAlbedo, metalTint, masteryMask);
-                    paintMetallic = lerp(paintMetallic, max(paintMetallic, 0.94), masteryMask);
-                    paintSmooth = lerp(paintSmooth, clamp(paintSmooth + (grain.b - 0.5) * 0.14, 0.55, 0.98), masteryMask);
+                    fixed3 metalTint = paintAlbedo + _FresnelColor.rgb * (fresnel * 0.10);
+                    fixed3 finalMode3Col = lerp(paintAlbedo, metalTint, metalSignal);
+
+                    float targetMetallic = lerp(0.06, max(paintMetallic, 0.94), metalSignal);
+                    float targetSmooth = lerp(min(paintSmooth, 0.22), paintSmooth, metalSignal);
+
+                    paintAlbedo = lerp(paintAlbedo, finalMode3Col, masteryMask);
+                    paintMetallic = lerp(paintMetallic, targetMetallic, masteryMask);
+                    paintSmooth = lerp(paintSmooth, targetSmooth, masteryMask);
+                    mode3MetalSignal = metalSignal * masteryMask;
                 }
                 else if (_MasteryMode < 4.5)
                 {
@@ -603,7 +612,8 @@ Shader "MasteryCamo/UberWeaponCamo"
             float finalSmoothness = lerp(origTex.a, finalPaintedSmooth, effectivePaintWeight);
             fixed3 finalEmission = min(paintEmission * effectivePaintWeight, fixed3(3.2, 3.2, 3.2));
 
-            o.Normal = origNormal;
+            float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), mode3MetalSignal);
+            o.Normal = normalize(float3(origNormal.xy * normalKeep, max(origNormal.z, 0.001)));
 
             if (_StudioReflection > 0.001)
             {

@@ -40,10 +40,11 @@ namespace MasteryCamo.Client
 
             try
             {
-                _bundle = AssetBundle.LoadFromFile(_bundlePath);
+                // Load into memory so the .bundle file is not held open on disk while EFT runs (enables live reload).
+                _bundle = AssetBundle.LoadFromMemory(File.ReadAllBytes(_bundlePath));
                 if (_bundle == null)
                 {
-                    _logger.LogWarning($"AssetBundle.LoadFromFile returned null for '{_bundlePath}'.");
+                    _logger.LogWarning($"AssetBundle.LoadFromMemory returned null for '{_bundlePath}'.");
                     return;
                 }
 

@@ -31,6 +31,7 @@ namespace MasteryCamo.Client
         public ConfigEntry<Color> PreviewHighlightColor { get; private set; }
         public ConfigEntry<bool> UnlockAll { get; private set; }
         public ConfigEntry<bool> EnablePresetEditor { get; private set; }
+        public ConfigEntry<bool> ShowEditorTooltips { get; private set; }
         public ConfigEntry<bool> EnableKillstreakReactivity { get; private set; }
         public ConfigEntry<int> KillsForMaxReactivity { get; private set; }
         public ConfigEntry<float> MaxReactiveLevel { get; private set; }
@@ -38,6 +39,7 @@ namespace MasteryCamo.Client
         private CamoPreviewUI _previewUi;
         private Texture2D _iconTexture;
 
+        internal void LogInfo(string message) => Logger.LogInfo(message);
         internal void LogWarning(string message) => Logger.LogWarning(message);
 
         private void Awake()
@@ -57,7 +59,7 @@ namespace MasteryCamo.Client
                 "StudioLight",
                 1.0f,
                 new ConfigDescription(
-                    "Studio lighting intensity in the MASTERY CAMO 3D preview window (0 = stock dark EFT room, 1 = balanced studio light, 2.5 = bright inspection light).",
+                    "Studio lighting intensity in the MASTERY CAMO 3D preview window (0 = stock dark EFT room, 1 = balanced daylight spotlights, 2.5 = bright inspection light).",
                     new AcceptableValueRange<float>(0.0f, 2.5f)));
             PreviewStudioLight.SettingChanged += (_, __) => Session?.SetStudioLightIntensity(PreviewStudioLight.Value);
 
@@ -78,6 +80,12 @@ namespace MasteryCamo.Client
                 "EnablePresetEditor",
                 false,
                 "Show live Camo Preset Editor tab in the MASTERY CAMO window for tweaking colors, gloss, metallic, textures, and mastery effects.");
+
+            ShowEditorTooltips = Config.Bind(
+                "Debug",
+                "ShowEditorTooltips",
+                false,
+                "Show detailed parameter tooltips when hovering over controls in the live Camo Preset Editor tab.");
 
             EnableKillstreakReactivity = Config.Bind(
                 "Reactivity",
@@ -134,6 +142,7 @@ namespace MasteryCamo.Client
                 ShaderProvider,
                 Progression,
                 () => EnablePresetEditor.Value,
+                () => ShowEditorTooltips.Value,
                 Logger);
             CreateContextMenuIcon();
 
