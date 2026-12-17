@@ -8,7 +8,7 @@ public record ModMetadata : IModMetadata
 {
     public string ModGuid { get; init; } = "com.masterycamo.server";
     public string Name { get; init; } = "MasteryCamo";
-    public string Author { get; init; } = "MasteryCamo";
+    public string Author { get; init; } = "Spangls";
     public List<string>? Contributors { get; init; }
     public SemVersion Version { get; init; } = new("0.1.0");
     public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.0");

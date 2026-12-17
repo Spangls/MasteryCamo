@@ -4,6 +4,8 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 > [!NOTE]
 > **Current Version:** `0.1.0` (early release / work in progress)
+>
+> This mod was developed with the assistance of AI tools. Because `0.1.0` is an early release and includes server-side achievement & assignment persistence, back up your SPT profile before installing, and avoid applying another weapon-camo mod to the same weapon at the same time.
 
 ## Features
 
@@ -97,4 +99,4 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## License
 
-MIT
+[MIT](LICENSE)
