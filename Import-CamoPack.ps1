@@ -1,5 +1,6 @@
 param(
-    [string]$Source = 'D:\SPT\BepInEx\plugins\7Bpencil.WeaponCamoAndStickers\textures\camos',
+    [Parameter(Mandatory = $true)]
+    [string]$Source,
     [string]$Destination = '',
     [int]$MaxSize = 1024,
     [long]$JpegQuality = 90,

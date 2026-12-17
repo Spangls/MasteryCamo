@@ -4,6 +4,7 @@ Client/obj/
 Server/bin/
 Server/obj/
 dist/
+Directory.Build.user.props
 
 # Visual Studio / Rider
 .vs/
@@ -17,10 +18,17 @@ dumps/
 data/
 cache/
 
-# Unity generated folders
+# Local reference media
+Assets/*.mp4
+
+# Unity generated folders & IDE files
 Unity/Library/
 Unity/Temp/
 Unity/Logs/
 Unity/Obj/
 Unity/UserSettings/
 Unity/Build/
+Unity/*.csproj
+Unity/*.sln
+Unity/.vsconfig
+Unity/UpgradeLog.htm

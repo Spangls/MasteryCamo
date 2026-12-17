@@ -40,7 +40,9 @@ namespace MasteryCamo.Client
                 bool questDone = IsQuestCompleted(profile, req.QuestId);
                 if (!questDone)
                     unlocked = false;
-                details.Add($"Квест {req.QuestId}: {(questDone ? "выполнен" : "не выполнен")}");
+                details.Add(UiLocale.F("Quest {0}: {1}", "Квест {0}: {1}",
+                    req.QuestId,
+                    questDone ? UiLocale.T("completed", "выполнен") : UiLocale.T("not completed", "не выполнен")));
             }
 
             if (!string.IsNullOrWhiteSpace(req.AchievementId))
@@ -48,7 +50,9 @@ namespace MasteryCamo.Client
                 bool achDone = HasAchievement(profile, req.AchievementId);
                 if (!achDone)
                     unlocked = false;
-                details.Add($"Достижение {req.AchievementId}: {(achDone ? "получено" : "не получено")}");
+                details.Add(UiLocale.F("Achievement {0}: {1}", "Достижение {0}: {1}",
+                    req.AchievementId,
+                    achDone ? UiLocale.T("unlocked", "получено") : UiLocale.T("locked", "не получено")));
             }
 
             if (req.KillsRequired > 0)
@@ -56,7 +60,7 @@ namespace MasteryCamo.Client
                 int cur = GetCounterInt(profile, CounterTag.Kills);
                 if (cur < req.KillsRequired)
                     unlocked = false;
-                details.Add($"Убийства: {Math.Min(cur, req.KillsRequired)}/{req.KillsRequired}");
+                details.Add(UiLocale.F("Kills: {0}/{1}", "Убийства: {0}/{1}", Math.Min(cur, req.KillsRequired), req.KillsRequired));
             }
 
             if (req.PmcKillsRequired > 0)
@@ -64,7 +68,7 @@ namespace MasteryCamo.Client
                 int cur = GetCounterInt(profile, CounterTag.KilledPmc);
                 if (cur < req.PmcKillsRequired)
                     unlocked = false;
-                details.Add($"ЧВК: {Math.Min(cur, req.PmcKillsRequired)}/{req.PmcKillsRequired}");
+                details.Add(UiLocale.F("PMCs: {0}/{1}", "ЧВК: {0}/{1}", Math.Min(cur, req.PmcKillsRequired), req.PmcKillsRequired));
             }
 
             if (req.BossKillsRequired > 0)
@@ -72,7 +76,7 @@ namespace MasteryCamo.Client
                 int cur = GetCounterInt(profile, CounterTag.KilledBoss);
                 if (cur < req.BossKillsRequired)
                     unlocked = false;
-                details.Add($"Боссы: {Math.Min(cur, req.BossKillsRequired)}/{req.BossKillsRequired}");
+                details.Add(UiLocale.F("Bosses: {0}/{1}", "Боссы: {0}/{1}", Math.Min(cur, req.BossKillsRequired), req.BossKillsRequired));
             }
 
             if (req.HeadshotsRequired > 0)
@@ -80,7 +84,7 @@ namespace MasteryCamo.Client
                 int cur = GetCounterInt(profile, CounterTag.HeadShots);
                 if (cur < req.HeadshotsRequired)
                     unlocked = false;
-                details.Add($"Хедшоты: {Math.Min(cur, req.HeadshotsRequired)}/{req.HeadshotsRequired}");
+                details.Add(UiLocale.F("Headshots: {0}/{1}", "Хедшоты: {0}/{1}", Math.Min(cur, req.HeadshotsRequired), req.HeadshotsRequired));
             }
 
             bool hasNumericCounters = req.KillsRequired > 0 ||
@@ -88,9 +92,13 @@ namespace MasteryCamo.Client
                                       req.BossKillsRequired > 0 ||
                                       req.HeadshotsRequired > 0;
 
+            string localizedHint = UiLocale.IsRussian && !string.IsNullOrWhiteSpace(req.HintRu)
+                ? req.HintRu
+                : (!string.IsNullOrWhiteSpace(req.Hint) ? req.Hint : req.HintRu);
+
             string summary;
-            if (!string.IsNullOrWhiteSpace(req.Hint))
-                summary = hasNumericCounters ? $"{req.Hint} ({string.Join(", ", details)})" : req.Hint;
+            if (!string.IsNullOrWhiteSpace(localizedHint))
+                summary = hasNumericCounters ? $"{localizedHint} ({string.Join(", ", details)})" : localizedHint;
             else
                 summary = string.Join(", ", details);
 

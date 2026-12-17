@@ -187,21 +187,21 @@ namespace MasteryCamo.Client
             GUILayout.Label($"MASTERY CAMO: {weaponName}", _headerStyle);
 
             int stickerCount = CountActiveStickers(assignment);
-            string camoLabel = activePreset != null ? activePreset.Name : "Сток";
+            string camoLabel = activePreset != null ? activePreset.Name : UiLocale.T("Stock", "Сток");
             string statusText = stickerCount > 0
-                ? $"Выбрано: {camoLabel} + {stickerCount} накл."
-                : $"Выбрано: {camoLabel}";
+                ? UiLocale.F("Selected: {0} + {1} st.", "Выбрано: {0} + {1} накл.", camoLabel, stickerCount)
+                : UiLocale.F("Selected: {0}", "Выбрано: {0}", camoLabel);
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(statusText, _subHeaderStyle);
             GUILayout.FlexibleSpace();
 
-            if (activePreset != null && GUILayout.Button("Без камо", GUILayout.Width(72f), GUILayout.Height(24f)))
+            if (activePreset != null && GUILayout.Button(UiLocale.T("No camo", "Без камо"), GUILayout.Width(72f), GUILayout.Height(24f)))
                 ClearCamoOnly(weapon.Id);
 
             bool hasAny = assignment != null && assignment.HasAnyEffect;
             GUI.enabled = hasAny;
-            if (GUILayout.Button("Сброс", GUILayout.Width(64f), GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Reset", "Сброс"), GUILayout.Width(64f), GUILayout.Height(24f)))
             {
                 _pendingCommitAssignment = null;
                 _isDraggingSticker = false;
@@ -223,7 +223,7 @@ namespace MasteryCamo.Client
             Color prevBg = GUI.backgroundColor;
 
             GUI.backgroundColor = _activeTab == UiTab.Camos ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-            if (GUILayout.Button("Камуфляжи", GUILayout.Height(26f)))
+            if (GUILayout.Button(UiLocale.T("Camos", "Камуфляжи"), GUILayout.Height(26f)))
             {
                 FlushPendingCommit();
                 _activeTab = UiTab.Camos;
@@ -232,13 +232,13 @@ namespace MasteryCamo.Client
             }
 
             GUI.backgroundColor = _activeTab == UiTab.Stickers ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-            if (GUILayout.Button($"Наклейки ({stickerCount}/{MaxStickerSlots})", GUILayout.Height(26f)))
+            if (GUILayout.Button(UiLocale.F("Stickers ({0}/{1})", "Наклейки ({0}/{1})", stickerCount, MaxStickerSlots), GUILayout.Height(26f)))
                 _activeTab = UiTab.Stickers;
 
             if (_isEditorEnabled != null && _isEditorEnabled())
             {
                 GUI.backgroundColor = _activeTab == UiTab.Editor ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-                if (GUILayout.Button("Редактор", GUILayout.Width(76f), GUILayout.Height(26f)))
+                if (GUILayout.Button(UiLocale.T("Editor", "Редактор"), GUILayout.Width(76f), GUILayout.Height(26f)))
                 {
                     FlushPendingCommit();
                     _activeTab = UiTab.Editor;
@@ -257,14 +257,14 @@ namespace MasteryCamo.Client
                 return;
 
             GUILayout.BeginHorizontal();
-            bool optics = GUILayout.Toggle(assignment.PaintOptics, "Оптика");
-            bool muzzles = GUILayout.Toggle(assignment.PaintMuzzles, "Дульник");
-            bool mags = GUILayout.Toggle(assignment.PaintMagazines, "Магазин");
+            bool optics = GUILayout.Toggle(assignment.PaintOptics, UiLocale.T("Optics", "Оптика"));
+            bool muzzles = GUILayout.Toggle(assignment.PaintMuzzles, UiLocale.T("Muzzle", "Дульник"));
+            bool mags = GUILayout.Toggle(assignment.PaintMagazines, UiLocale.T("Magazine", "Магазин"));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            bool tactical = GUILayout.Toggle(assignment.PaintTactical, "Тактика");
-            bool foregrips = GUILayout.Toggle(assignment.PaintForegrips, "Рукоятка");
+            bool tactical = GUILayout.Toggle(assignment.PaintTactical, UiLocale.T("Tactical", "Тактика"));
+            bool foregrips = GUILayout.Toggle(assignment.PaintForegrips, UiLocale.T("Foregrip", "Рукоятка"));
             GUILayout.EndHorizontal();
 
             if (optics != assignment.PaintOptics ||
@@ -295,7 +295,7 @@ namespace MasteryCamo.Client
 
             GUILayout.Space(2f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Масштаб: {currentScale:0.00}x", GUILayout.Width(96f));
+            GUILayout.Label(UiLocale.F("Scale: {0:0.00}x", "Масштаб: {0:0.00}x", currentScale), GUILayout.Width(96f));
             float nextRaw = GUILayout.HorizontalSlider(currentScale, 0.25f, 6.0f);
             float nextScale = Mathf.Round(nextRaw * 20f) / 20f;
             if (GUILayout.Button("1x", GUILayout.Width(32f), GUILayout.Height(18f)))
@@ -325,7 +325,7 @@ namespace MasteryCamo.Client
 
             GUILayout.Space(2f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Сдвиг X:", GUILayout.Width(56f));
+            GUILayout.Label(UiLocale.T("Offset X:", "Сдвиг X:"), GUILayout.Width(58f));
             float nextX = Mathf.Round(GUILayout.HorizontalSlider(curX, 0f, 1f) * 100f) / 100f;
             GUILayout.Label("Y:", GUILayout.Width(16f));
             float nextY = Mathf.Round(GUILayout.HorizontalSlider(curY, 0f, 1f) * 100f) / 100f;
@@ -363,7 +363,7 @@ namespace MasteryCamo.Client
             float current = _materials.PreviewReactiveLevel;
             GUILayout.Space(2f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Реактивность: {current:0.00}", GUILayout.Width(104f));
+            GUILayout.Label(UiLocale.F("Reactivity: {0:0.00}", "Реактивность: {0:0.00}", current), GUILayout.Width(106f));
             float next = Mathf.Round(GUILayout.HorizontalSlider(current, 0f, 2.0f) * 20f) / 20f;
             if (GUILayout.Button("0", GUILayout.Width(28f), GUILayout.Height(18f)))
                 next = 0f;
@@ -392,7 +392,7 @@ namespace MasteryCamo.Client
 
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Поиск:", GUILayout.Width(48f));
+            GUILayout.Label(UiLocale.T("Search:", "Поиск:"), GUILayout.Width(52f));
             _camoSearchQuery = GUILayout.TextField(_camoSearchQuery ?? string.Empty);
             if (!string.IsNullOrEmpty(_camoSearchQuery) && GUILayout.Button("X", GUILayout.Width(24f)))
                 _camoSearchQuery = string.Empty;
@@ -458,7 +458,7 @@ namespace MasteryCamo.Client
 
             if (presets.Count == 0)
             {
-                GUI.Label(new Rect(8f, 8f, contentRect.width - 16f, 30f), "Ничего не найдено.", _mutedStyle);
+                GUI.Label(new Rect(8f, 8f, contentRect.width - 16f, 30f), UiLocale.T("Nothing found.", "Ничего не найдено."), _mutedStyle);
             }
             else
             {
@@ -493,8 +493,8 @@ namespace MasteryCamo.Client
                         else
                         {
                             _debugStatus = string.IsNullOrEmpty(unlock.TooltipDetail)
-                                ? $"Закрыто: {preset.Name}"
-                                : $"Закрыто: {unlock.TooltipDetail}";
+                                ? UiLocale.F("Locked: {0}", "Закрыто: {0}", preset.Name)
+                                : UiLocale.F("Locked: {0}", "Закрыто: {0}", unlock.TooltipDetail);
                         }
                     }
 
@@ -509,7 +509,7 @@ namespace MasteryCamo.Client
                     if (!unlock.IsUnlocked)
                     {
                         var badgeRect = new Rect(tileRect.x + 4f, tileRect.y + tileRect.height - 22f, tileRect.width - 8f, 18f);
-                        GUI.Box(badgeRect, "ЗАКРЫТО", _lockBadgeStyle);
+                        GUI.Box(badgeRect, UiLocale.T("LOCKED", "ЗАКРЫТО"), _lockBadgeStyle);
                     }
 
                     if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
@@ -517,7 +517,9 @@ namespace MasteryCamo.Client
                         string packSuffix = string.IsNullOrEmpty(preset.SourcePack) ? string.Empty : $" / {preset.SourcePack}";
                         string desc = string.IsNullOrWhiteSpace(preset.Description) ? string.Empty : $"\n{preset.Description}";
                         string lockLine = !string.IsNullOrEmpty(unlock.TooltipDetail)
-                            ? (unlock.IsUnlocked ? $"\n[Открыто] {unlock.TooltipDetail}" : $"\n[ЗАКРЫТО] {unlock.TooltipDetail}")
+                            ? (unlock.IsUnlocked
+                                ? $"\n{UiLocale.T("[Unlocked]", "[Открыто]")} {unlock.TooltipDetail}"
+                                : $"\n{UiLocale.T("[LOCKED]", "[ЗАКРЫТО]")} {unlock.TooltipDetail}")
                             : string.Empty;
                         hoveredTooltip = $"{preset.Name} [{preset.Category}{packSuffix}]{desc}{lockLine}";
                     }
@@ -532,7 +534,7 @@ namespace MasteryCamo.Client
         {
             if (_shaderProvider == null || !_shaderProvider.IsAvailable)
             {
-                GUILayout.Label("Наклейки требуют MasteryUberCamo shader bundle.", _mutedStyle);
+                GUILayout.Label(UiLocale.T("Stickers require MasteryUberCamo shader bundle.", "Наклейки требуют MasteryUberCamo shader bundle."), _mutedStyle);
                 return null;
             }
 
@@ -550,7 +552,9 @@ namespace MasteryCamo.Client
                         ? new Color(0.85f, 0.55f, 0.15f)
                         : (hasSticker ? new Color(0.35f, 0.65f, 0.85f) : Color.white);
 
-                    string label = hasSticker ? $"Слот {i + 1} *" : $"Слот {i + 1}";
+                    string label = hasSticker
+                        ? UiLocale.F("Slot {0} *", "Слот {0} *", i + 1)
+                        : UiLocale.F("Slot {0}", "Слот {0}", i + 1);
                     if (GUILayout.Button(label, GUILayout.Height(22f)))
                         _selectedStickerSlot = i;
                 }
@@ -568,8 +572,8 @@ namespace MasteryCamo.Client
             GUILayout.BeginHorizontal();
             GUI.backgroundColor = _session.IsStickerPickMode ? new Color(0.25f, 0.85f, 0.45f) : Color.white;
             string pickLabel = _session.IsStickerPickMode
-                ? "Клик/удержание: ВКЛ (ПКМ)"
-                : "Разместить кликом";
+                ? UiLocale.T("Click/drag: ON (RMB)", "Клик/удержание: ВКЛ (ПКМ)")
+                : UiLocale.T("Place by click", "Разместить кликом");
             if (GUILayout.Button(pickLabel, GUILayout.Height(24f)))
             {
                 _session.IsStickerPickMode = !_session.IsStickerPickMode;
@@ -579,7 +583,7 @@ namespace MasteryCamo.Client
             GUI.backgroundColor = prevBg;
 
             GUI.enabled = slotOccupied;
-            if (GUILayout.Button("Убрать", GUILayout.Width(76f), GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Remove", "Убрать"), GUILayout.Width(76f), GUILayout.Height(24f)))
                 ClearStickerSlot(weapon, _selectedStickerSlot);
             GUI.enabled = true;
             GUILayout.EndHorizontal();
@@ -590,19 +594,19 @@ namespace MasteryCamo.Client
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
             GUI.backgroundColor = _stickerFilter == StickerFilter.All ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-            if (GUILayout.Button("Все", GUILayout.Height(22f)))
+            if (GUILayout.Button(UiLocale.T("All", "Все"), GUILayout.Height(22f)))
             {
                 _stickerFilter = StickerFilter.All;
                 _stickerScrollPos.y = 0f;
             }
             GUI.backgroundColor = _stickerFilter == StickerFilter.Presets ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-            if (GUILayout.Button("Пресеты", GUILayout.Height(22f)))
+            if (GUILayout.Button(UiLocale.T("Presets", "Пресеты"), GUILayout.Height(22f)))
             {
                 _stickerFilter = StickerFilter.Presets;
                 _stickerScrollPos.y = 0f;
             }
             GUI.backgroundColor = _stickerFilter == StickerFilter.Custom ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-            if (GUILayout.Button("Свои", GUILayout.Height(22f)))
+            if (GUILayout.Button(UiLocale.T("Custom", "Свои"), GUILayout.Height(22f)))
             {
                 _stickerFilter = StickerFilter.Custom;
                 _stickerScrollPos.y = 0f;
@@ -612,15 +616,15 @@ namespace MasteryCamo.Client
 
             GUILayout.Space(3f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Папка (Свои)", GUILayout.Height(22f)))
+            if (GUILayout.Button(UiLocale.T("Folder (Custom)", "Папка (Свои)"), GUILayout.Height(22f)))
                 OpenStickersFolder();
-            if (GUILayout.Button("Обновить список", GUILayout.Height(22f)))
+            if (GUILayout.Button(UiLocale.T("Reload list", "Обновить список"), GUILayout.Height(22f)))
                 ReloadStickersFromUi();
             GUILayout.EndHorizontal();
 
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Поиск:", GUILayout.Width(48f));
+            GUILayout.Label(UiLocale.T("Search:", "Поиск:"), GUILayout.Width(52f));
             _stickerSearchQuery = GUILayout.TextField(_stickerSearchQuery ?? string.Empty);
             if (!string.IsNullOrEmpty(_stickerSearchQuery) && GUILayout.Button("X", GUILayout.Width(24f)))
                 _stickerSearchQuery = string.Empty;
@@ -638,7 +642,7 @@ namespace MasteryCamo.Client
 
             float scale = Mathf.Clamp(slot.Scale, 0.015f, 0.22f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Размер: {scale * 100f:0.0} см", GUILayout.Width(104f));
+            GUILayout.Label(UiLocale.F("Size: {0:0.0} cm", "Размер: {0:0.0} см", scale * 100f), GUILayout.Width(104f));
             float nextScale = Mathf.Round(GUILayout.HorizontalSlider(scale, 0.015f, 0.22f) * 200f) / 200f;
             GUILayout.EndHorizontal();
             if (Mathf.Abs(nextScale - scale) >= 0.004f)
@@ -649,7 +653,7 @@ namespace MasteryCamo.Client
 
             float rot = Mathf.Clamp(slot.RotationDeg, -180f, 180f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Поворот: {rot:0}°", GUILayout.Width(104f));
+            GUILayout.Label(UiLocale.F("Rotation: {0:0}°", "Поворот: {0:0}°", rot), GUILayout.Width(104f));
             float nextRot = Mathf.Round(GUILayout.HorizontalSlider(rot, -180f, 180f));
             if (GUILayout.Button("0°", GUILayout.Width(30f), GUILayout.Height(18f)))
             {
@@ -665,7 +669,7 @@ namespace MasteryCamo.Client
 
             float opacity = Mathf.Clamp(slot.Opacity, 0.10f, 1.0f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"Прозр.: {opacity * 100f:0}%", GUILayout.Width(104f));
+            GUILayout.Label(UiLocale.F("Opacity: {0:0}%", "Прозр.: {0:0}%", opacity * 100f), GUILayout.Width(104f));
             float nextOpacity = Mathf.Round(GUILayout.HorizontalSlider(opacity, 0.10f, 1.0f) * 20f) / 20f;
             GUILayout.EndHorizontal();
             if (Mathf.Abs(nextOpacity - opacity) >= 0.04f)
@@ -675,7 +679,7 @@ namespace MasteryCamo.Client
             }
 
             GUILayout.BeginHorizontal();
-            bool nextMirror = GUILayout.Toggle(slot.MirrorOppositeSide, "На обе стороны", GUILayout.Width(134f));
+            bool nextMirror = GUILayout.Toggle(slot.MirrorOppositeSide, UiLocale.T("Mirror both sides", "На обе стороны"), GUILayout.Width(134f));
             if (nextMirror != slot.MirrorOppositeSide)
             {
                 slot.MirrorOppositeSide = nextMirror;
@@ -685,7 +689,7 @@ namespace MasteryCamo.Client
             }
 
             const float nudgeStep = 0.006f;
-            GUILayout.Label("Сдвиг:", GUILayout.Width(44f));
+            GUILayout.Label(UiLocale.T("Move:", "Сдвиг:"), GUILayout.Width(44f));
             if (GUILayout.Button("<", GUILayout.Height(20f))) { StickerPlacer.ApplyNudge(slot, -nudgeStep, 0f); liveChanged = true; immediateSave = true; }
             if (GUILayout.Button(">", GUILayout.Height(20f))) { StickerPlacer.ApplyNudge(slot, nudgeStep, 0f); liveChanged = true; immediateSave = true; }
             if (GUILayout.Button("^", GUILayout.Height(20f))) { StickerPlacer.ApplyNudge(slot, 0f, nudgeStep); liveChanged = true; immediateSave = true; }
@@ -749,7 +753,7 @@ namespace MasteryCamo.Client
 
             if (stickers.Count == 0)
             {
-                GUI.Label(new Rect(8f, 8f, contentRect.width - 16f, 30f), "Наклейки не найдены (textures/stickers).", _mutedStyle);
+                GUI.Label(new Rect(8f, 8f, contentRect.width - 16f, 30f), UiLocale.T("No stickers found (textures/stickers).", "Наклейки не найдены (textures/stickers)."), _mutedStyle);
             }
             else
             {
@@ -779,8 +783,8 @@ namespace MasteryCamo.Client
                         else
                         {
                             _debugStatus = string.IsNullOrEmpty(unlock.TooltipDetail)
-                                ? $"Закрыто: {sticker.DisplayName}"
-                                : $"Закрыто: {unlock.TooltipDetail}";
+                                ? UiLocale.F("Locked: {0}", "Закрыто: {0}", sticker.DisplayName)
+                                : UiLocale.F("Locked: {0}", "Закрыто: {0}", unlock.TooltipDetail);
                         }
                     }
 
@@ -795,14 +799,16 @@ namespace MasteryCamo.Client
                     if (!unlock.IsUnlocked)
                     {
                         var badgeRect = new Rect(tileRect.x + 4f, tileRect.y + tileRect.height - 22f, tileRect.width - 8f, 18f);
-                        GUI.Box(badgeRect, "ЗАКРЫТО", _lockBadgeStyle);
+                        GUI.Box(badgeRect, UiLocale.T("LOCKED", "ЗАКРЫТО"), _lockBadgeStyle);
                     }
 
                     if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
                     {
-                        string originTag = sticker.IsCustom ? " [Пользовательская]" : string.Empty;
+                        string originTag = sticker.IsCustom ? UiLocale.T(" [Custom]", " [Пользовательская]") : string.Empty;
                         string lockLine = !string.IsNullOrEmpty(unlock.TooltipDetail)
-                            ? (unlock.IsUnlocked ? $"\n[Открыто] {unlock.TooltipDetail}" : $"\n[ЗАКРЫТО] {unlock.TooltipDetail}")
+                            ? (unlock.IsUnlocked
+                                ? $"\n{UiLocale.T("[Unlocked]", "[Открыто]")} {unlock.TooltipDetail}"
+                                : $"\n{UiLocale.T("[LOCKED]", "[ЗАКРЫТО]")} {unlock.TooltipDetail}")
                             : string.Empty;
                         hoveredTooltip = $"{sticker.DisplayName}{originTag}\n{sticker.Id}{lockLine}";
                     }
@@ -865,7 +871,7 @@ namespace MasteryCamo.Client
                 out Vector3 localUpHint))
             {
                 if (isStart)
-                    _debugStatus = "Мимо модели: кликните по оружию или нажмите ПКМ.";
+                    _debugStatus = UiLocale.T("Missed model: click on the weapon or press RMB.", "Мимо модели: кликните по оружию или нажмите ПКМ.");
                 return;
             }
 
@@ -877,7 +883,7 @@ namespace MasteryCamo.Client
                 StickerInfo fallback = _stickerCatalog != null && _stickerCatalog.Stickers.Count > 0 ? _stickerCatalog.Stickers[0] : null;
                 if (fallback == null)
                 {
-                    _debugStatus = "Нет загруженных наклеек в textures/stickers.";
+                    _debugStatus = UiLocale.T("No stickers loaded in textures/stickers.", "Нет загруженных наклеек в textures/stickers.");
                     return;
                 }
                 slot.StickerId = fallback.Id;
@@ -887,7 +893,7 @@ namespace MasteryCamo.Client
             _pendingCommitAssignment = assignment;
             _store.SetMemoryOnly(assignment);
             _materials.UpdateStickersLive(weapon);
-            _debugStatus = $"Слот {_selectedStickerSlot + 1}: удерживайте ЛКМ для перетаскивания.";
+            _debugStatus = UiLocale.F("Slot {0}: hold LMB to drag.", "Слот {0}: удерживайте ЛКМ для перетаскивания.", _selectedStickerSlot + 1);
         }
 
         private void PollPendingSliderCommit()
@@ -927,12 +933,12 @@ namespace MasteryCamo.Client
                 {
                     UseShellExecute = true
                 });
-                _debugStatus = "Открыта папка пользовательских наклеек.";
+                _debugStatus = UiLocale.T("Opened custom stickers folder.", "Открыта папка пользовательских наклеек.");
             }
             catch (Exception ex)
             {
                 _logger.LogWarning($"Failed to open stickers directory: {ex.Message}");
-                _debugStatus = "Не удалось открыть папку наклеек.";
+                _debugStatus = UiLocale.T("Failed to open stickers folder.", "Не удалось открыть папку наклеек.");
             }
         }
 
@@ -943,7 +949,7 @@ namespace MasteryCamo.Client
 
             _stickerCatalog.Reload();
             _materials.RefreshActivePreview();
-            _debugStatus = $"Обновлено наклеек: {_stickerCatalog.Stickers.Count}.";
+            _debugStatus = UiLocale.F("Stickers reloaded: {0}.", "Обновлено наклеек: {0}.", _stickerCatalog.Stickers.Count);
         }
 
         private void SelectPreset(CamoPreset preset)
@@ -1081,7 +1087,7 @@ namespace MasteryCamo.Client
         private void DrawFooter(Weapon weapon)
         {
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Перезагрузить пресеты/маски", GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Reload presets/masks", "Перезагрузить пресеты/маски"), GUILayout.Height(24f)))
             {
                 _catalog.Reload();
                 _stickerCatalog?.Reload();
@@ -1089,10 +1095,10 @@ namespace MasteryCamo.Client
                 _session.MarkIconDirty();
                 _materials.RefreshActivePreview();
                 int stCount = _stickerCatalog != null ? _stickerCatalog.Stickers.Count : 0;
-                _debugStatus = $"Обновлено: {_catalog.Presets.Count} пресетов, {stCount} наклеек.";
+                _debugStatus = UiLocale.F("Reloaded: {0} presets, {1} stickers.", "Обновлено: {0} пресетов, {1} наклеек.", _catalog.Presets.Count, stCount);
             }
 
-            if (GUILayout.Button("Дамп текстур (_MainTex)", GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Dump textures (_MainTex)", "Дамп текстур (_MainTex)"), GUILayout.Height(24f)))
             {
                 _debugStatus = TextureDumper.DumpWeaponTextures(
                     _pluginDir, _session.PreviewRootObject, weapon, _materials, _logger);
@@ -1100,8 +1106,8 @@ namespace MasteryCamo.Client
             GUILayout.EndHorizontal();
 
             string defaultStatus = (_shaderProvider != null && _shaderProvider.IsAvailable)
-                ? "Шейдер: MasteryUberCamo активен."
-                : "Внимание: bundles\\masterycamo_shaders.bundle не найден (fallback режим).";
+                ? UiLocale.T("Shader: MasteryUberCamo active.", "Шейдер: MasteryUberCamo активен.")
+                : UiLocale.T("Warning: bundles\\masterycamo_shaders.bundle not found (fallback mode).", "Внимание: bundles\\masterycamo_shaders.bundle не найден (fallback режим).");
             string footerNote = string.IsNullOrEmpty(_debugStatus) ? defaultStatus : _debugStatus;
             GUILayout.Label(footerNote, _mutedStyle);
         }
@@ -1120,7 +1126,7 @@ namespace MasteryCamo.Client
         {
             switch (cat)
             {
-                case CamoCategory.All: return "Все";
+                case CamoCategory.All: return UiLocale.T("All", "Все");
                 case CamoCategory.Mastery: return "Mastery";
                 case CamoCategory.Unique: return "Unique";
                 case CamoCategory.Event: return "Event";

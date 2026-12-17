@@ -38,6 +38,7 @@ namespace MasteryCamo.Client
         public int BossKillsRequired { get; set; }
         public int HeadshotsRequired { get; set; }
         public string Hint { get; set; } = string.Empty;
+        public string HintRu { get; set; } = string.Empty;
 
         [JsonIgnore]
         public bool HasAnyCondition =>

@@ -25,6 +25,7 @@ namespace MasteryCamo.Client
         public KillstreakTracker Killstreaks { get; private set; }
         public Sprite ContextMenuIcon { get; private set; }
 
+        public ConfigEntry<UiLanguageMode> Language { get; private set; }
         public ConfigEntry<bool> UnlockAll { get; private set; }
         public ConfigEntry<bool> EnablePresetEditor { get; private set; }
         public ConfigEntry<bool> EnableKillstreakReactivity { get; private set; }
@@ -40,6 +41,13 @@ namespace MasteryCamo.Client
         {
             Instance = this;
             PluginDir = Path.GetDirectoryName(Info.Location) ?? Directory.GetCurrentDirectory();
+
+            Language = Config.Bind(
+                "General",
+                "Language",
+                UiLanguageMode.Auto,
+                "UI language for the MasteryCamo window (Auto follows Escape from Tarkov's language and falls back to English).");
+            UiLocale.SetLanguageProvider(() => Language.Value);
 
             UnlockAll = Config.Bind(
                 "Progression",

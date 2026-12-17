@@ -1,17 +1,35 @@
+param(
+    [string]$SptRoot = ''
+)
+
 $ErrorActionPreference = 'Stop'
 if (-not $env:DOTNET_CLI_TELEMETRY_OPTOUT) { $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1' }
+
+if ([string]::IsNullOrWhiteSpace($SptRoot) -and -not [string]::IsNullOrWhiteSpace($env:SPT_DIR)) {
+    $SptRoot = $env:SPT_DIR
+}
+if ([string]::IsNullOrWhiteSpace($SptRoot)) {
+    $candidate = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
+    if (Test-Path -LiteralPath (Join-Path $candidate 'EscapeFromTarkov.exe')) {
+        $SptRoot = $candidate
+    }
+}
+if ([string]::IsNullOrWhiteSpace($SptRoot) -or -not (Test-Path -LiteralPath (Join-Path $SptRoot 'EscapeFromTarkov.exe'))) {
+    throw 'Could not locate SPT root (EscapeFromTarkov.exe). Pass -SptRoot <path> or set $env:SPT_DIR.'
+}
+
 Push-Location $PSScriptRoot
 try {
     $env:APPDATA = $env:TEMP
     $env:LOCALAPPDATA = $env:TEMP
 
-    dotnet build Client/MasteryCamo.Client.csproj -c Release -v:minimal -m:1 --disable-build-servers
+    dotnet build Client/MasteryCamo.Client.csproj -c Release -v:minimal -m:1 --disable-build-servers -p:SptRoot="$SptRoot"
     if ($LASTEXITCODE -ne 0) { throw 'Client build failed' }
 
-    dotnet build Server/MasteryCamo.Server.csproj -c Release -v:minimal -m:1 --disable-build-servers --configfile NuGet.Config
+    dotnet build Server/MasteryCamo.Server.csproj -c Release -v:minimal -m:1 --disable-build-servers --configfile NuGet.Config -p:SptRoot="$SptRoot"
     if ($LASTEXITCODE -ne 0) { throw 'Server build failed' }
 
-    & ./Tests/CheckClientHooks.ps1 -PluginDll (Join-Path $PSScriptRoot 'Client/bin/Release/MasteryCamo.Client.dll')
+    & ./Tests/CheckClientHooks.ps1 -GameRoot $SptRoot -PluginDll (Join-Path $PSScriptRoot 'Client/bin/Release/MasteryCamo.Client.dll')
     if ($LASTEXITCODE -ne 0) { throw 'Hook verification failed' }
 
     $stageDir = Join-Path $PSScriptRoot 'dist/BepInEx/plugins/MasteryCamo'

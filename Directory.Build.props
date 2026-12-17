@@ -2,5 +2,8 @@
   <PropertyGroup>
     <EnableSourceLink>false</EnableSourceLink>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <SptRoot Condition="'$(SptRoot)' == '' and '$(SPT_DIR)' != ''">$(SPT_DIR)</SptRoot>
+    <SptRoot Condition="'$(SptRoot)' == '' and Exists('$(MSBuildThisFileDirectory)..\..\EscapeFromTarkov.exe')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))</SptRoot>
   </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.user.props" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.user.props')" />
 </Project>

@@ -32,11 +32,10 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **Live In-Game Preset Editor (Optional)**
   - Enable `EnablePresetEditor` in the BepInEx F12 menu to unlock a third editor tab for tweaking layer colors, metallic/smoothness, tiling, textures, and Mastery shader parameters in real time, then saving or copying the JSON preset.
 
-## Localization Status
+## Localization
 
+- **Full English & Russian Support:** The in-game customization menu automatically matches your Escape from Tarkov client language and can be overridden anytime via the BepInEx F12 menu (`General -> Language`: `Auto` / `English` / `Russian`).
 - **EFT Mastery Achievements:** Localized in **English** and **Russian**.
-- **Camo Names & F12 Settings:** **English**.
-- **In-Game Customization Window & Unlock Hints:** Currently in **Russian** only (full English UI localization is planned).
 
 ## Requirements & Installation
 
@@ -67,6 +66,8 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Configuration (BepInEx F12 Menu)
 
+- **General**
+  - `Language` (`Auto` by default: `Auto` / `English` / `Russian`): selects the in-game customization window language (`Auto` follows Escape from Tarkov's language and falls back to English).
 - **Progression**
   - `UnlockAll` (`false` by default): unlocks all camos and preset stickers regardless of achievement or kill requirements.
 - **Reactivity**
@@ -78,15 +79,18 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Planned Features
 
-- Full English localization for the in-game customization UI
 - Per-attachment camo layer overrides with 3D hover highlighting
 - Custom weapon tracer and muzzle flash colors
 - Tiered random weapon camos on scavs, PMCs, raiders, and bosses
 
 ## Building from Source
 
-1. Run `build.ps1` in PowerShell to compile both the Client plugin (`.NET Framework 4.7.2`) and Server mod (`.NET 10.0`), verify client hooks, and stage the ready-to-install folders into `dist/`.
-2. *(Optional, only if modifying shaders)* Run `build_shader.ps1` with **Unity 2022.3.43f1** installed (and the Unity Editor closed) to rebuild `Assets/Bundles/masterycamo_shaders.bundle`.
+1. If the repository is checked out outside `<SPT>/_src/MasteryCamo`, specify your SPT root directory in one of three ways:
+   - Pass `-SptRoot <path>` to `build.ps1`
+   - Set the `SPT_DIR` environment variable
+   - Create a gitignored `Directory.Build.user.props` defining `<SptRoot>`
+2. Run `build.ps1` in PowerShell to compile both the Client plugin (`.NET Framework 4.7.2`) and Server mod (`.NET 10.0`), verify client hooks, and stage the ready-to-install folders into `dist/`.
+3. *(Optional, only if modifying shaders)* Run `build_shader.ps1` with **Unity 2022.3.43f1** installed (pass `-UnityExe <path>` or set `UNITY_EDITOR_EXE` if installed in a custom path, with the Unity Editor closed) to rebuild `Assets/Bundles/masterycamo_shaders.bundle`.
 
 ## License
 

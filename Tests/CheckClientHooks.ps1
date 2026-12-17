@@ -1,9 +1,21 @@
 param(
-    [string]$GameRoot = 'D:\SPT',
+    [string]$GameRoot = '',
     [string]$PluginDll = ''
 )
 
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($GameRoot) -and -not [string]::IsNullOrWhiteSpace($env:SPT_DIR)) {
+    $GameRoot = $env:SPT_DIR
+}
+if ([string]::IsNullOrWhiteSpace($GameRoot)) {
+    $candidate = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
+    if (Test-Path -LiteralPath (Join-Path $candidate 'EscapeFromTarkov.exe')) {
+        $GameRoot = $candidate
+    }
+}
+if ([string]::IsNullOrWhiteSpace($GameRoot) -or -not (Test-Path -LiteralPath (Join-Path $GameRoot 'EscapeFromTarkov.exe'))) {
+    throw 'Could not locate SPT root (EscapeFromTarkov.exe). Pass -GameRoot <path> or set $env:SPT_DIR.'
+}
 if ([string]::IsNullOrWhiteSpace($PluginDll)) {
     $PluginDll = Join-Path $PSScriptRoot '..\Client\bin\Release\MasteryCamo.Client.dll'
 }
@@ -166,6 +178,11 @@ $serverCore = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($serverCorePath)
 $mailSendSvc = $serverCore.MainModule.GetType('SPTarkov.Server.Core.Services.Commerce.MailSendService')
 if (-not $mailSendSvc) { throw 'Missing Server type: SPTarkov.Server.Core.Services.Commerce.MailSendService' }
 Assert-Method $mailSendSvc 'ProcessItemsBeforeAddingToMail' 2
+
+# Localization hooks
+$locMgr = Assert-Type 'EFT.LocalizationManager'
+Assert-Method $locMgr 'get_Instance' 0
+Assert-Method $locMgr 'get_Culture' 0
 
 # Built plugin verification
 $pluginType = $plugin.MainModule.GetType('MasteryCamo.Client.Plugin')

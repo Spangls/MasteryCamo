@@ -6,7 +6,6 @@
     <AssemblyName>MasteryCamo.Server</AssemblyName>
     <RootNamespace>MasteryCamo.Server</RootNamespace>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-    <SptRoot Condition="'$(SptRoot)' == ''">D:\SPT</SptRoot>
   </PropertyGroup>
 
   <ItemGroup>

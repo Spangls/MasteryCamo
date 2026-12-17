@@ -21,7 +21,7 @@ namespace MasteryCamo.Client
             ManualLogSource logger)
         {
             if (weaponRootObj == null || weapon == null || materials == null)
-                return "Дамп невозможен: превью оружия не активно.";
+                return UiLocale.T("Dump unavailable: weapon preview is not active.", "Дамп невозможен: превью оружия не активно.");
 
             string localized = weapon.ShortName.Localized(null);
             string displayName = string.IsNullOrWhiteSpace(localized) ? weapon.ShortName : localized;
@@ -87,7 +87,7 @@ namespace MasteryCamo.Client
             }
 
             File.WriteAllText(Path.Combine(dumpDir, "manifest.txt"), manifest.ToString());
-            return $"Сдамплено {count} текстур в dumps\\{folderName}";
+            return UiLocale.F("Dumped {0} textures to dumps\\{1}", "Сдамплено {0} текстур в dumps\\{1}", count, folderName);
         }
 
         private static byte[] ReadTextureToPng(Texture tex)

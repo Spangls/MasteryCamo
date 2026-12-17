@@ -1,15 +1,25 @@
+param(
+    [string]$UnityExe = ''
+)
+
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    $unityCandidates = @(
-        'C:\Program Files\Unity 2022.3.43f1\Editor\Unity.exe',
-        'C:\Program Files\Unity\Hub\Editor\2022.3.43f1\Editor\Unity.exe',
-        'C:\Program Files\Unity\Editor\Unity.exe'
-    )
+    if ([string]::IsNullOrWhiteSpace($UnityExe) -and -not [string]::IsNullOrWhiteSpace($env:UNITY_EDITOR_EXE)) {
+        $UnityExe = $env:UNITY_EDITOR_EXE
+    }
 
-    $unityExe = $unityCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if (-not $unityExe) {
-        throw "Unity 2022.3.43f1 Editor executable not found in standard paths."
+    if ([string]::IsNullOrWhiteSpace($UnityExe)) {
+        $unityCandidates = @(
+            'C:\Program Files\Unity 2022.3.43f1\Editor\Unity.exe',
+            'C:\Program Files\Unity\Hub\Editor\2022.3.43f1\Editor\Unity.exe',
+            'C:\Program Files\Unity\Editor\Unity.exe'
+        )
+        $UnityExe = $unityCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    }
+
+    if (-not $UnityExe -or -not (Test-Path -LiteralPath $UnityExe)) {
+        throw 'Unity 2022.3.43f1 Editor executable not found. Pass -UnityExe <path> or set $env:UNITY_EDITOR_EXE.'
     }
 
     $unityProject = Join-Path $PSScriptRoot 'Unity'

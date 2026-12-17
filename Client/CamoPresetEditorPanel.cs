@@ -23,15 +23,21 @@ namespace MasteryCamo.Client
         private List<string> _cachedTextureFiles;
         private GUIStyle _swatchStyle;
 
-        private static readonly string[] MasteryModeNames =
+        private static string GetMasteryModeName(int idx)
         {
-            "0: Выкл",
-            "1: DarkMatter",
-            "2: Polyatomic",
-            "3: Metal",
-            "4: Timascus",
-            "5: HarmonicBreach"
-        };
+            switch (idx)
+            {
+                case 0: return UiLocale.T("0: Off", "0: Выкл");
+                case 1: return "1: DarkMatter";
+                case 2: return "2: Polyatomic";
+                case 3: return "3: Metal";
+                case 4: return "4: Timascus";
+                case 5: return "5: HarmonicBreach";
+                default: return idx.ToString();
+            }
+        }
+
+        private const int MasteryModeCount = 6;
 
         private static readonly string[] MasteryColorNames =
         {
@@ -56,7 +62,7 @@ namespace MasteryCamo.Client
             if (preset == null)
             {
                 GUILayout.Space(8f);
-                GUILayout.Label("Сначала выберите камуфляж на вкладке «Камуфляжи».");
+                GUILayout.Label(UiLocale.T("Select a camo in the 'Camos' tab first.", "Сначала выберите камуфляж на вкладке «Камуфляжи»."));
                 GUILayout.FlexibleSpace();
                 return;
             }
@@ -72,63 +78,65 @@ namespace MasteryCamo.Client
             bool dirty = false;
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Сохранить JSON", GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Save JSON", "Сохранить JSON"), GUILayout.Height(24f)))
             {
                 string savedPath = _catalog.SavePreset(preset);
                 _session.MarkIconDirty();
                 _materials.RefreshActivePreview();
-                statusMessage = string.IsNullOrEmpty(savedPath) ? "Ошибка сохранения." : $"Сохранено: {System.IO.Path.GetFileName(savedPath)}";
+                statusMessage = string.IsNullOrEmpty(savedPath)
+                    ? UiLocale.T("Save failed.", "Ошибка сохранения.")
+                    : UiLocale.F("Saved: {0}", "Сохранено: {0}", System.IO.Path.GetFileName(savedPath));
             }
-            if (GUILayout.Button("Копировать JSON", GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Copy JSON", "Копировать JSON"), GUILayout.Height(24f)))
             {
                 GUIUtility.systemCopyBuffer = JsonConvert.SerializeObject(preset, Formatting.Indented);
-                statusMessage = "JSON скопирован в буфер обмена.";
+                statusMessage = UiLocale.T("JSON copied to clipboard.", "JSON скопирован в буфер обмена.");
             }
-            if (GUILayout.Button("Отменить", GUILayout.Width(72f), GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Revert", "Отменить"), GUILayout.Width(72f), GUILayout.Height(24f)))
             {
                 if (_catalog.ReloadPresetFromDisk(preset.Id))
                 {
                     _session.MarkIconDirty();
                     _materials.RefreshActivePreview();
-                    statusMessage = $"Откачено из camos\\{preset.Id}.json";
+                    statusMessage = UiLocale.F("Reverted from camos\\{0}.json", "Откачено из camos\\{0}.json", preset.Id);
                 }
                 else
                 {
-                    statusMessage = "Файл на диске не найден.";
+                    statusMessage = UiLocale.T("File not found on disk.", "Файл на диске не найден.");
                 }
             }
             GUILayout.EndHorizontal();
 
             GUILayout.Space(4f);
-            GUILayout.Label($"Пресет: {preset.Name} ({preset.Id})");
+            GUILayout.Label(UiLocale.F("Preset: {0} ({1})", "Пресет: {0} ({1})", preset.Name, preset.Id));
             GUILayout.Space(2f);
 
             _scrollPos = GUILayout.BeginScrollView(_scrollPos, GUILayout.ExpandHeight(true));
 
             // Global surface & shader settings
             float detail = preset.OriginalDetailStrength;
-            if (DrawFloatSlider("Рельеф/износ", ref detail, 0f, 1f, 0.01f))
+            if (DrawFloatSlider(UiLocale.T("Wear/detail", "Рельеф/износ"), ref detail, 0f, 1f, 0.01f))
             {
                 preset.OriginalDetailStrength = detail;
                 dirty = true;
             }
 
             float origGloss = preset.OriginalGlossStrength;
-            if (DrawFloatSlider("Родной глянец", ref origGloss, 0f, 1f, 0.01f))
+            if (DrawFloatSlider(UiLocale.T("Stock gloss", "Родной глянец"), ref origGloss, 0f, 1f, 0.01f))
             {
                 preset.OriginalGlossStrength = origGloss;
                 dirty = true;
             }
 
             float studioRefl = preset.StudioReflection;
-            if (DrawFloatSlider("Студийный блик", ref studioRefl, 0f, 2f, 0.02f))
+            if (DrawFloatSlider(UiLocale.T("Studio refl.", "Студийный блик"), ref studioRefl, 0f, 2f, 0.02f))
             {
                 preset.StudioReflection = studioRefl;
                 dirty = true;
             }
 
             float baseScale = preset.TriplanarScale;
-            if (DrawFloatSlider("Баз. масштаб", ref baseScale, 0.25f, 8f, 0.05f))
+            if (DrawFloatSlider(UiLocale.T("Base scale", "Баз. масштаб"), ref baseScale, 0.25f, 8f, 0.05f))
             {
                 preset.TriplanarScale = baseScale;
                 dirty = true;
@@ -142,7 +150,9 @@ namespace MasteryCamo.Client
             for (int i = 0; i < 3; i++)
             {
                 GUI.backgroundColor = _selectedLayer == i ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-                string label = i == 0 ? "Слой 1: Основа" : (i == 1 ? "Слой 2: Обвесы" : "Слой 3: Детали");
+                string label = i == 0
+                    ? UiLocale.T("L1: Primary", "Слой 1: Основа")
+                    : (i == 1 ? UiLocale.T("L2: Parts", "Слой 2: Обвесы") : UiLocale.T("L3: Hardware", "Слой 3: Детали"));
                 if (GUILayout.Button(label, GUILayout.Height(22f)))
                     _selectedLayer = i;
             }
@@ -153,35 +163,35 @@ namespace MasteryCamo.Client
             GUILayout.Space(4f);
 
             string colorHex = layer.ColorHex ?? "#FFFFFF";
-            if (DrawColorEditor("Цвет:", ref colorHex))
+            if (DrawColorEditor(UiLocale.T("Color:", "Цвет:"), ref colorHex))
             {
                 layer.ColorHex = colorHex;
                 dirty = true;
             }
 
             float metallic = layer.Metallic;
-            if (DrawFloatSlider("Металлик", ref metallic, 0f, 1f, 0.01f))
+            if (DrawFloatSlider(UiLocale.T("Metallic", "Металлик"), ref metallic, 0f, 1f, 0.01f))
             {
                 layer.Metallic = metallic;
                 dirty = true;
             }
 
             float smoothness = layer.Smoothness;
-            if (DrawFloatSlider("Глянец", ref smoothness, 0f, 1f, 0.01f))
+            if (DrawFloatSlider(UiLocale.T("Gloss", "Глянец"), ref smoothness, 0f, 1f, 0.01f))
             {
                 layer.Smoothness = smoothness;
                 dirty = true;
             }
 
             float tiling = layer.Tiling > 0.05f ? layer.Tiling : 1f;
-            if (DrawFloatSlider("Тайлинг", ref tiling, 0.2f, 6f, 0.05f))
+            if (DrawFloatSlider(UiLocale.T("Tiling", "Тайлинг"), ref tiling, 0.2f, 6f, 0.05f))
             {
                 layer.Tiling = tiling;
                 dirty = true;
             }
 
             float emitInt = layer.EmissionIntensity;
-            if (DrawFloatSlider("Свечение", ref emitInt, 0f, 3f, 0.02f))
+            if (DrawFloatSlider(UiLocale.T("Emission", "Свечение"), ref emitInt, 0f, 3f, 0.02f))
             {
                 layer.EmissionIntensity = emitInt;
                 dirty = true;
@@ -190,7 +200,7 @@ namespace MasteryCamo.Client
             if (layer.EmissionIntensity > 0.01f)
             {
                 string emitHex = layer.EmissionHex ?? "#000000";
-                if (DrawColorEditor("Цвет свеч.:", ref emitHex))
+                if (DrawColorEditor(UiLocale.T("Emit color:", "Цвет свеч.:"), ref emitHex))
                 {
                     layer.EmissionHex = emitHex;
                     dirty = true;
@@ -199,10 +209,10 @@ namespace MasteryCamo.Client
 
             // Texture picker
             GUILayout.Space(4f);
-            string texLabel = string.IsNullOrWhiteSpace(layer.TexturePath) ? "(Нет)" : layer.TexturePath;
+            string texLabel = string.IsNullOrWhiteSpace(layer.TexturePath) ? UiLocale.T("(None)", "(Нет)") : layer.TexturePath;
             GUILayout.BeginHorizontal();
             GUILayout.Label($"PNG: {texLabel}", GUILayout.ExpandWidth(true));
-            if (GUILayout.Button(_showTexturePicker ? "Скрыть" : "Выбрать PNG", GUILayout.Width(90f), GUILayout.Height(20f)))
+            if (GUILayout.Button(_showTexturePicker ? UiLocale.T("Hide", "Скрыть") : UiLocale.T("Pick PNG", "Выбрать PNG"), GUILayout.Width(90f), GUILayout.Height(20f)))
             {
                 _showTexturePicker = !_showTexturePicker;
                 if (_showTexturePicker && _cachedTextureFiles == null)
@@ -213,14 +223,14 @@ namespace MasteryCamo.Client
             if (_showTexturePicker)
             {
                 if (DrawTexturePicker(layer, ref dirty))
-                    statusMessage = "Кэш текстур обновлён.";
+                    statusMessage = UiLocale.T("Texture cache cleared.", "Кэш текстур обновлён.");
             }
 
             // Mastery FX block
             GUILayout.Space(8f);
             if (preset.Mastery == null)
             {
-                if (GUILayout.Button("Включить Mastery FX", GUILayout.Height(24f)))
+                if (GUILayout.Button(UiLocale.T("Enable Mastery FX", "Включить Mastery FX"), GUILayout.Height(24f)))
                 {
                     preset.Mastery = new MasteryEffectConfig { Mode = 3, ApplyToLayer1 = true };
                     dirty = true;
@@ -230,11 +240,11 @@ namespace MasteryCamo.Client
             {
                 MasteryEffectConfig m = preset.Mastery;
                 GUILayout.BeginHorizontal();
-                int modeIdx = Mathf.Clamp(m.Mode, 0, MasteryModeNames.Length - 1);
+                int modeIdx = Mathf.Clamp(m.Mode, 0, MasteryModeCount - 1);
                 GUILayout.Label("Mastery FX:", GUILayout.Width(76f));
-                if (GUILayout.Button(MasteryModeNames[modeIdx], GUILayout.Height(20f)))
+                if (GUILayout.Button(GetMasteryModeName(modeIdx), GUILayout.Height(20f)))
                 {
-                    m.Mode = (m.Mode + 1) % MasteryModeNames.Length;
+                    m.Mode = (m.Mode + 1) % MasteryModeCount;
                     dirty = true;
                 }
                 GUILayout.EndHorizontal();
@@ -271,42 +281,42 @@ namespace MasteryCamo.Client
                 }
 
                 float fInt = m.FresnelIntensity;
-                if (DrawFloatSlider("Френель сила", ref fInt, 0f, 2f, 0.02f))
+                if (DrawFloatSlider(UiLocale.T("Fresnel str.", "Френель сила"), ref fInt, 0f, 2f, 0.02f))
                 {
                     m.FresnelIntensity = fInt;
                     dirty = true;
                 }
 
                 float fPow = m.FresnelPower;
-                if (DrawFloatSlider("Френель степ.", ref fPow, 0.5f, 8f, 0.05f))
+                if (DrawFloatSlider(UiLocale.T("Fresnel pow.", "Френель степ."), ref fPow, 0.5f, 8f, 0.05f))
                 {
                     m.FresnelPower = fPow;
                     dirty = true;
                 }
 
                 float scroll = m.ScrollAx;
-                if (DrawFloatSlider("Скорость волны", ref scroll, 0f, 0.5f, 0.005f))
+                if (DrawFloatSlider(UiLocale.T("Wave speed", "Скорость волны"), ref scroll, 0f, 0.5f, 0.005f))
                 {
                     m.ScrollAx = scroll;
                     dirty = true;
                 }
 
                 float parallax = m.ParallaxDepth;
-                if (DrawFloatSlider("Параллакс", ref parallax, 0f, 0.15f, 0.002f))
+                if (DrawFloatSlider(UiLocale.T("Parallax", "Параллакс"), ref parallax, 0f, 0.15f, 0.002f))
                 {
                     m.ParallaxDepth = parallax;
                     dirty = true;
                 }
 
                 float veinInt = m.VeinIntensity;
-                if (DrawFloatSlider("Интенс. жил", ref veinInt, 0f, 3f, 0.02f))
+                if (DrawFloatSlider(UiLocale.T("Vein str.", "Интенс. жил"), ref veinInt, 0f, 3f, 0.02f))
                 {
                     m.VeinIntensity = veinInt;
                     dirty = true;
                 }
 
                 float sparkle = m.SparkleIntensity;
-                if (DrawFloatSlider("Искры", ref sparkle, 0f, 2f, 0.02f))
+                if (DrawFloatSlider(UiLocale.T("Sparkles", "Искры"), ref sparkle, 0f, 2f, 0.02f))
                 {
                     m.SparkleIntensity = sparkle;
                     dirty = true;
@@ -334,12 +344,12 @@ namespace MasteryCamo.Client
                 _cachedTextureFiles = _catalog.ListTextureFiles(_texSearchQuery);
                 _texListScroll.y = 0f;
             }
-            if (GUILayout.Button("Убрать", GUILayout.Width(54f), GUILayout.Height(18f)))
+            if (GUILayout.Button(UiLocale.T("Clear", "Убрать"), GUILayout.Width(54f), GUILayout.Height(18f)))
             {
                 layer.TexturePath = string.Empty;
                 dirty = true;
             }
-            if (GUILayout.Button("Обновить", GUILayout.Width(68f), GUILayout.Height(18f)))
+            if (GUILayout.Button(UiLocale.T("Refresh", "Обновить"), GUILayout.Width(68f), GUILayout.Height(18f)))
             {
                 _materials.ClearTextureCache();
                 _cachedTextureFiles = _catalog.ListTextureFiles(_texSearchQuery);
@@ -366,7 +376,7 @@ namespace MasteryCamo.Client
                 GUI.backgroundColor = prevBg;
             }
             if (list.Count > limit)
-                GUILayout.Label($"Показано {limit} из {list.Count} (уточните поиск)");
+                GUILayout.Label(UiLocale.F("Showing {0} of {1} (narrow search)", "Показано {0} из {1} (уточните поиск)", limit, list.Count));
             GUILayout.EndScrollView();
 
             return clearedCache;

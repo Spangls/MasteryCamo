@@ -30,7 +30,7 @@ Work is split into small, self-contained steps so each session fits comfortably 
 - **Needs Unity?** Yes (`Unity 2022.3.43f1` installed by user).
 - **Goal:** Compile the single reusable `.bundle` containing the Deferred-friendly mastery uber-shader.
 - **Deliverables:**
-  - Minimal Unity `2022.3.43f1` project under `d:\SPT\_src\MasteryCamo\Unity\`.
+  - Minimal Unity `2022.3.43f1` project under `Unity/`.
   - HLSL Standard Surface Shader: 3-channel RGB mask support + Tier 1 fallback, weapon-local triplanar projection, original `_BumpMap` / smoothness preservation, metallic/gold/platinum, dual scrolling nebula noise, parallax depth, Fresnel iridescence, emissive veins, `_ReactiveLevel`.
   - One-click Editor build script (`BuildAssetBundles`) outputting `masterycamo_shaders.bundle`.
 - **Done when:** `.bundle` builds with zero shader compiler errors for DX11 and loads into EFT `0.16.9` without pink/missing-shader fallback.
