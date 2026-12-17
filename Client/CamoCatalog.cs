@@ -93,6 +93,59 @@ namespace MasteryCamo.Client
             return _byId.TryGetValue(presetId, out var preset) ? preset : null;
         }
 
+        public string ResolvePresetIdFromToken(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+                return null;
+
+            string clean = token.Trim().Replace('\\', '/');
+            if (_byId.TryGetValue(clean, out var direct))
+                return direct.Id;
+
+            string normalized = clean.TrimStart('/');
+            string withPrefix = normalized.StartsWith("textures/camos/", StringComparison.OrdinalIgnoreCase)
+                ? normalized
+                : "textures/camos/" + normalized;
+
+            for (int i = 0; i < _presets.Count; i++)
+            {
+                CamoPreset p = _presets[i];
+                string l1Tex = NormalizeRelPath(p.Layer1?.TexturePath);
+                string thumb = NormalizeRelPath(p.ThumbnailPath);
+                if (string.Equals(l1Tex, normalized, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(l1Tex, withPrefix, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(thumb, normalized, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(thumb, withPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return p.Id;
+                }
+            }
+
+            string fileName = Path.GetFileName(normalized);
+            if (!string.IsNullOrEmpty(fileName))
+            {
+                for (int i = 0; i < _presets.Count; i++)
+                {
+                    CamoPreset p = _presets[i];
+                    string l1File = Path.GetFileName(NormalizeRelPath(p.Layer1?.TexturePath));
+                    if (!string.IsNullOrEmpty(l1File) && string.Equals(l1File, fileName, StringComparison.OrdinalIgnoreCase))
+                        return p.Id;
+                }
+            }
+
+            string baseId = SanitizeId(Path.GetFileNameWithoutExtension(normalized));
+            if (!string.IsNullOrEmpty(baseId) && _byId.TryGetValue(baseId, out var byStem))
+                return byStem.Id;
+
+            for (int i = 0; i < _presets.Count; i++)
+            {
+                if (string.Equals(_presets[i].Name, clean, StringComparison.OrdinalIgnoreCase))
+                    return _presets[i].Id;
+            }
+
+            return null;
+        }
+
         public Texture2D GetThumbnail(string presetId)
         {
             if (string.IsNullOrEmpty(presetId))
@@ -458,7 +511,19 @@ namespace MasteryCamo.Client
                     Layer1 = new CamoLayerConfig { ColorHex = "#222428", Metallic = 0.18f, Smoothness = 0.28f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#1A1B1F", Metallic = 0.14f, Smoothness = 0.25f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#383B44", Metallic = 0.52f, Smoothness = 0.44f }
-                }
+                },
+                CreateSolidTestPreset("bot_test_scav", "Tier 0: Scav (Olive)", "Test camo for Scav bots (Tier 0).", "#556B2F", "#3E4F22"),
+                CreateSolidTestPreset("bot_test_pmc_t1", "Tier 1: PMC 1-14 (Sand)", "Test camo for PMC level 1-14 (Tier 1).", "#C8B478", "#9E8D5C"),
+                CreateSolidTestPreset("bot_test_pmc_t2", "Tier 2: PMC 15-24 (Teal)", "Test camo for PMC level 15-24 (Tier 2).", "#229696", "#186E6E"),
+                CreateSolidTestPreset("bot_test_pmc_t3", "Tier 3: PMC 25-34 (Blue)", "Test camo for PMC level 25-34 (Tier 3).", "#2864E6", "#1D48A8"),
+                CreateSolidTestPreset("bot_test_pmc_t4", "Tier 4: PMC 35-44 (Green)", "Test camo for PMC level 35-44 (Tier 4).", "#1EB85A", "#158541"),
+                CreateSolidTestPreset("bot_test_pmc_t5", "Tier 5: PMC 45-54 (Yellow)", "Test camo for PMC level 45-54 (Tier 5).", "#E8C400", "#B59800"),
+                CreateSolidTestPreset("bot_test_pmc_t6", "Tier 6: PMC 55-64 (Orange)", "Test camo for PMC level 55-64 (Tier 6).", "#F26619", "#BA4C10"),
+                CreateSolidTestPreset("bot_test_pmc_t7", "Tier 7: PMC 65-74 (Red)", "Test camo for PMC level 65-74 (Tier 7).", "#DE2438", "#A31928"),
+                CreateSolidTestPreset("bot_test_pmc_t8", "Tier 8: PMC 75+ (Magenta)", "Test camo for PMC level 75+ (Tier 8).", "#D628CC", "#9C1C94"),
+                CreateSolidTestPreset("bot_test_raider", "Tier R: Raider/Rogue (Cyan)", "Test camo for Raiders, Rogues, and Cultists.", "#18D6EB", "#119DAD"),
+                CreateSolidTestPreset("bot_test_guard", "Tier G: Boss Guard (Violet)", "Test camo for Boss Guards / Followers.", "#7C3CE8", "#5929AD"),
+                CreateSolidTestPreset("bot_test_boss", "Tier B: Boss (Rose)", "Test camo for Bosses.", "#FF3D8A", "#BD2A64")
             };
 
             foreach (var preset in defaults)
@@ -469,6 +534,27 @@ namespace MasteryCamo.Client
 
                 File.WriteAllText(path, JsonConvert.SerializeObject(preset, Formatting.Indented));
             }
+        }
+
+        private static CamoPreset CreateSolidTestPreset(string id, string name, string desc, string primaryHex, string secondaryHex)
+        {
+            return new CamoPreset
+            {
+                PresetSchemaVersion = CurrentPresetSchemaVersion,
+                Id = id,
+                Name = name,
+                Category = CamoCategory.Solid,
+                Description = desc,
+                PreviewColorHex = primaryHex,
+                PreviewAccentHex = secondaryHex,
+                OriginalDetailStrength = 0.45f,
+                OriginalGlossStrength = 0.55f,
+                ProjectionMode = 0,
+                TriplanarScale = 4.0f,
+                Layer1 = new CamoLayerConfig { ColorHex = primaryHex, Metallic = 0.18f, Smoothness = 0.42f },
+                Layer2 = new CamoLayerConfig { ColorHex = secondaryHex, Metallic = 0.22f, Smoothness = 0.40f },
+                Layer3 = new CamoLayerConfig { ColorHex = "#24262B", Metallic = 0.50f, Smoothness = 0.45f }
+            };
         }
 
         private static bool NeedsPresetUpgrade(string path)

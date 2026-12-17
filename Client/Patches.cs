@@ -46,6 +46,7 @@ namespace MasteryCamo.Client
 
             new GameWorldOnGameStartedPatch().Enable();
             new GameWorldDisposePatch().Enable();
+            new PlayerInitBotCamoPatch().Enable();
             new PlayerOnBeenKilledByAggressorPatch().Enable();
             new ChatScreenShowPatch().Enable();
             new TransferItemsScreenShowPatch().Enable();
@@ -560,6 +561,7 @@ namespace MasteryCamo.Client
         private static void Postfix()
         {
             Plugin.Instance?.Killstreaks?.ResetRaid();
+            Plugin.Instance?.Store?.ClearEphemeral();
         }
     }
 
@@ -571,10 +573,27 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static void Prefix()
+        private static void Prefix(GameWorld __instance)
         {
             Plugin.Instance?.Killstreaks?.ResetRaid();
+            Plugin.Instance?.BotCamos?.PromoteExtractedWeapons(__instance?.MainPlayer);
+            Plugin.Instance?.Store?.ClearEphemeral();
             Plugin.Instance?.Store?.SyncFromServer(force: false);
+        }
+    }
+
+    internal sealed class PlayerInitBotCamoPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(Player), nameof(Player.Init));
+        }
+
+        [PatchPrefix]
+        private static void Prefix(Profile profile, bool aiControlled)
+        {
+            if (aiControlled && profile != null)
+                Plugin.Instance?.BotCamos?.TryAssignForBot(profile);
         }
     }
 

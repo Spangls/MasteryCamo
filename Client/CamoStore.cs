@@ -23,6 +23,7 @@ namespace MasteryCamo.Client
         private readonly object _pushLock = new object();
         private Task _pendingPush = Task.CompletedTask;
         private CamoStoreFile _data = new CamoStoreFile();
+        private readonly Dictionary<string, WeaponCamoAssignment> _ephemeralWeapons = new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
         private long _lastSyncUtcTicks;
         private bool _loggedSyncWarning;
 
@@ -76,7 +77,37 @@ namespace MasteryCamo.Client
             if (string.IsNullOrEmpty(weaponId))
                 return null;
 
-            return _data.Weapons.TryGetValue(weaponId, out var assignment) ? assignment : null;
+            if (_data.Weapons.TryGetValue(weaponId, out var assignment))
+                return assignment;
+
+            return _ephemeralWeapons.TryGetValue(weaponId, out var ephemeral) ? ephemeral : null;
+        }
+
+        public void SetEphemeral(WeaponCamoAssignment assignment)
+        {
+            if (assignment == null || string.IsNullOrEmpty(assignment.WeaponId))
+                return;
+
+            assignment.UpdatedUtcTicks = DateTime.UtcNow.Ticks;
+            _ephemeralWeapons[assignment.WeaponId] = assignment;
+        }
+
+        public bool PromoteEphemeral(string weaponId)
+        {
+            if (string.IsNullOrEmpty(weaponId) || !_ephemeralWeapons.TryGetValue(weaponId, out var ephemeral))
+                return false;
+
+            _ephemeralWeapons.Remove(weaponId);
+            if (_data.Weapons.ContainsKey(weaponId))
+                return false;
+
+            Set(ephemeral);
+            return true;
+        }
+
+        public void ClearEphemeral()
+        {
+            _ephemeralWeapons.Clear();
         }
 
         public void SetMemoryOnly(WeaponCamoAssignment assignment)
@@ -105,8 +136,9 @@ namespace MasteryCamo.Client
             if (string.IsNullOrEmpty(weaponId))
                 return false;
 
+            bool removedEphemeral = _ephemeralWeapons.Remove(weaponId);
             if (!_data.Weapons.Remove(weaponId))
-                return false;
+                return removedEphemeral;
 
             Save();
 

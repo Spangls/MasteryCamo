@@ -1224,6 +1224,7 @@ namespace MasteryCamo.Client
                 _materials.RestoreAllPatchedRenderers();
                 _shaderProvider?.Load();
                 _catalog.Reload();
+                Plugin.Instance?.BotCamos?.Load();
                 _stickerCatalog?.Reload();
                 _templateLayers?.Load();
                 _modulesPanel.InvalidateCache();

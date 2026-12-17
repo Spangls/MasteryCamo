@@ -24,6 +24,7 @@ namespace MasteryCamo.Client
         public CamoMaterialManager Materials { get; private set; }
         public ProgressionEvaluator Progression { get; private set; }
         public KillstreakTracker Killstreaks { get; private set; }
+        public BotCamoDistributor BotCamos { get; private set; }
         public Sprite ContextMenuIcon { get; private set; }
 
         public ConfigEntry<UiLanguageMode> Language { get; private set; }
@@ -35,6 +36,20 @@ namespace MasteryCamo.Client
         public ConfigEntry<bool> EnableKillstreakReactivity { get; private set; }
         public ConfigEntry<int> KillsForMaxReactivity { get; private set; }
         public ConfigEntry<float> MaxReactiveLevel { get; private set; }
+        public ConfigEntry<bool> EnableBotCamos { get; private set; }
+        public ConfigEntry<bool> PersistLootedBotCamos { get; private set; }
+        public ConfigEntry<int> ChanceScav { get; private set; }
+        public ConfigEntry<int> ChancePmcTier1 { get; private set; }
+        public ConfigEntry<int> ChancePmcTier2 { get; private set; }
+        public ConfigEntry<int> ChancePmcTier3 { get; private set; }
+        public ConfigEntry<int> ChancePmcTier4 { get; private set; }
+        public ConfigEntry<int> ChancePmcTier5 { get; private set; }
+        public ConfigEntry<int> ChancePmcTier6 { get; private set; }
+        public ConfigEntry<int> ChancePmcTier7 { get; private set; }
+        public ConfigEntry<int> ChancePmcTier8 { get; private set; }
+        public ConfigEntry<int> ChanceRaider { get; private set; }
+        public ConfigEntry<int> ChanceGuard { get; private set; }
+        public ConfigEntry<int> ChanceBoss { get; private set; }
 
         private CamoPreviewUI _previewUi;
         private Texture2D _iconTexture;
@@ -105,6 +120,32 @@ namespace MasteryCamo.Client
                 2.0f,
                 new ConfigDescription("Maximum _ReactiveLevel multiplier driven by raid kills.", new AcceptableValueRange<float>(0.5f, 2.5f)));
 
+            EnableBotCamos = Config.Bind(
+                "BotCamos",
+                "EnableBotCamos",
+                true,
+                "Assign random tiered camos from BepInEx/config/MasteryCamo/bot_tiers.json to spawned AI weapons.");
+
+            PersistLootedBotCamos = Config.Bind(
+                "BotCamos",
+                "PersistLootedBotCamos",
+                true,
+                "Save camos on looted bot weapons permanently when extracting alive.");
+
+            var pctRange = new AcceptableValueRange<int>(0, 100);
+            ChanceScav = Config.Bind("BotCamos", "ChanceScav", 5, new ConfigDescription("Tier 0 (Scav) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier1 = Config.Bind("BotCamos", "ChancePmcTier1", 5, new ConfigDescription("Tier 1 (PMC lvl 1-14) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier2 = Config.Bind("BotCamos", "ChancePmcTier2", 5, new ConfigDescription("Tier 2 (PMC lvl 15-24) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier3 = Config.Bind("BotCamos", "ChancePmcTier3", 5, new ConfigDescription("Tier 3 (PMC lvl 25-34) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier4 = Config.Bind("BotCamos", "ChancePmcTier4", 5, new ConfigDescription("Tier 4 (PMC lvl 35-44) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier5 = Config.Bind("BotCamos", "ChancePmcTier5", 5, new ConfigDescription("Tier 5 (PMC lvl 45-54) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier6 = Config.Bind("BotCamos", "ChancePmcTier6", 5, new ConfigDescription("Tier 6 (PMC lvl 55-64) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier7 = Config.Bind("BotCamos", "ChancePmcTier7", 5, new ConfigDescription("Tier 7 (PMC lvl 65-74) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier8 = Config.Bind("BotCamos", "ChancePmcTier8", 5, new ConfigDescription("Tier 8 (PMC lvl 75+) weapon camo spawn chance (%).", pctRange));
+            ChanceRaider = Config.Bind("BotCamos", "ChanceRaider", 5, new ConfigDescription("Tier R (Raider/Rogue/Cultist) weapon camo spawn chance (%).", pctRange));
+            ChanceGuard = Config.Bind("BotCamos", "ChanceGuard", 5, new ConfigDescription("Tier G (Boss Guard) weapon camo spawn chance (%).", pctRange));
+            ChanceBoss = Config.Bind("BotCamos", "ChanceBoss", 5, new ConfigDescription("Tier B (Boss) weapon camo spawn chance (%).", pctRange));
+
             Store = new CamoStore(PluginDir, Logger);
             Store.Load();
             Store.SyncFromServer(force: true);
@@ -130,6 +171,15 @@ namespace MasteryCamo.Client
                 () => KillsForMaxReactivity.Value,
                 () => MaxReactiveLevel.Value,
                 Logger);
+
+            BotCamos = new BotCamoDistributor(
+                Catalog,
+                Store,
+                () => EnableBotCamos.Value,
+                () => PersistLootedBotCamos.Value,
+                GetBotTierChance,
+                Logger);
+            BotCamos.Load();
 
             _previewUi = new CamoPreviewUI(
                 PluginDir,
@@ -160,6 +210,26 @@ namespace MasteryCamo.Client
         {
             if (Session != null && Session.IsOpen)
                 _previewUi?.Draw();
+        }
+
+        private int GetBotTierChance(BotCamoTier tier)
+        {
+            switch (tier)
+            {
+                case BotCamoTier.Scav: return ChanceScav.Value;
+                case BotCamoTier.PmcT1: return ChancePmcTier1.Value;
+                case BotCamoTier.PmcT2: return ChancePmcTier2.Value;
+                case BotCamoTier.PmcT3: return ChancePmcTier3.Value;
+                case BotCamoTier.PmcT4: return ChancePmcTier4.Value;
+                case BotCamoTier.PmcT5: return ChancePmcTier5.Value;
+                case BotCamoTier.PmcT6: return ChancePmcTier6.Value;
+                case BotCamoTier.PmcT7: return ChancePmcTier7.Value;
+                case BotCamoTier.PmcT8: return ChancePmcTier8.Value;
+                case BotCamoTier.Raider: return ChanceRaider.Value;
+                case BotCamoTier.Guard: return ChanceGuard.Value;
+                case BotCamoTier.Boss: return ChanceBoss.Value;
+                default: return 0;
+            }
         }
 
         private void OnDestroy()
