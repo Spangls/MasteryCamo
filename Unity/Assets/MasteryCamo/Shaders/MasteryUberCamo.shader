@@ -97,7 +97,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         LOD 300
 
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows vertex:vert
+        #pragma surface surf StandardSpecular fullforwardshadows vertex:vert
         #pragma target 4.0
         #include "UnityCG.cginc"
         #include "UnityStandardUtils.cginc"
@@ -353,7 +353,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             smoothness = lerp(smoothness, 0.58, alpha);
         }
 
-        void surf(Input IN, inout SurfaceOutputStandard o)
+        void surf(Input IN, inout SurfaceOutputStandardSpecular o)
         {
             fixed4 origTex = tex2D(_MainTex, IN.uv_MainTex);
             float3 origNormal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_MainTex), _BumpScale);
@@ -688,10 +688,19 @@ Shader "MasteryCamo/UberWeaponCamo"
                 ApplyProjectedSticker(st7, uv7, p7, localNormal, _StickerDir7, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
             }
 
-            o.Albedo = finalAlbedo;
-            o.Metallic = finalMetallic;
-            o.Smoothness = finalSmoothness;
+            float smoothSat = saturate(finalSmoothness);
+            float metalSat = saturate(finalMetallic);
+            // Suppress broad chalky dielectric F0 on matte finishes so dark matte polymer/paint stays black under bright lights,
+            // while glossy dielectrics keep crisp Fresnel highlights and metals remain physically accurate.
+            float matteSpecAtten = lerp(0.08, 1.0, smoothSat * smoothSat);
+            fixed3 dielectricSpec = unity_ColorSpaceDielectricSpec.rgb * matteSpecAtten;
+            fixed3 specColor = lerp(dielectricSpec, finalAlbedo, metalSat);
+
+            o.Albedo = finalAlbedo * (1.0 - metalSat);
+            o.Specular = specColor;
+            o.Smoothness = smoothSat;
             o.Emission = finalEmission;
+            o.Occlusion = 1.0;
             o.Alpha = 1.0;
         }
         ENDCG
