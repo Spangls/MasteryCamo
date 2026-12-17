@@ -8,6 +8,7 @@ namespace MasteryCamo.Client
     public sealed class CamoModulesPanel
     {
         private readonly CamoStore _store;
+        private readonly TemplateLayerStore _templateLayers;
         private readonly PreviewSession _session;
         private readonly CamoMaterialManager _materials;
 
@@ -20,9 +21,10 @@ namespace MasteryCamo.Client
         private bool _mouseInPickedCard;
         private string _pickedSlotPath = string.Empty;
 
-        public CamoModulesPanel(CamoStore store, PreviewSession session, CamoMaterialManager materials)
+        public CamoModulesPanel(CamoStore store, TemplateLayerStore templateLayers, PreviewSession session, CamoMaterialManager materials)
         {
             _store = store;
+            _templateLayers = templateLayers;
             _session = session;
             _materials = materials;
         }
@@ -78,6 +80,9 @@ namespace MasteryCamo.Client
             GUILayout.Label(
                 UiLocale.T("Hover to highlight. L1=Primary, L2=Secondary, L3=Hardware.", "Наведите для подсветки. С1=Основа, С2=Обвесы, С3=Детали."),
                 mutedStyle);
+            GUILayout.Label(
+                UiLocale.T("LMB = this weapon | Shift+LMB = save for all weapons (by module)", "ЛКМ = это оружие | Shift+ЛКМ = сохранить на все сборки (по модулю)"),
+                mutedStyle);
 
             WeaponModuleEntry hoveredEntry = null;
 
@@ -85,11 +90,11 @@ namespace MasteryCamo.Client
             if (pickedEntry != null)
             {
                 GUILayout.Space(4f);
-                DrawPickedCard(weapon, assignment, pickedEntry, mutedStyle, out bool hoveredCard, out bool changedCard);
+                DrawPickedCard(weapon, assignment, pickedEntry, mutedStyle, out bool hoveredCard, out string cardStatus);
                 if (hoveredCard)
                     hoveredEntry = pickedEntry;
-                if (changedCard)
-                    statusMessage = $"{pickedEntry.DisplayName}: {GetOverrideShortLabel(assignment.GetModuleOverride(pickedEntry.SlotPath))}";
+                if (!string.IsNullOrEmpty(cardStatus))
+                    statusMessage = cardStatus;
             }
 
             GUILayout.Space(4f);
@@ -104,8 +109,11 @@ namespace MasteryCamo.Client
                 for (int i = 0; i < _modules.Count; i++)
                 {
                     WeaponModuleEntry entry = _modules[i];
-                    if (DrawModuleRow(weapon, assignment, entry, mutedStyle, isPickedCard: false, out bool changedRow))
-                        statusMessage = $"{entry.DisplayName}: {GetOverrideShortLabel(assignment.GetModuleOverride(entry.SlotPath))}";
+                    if (DrawModuleRow(weapon, assignment, entry, mutedStyle, isPickedCard: false, out string rowStatus) &&
+                        !string.IsNullOrEmpty(rowStatus))
+                    {
+                        statusMessage = rowStatus;
+                    }
 
                     Rect rowRect = GUILayoutUtility.GetLastRect();
                     if (Event.current.type == EventType.Repaint && _mouseInViewport && rowRect.Contains(Event.current.mousePosition))
@@ -147,18 +155,25 @@ namespace MasteryCamo.Client
             return FindModuleByPath(part.SlotPath);
         }
 
-        public static string FormatModuleTooltip(WeaponCamoAssignment assignment, WeaponModuleEntry entry)
+        public static string FormatModuleTooltip(WeaponCamoAssignment assignment, TemplateLayerStore templateLayers, WeaponModuleEntry entry)
         {
             if (entry == null)
                 return string.Empty;
 
-            ModuleLayerOverride ov = assignment != null
+            ModuleLayerOverride localOv = assignment != null
                 ? assignment.GetModuleOverride(entry.SlotPath)
                 : ModuleLayerOverride.Auto;
 
-            string stateLabel = ov == ModuleLayerOverride.Auto
-                ? GetAutoSummary(assignment, entry)
-                : GetOverrideShortLabel(ov);
+            if (localOv != ModuleLayerOverride.Auto)
+                return $"{entry.DisplayName} [{GetOverrideShortLabel(localOv)}]";
+
+            ModuleLayerOverride globalOv = templateLayers != null
+                ? templateLayers.Get(entry.TemplateId)
+                : ModuleLayerOverride.Auto;
+
+            string stateLabel = globalOv != ModuleLayerOverride.Auto
+                ? UiLocale.F("Global: {0}", "Глоб: {0}", GetOverrideShortLabel(globalOv))
+                : GetAutoSummary(assignment, entry);
 
             return $"{entry.DisplayName} [{stateLabel}]";
         }
@@ -202,7 +217,7 @@ namespace MasteryCamo.Client
             WeaponModuleEntry pickedEntry,
             GUIStyle mutedStyle,
             out bool isHovered,
-            out bool changed)
+            out string statusMessage)
         {
             GUILayout.BeginVertical(GUI.skin.box);
             GUILayout.BeginHorizontal();
@@ -211,7 +226,7 @@ namespace MasteryCamo.Client
                 _pickedSlotPath = string.Empty;
             GUILayout.EndHorizontal();
 
-            DrawModuleRow(weapon, assignment, pickedEntry, mutedStyle, isPickedCard: true, out changed);
+            DrawModuleRow(weapon, assignment, pickedEntry, mutedStyle, isPickedCard: true, out statusMessage);
             GUILayout.EndVertical();
 
             Rect cardRect = GUILayoutUtility.GetLastRect();
@@ -226,11 +241,16 @@ namespace MasteryCamo.Client
             WeaponModuleEntry entry,
             GUIStyle mutedStyle,
             bool isPickedCard,
-            out bool changed)
+            out string statusMessage)
         {
-            changed = false;
-            ModuleLayerOverride currentOverride = assignment != null
+            statusMessage = null;
+            bool changed = false;
+
+            ModuleLayerOverride localOverride = assignment != null
                 ? assignment.GetModuleOverride(entry.SlotPath)
+                : ModuleLayerOverride.Auto;
+            ModuleLayerOverride globalOverride = _templateLayers != null
+                ? _templateLayers.Get(entry.TemplateId)
                 : ModuleLayerOverride.Auto;
 
             bool isPickedHighlight = !isPickedCard &&
@@ -243,7 +263,9 @@ namespace MasteryCamo.Client
             {
                 string indent = entry.Depth > 1 ? new string(' ', Math.Min(entry.Depth - 1, 4) * 2) + "- " : string.Empty;
                 string prefix = isPickedHighlight ? "> " : string.Empty;
-                string autoText = GetAutoSummary(assignment, entry);
+                string autoText = globalOverride != ModuleLayerOverride.Auto
+                    ? UiLocale.F("Global: {0}", "Глоб: {0}", GetOverrideShortLabel(globalOverride))
+                    : GetAutoSummary(assignment, entry);
 
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"{prefix}{indent}{entry.DisplayName}", GUILayout.ExpandWidth(true));
@@ -254,11 +276,11 @@ namespace MasteryCamo.Client
             GUILayout.BeginHorizontal();
             Color prevBg = GUI.backgroundColor;
 
-            changed |= DrawOverrideButton(weapon, assignment, entry.SlotPath, ModuleLayerOverride.Auto, currentOverride, UiLocale.T("Auto", "Авто"));
-            changed |= DrawOverrideButton(weapon, assignment, entry.SlotPath, ModuleLayerOverride.Layer1, currentOverride, UiLocale.T("L1", "С1"));
-            changed |= DrawOverrideButton(weapon, assignment, entry.SlotPath, ModuleLayerOverride.Layer2, currentOverride, UiLocale.T("L2", "С2"));
-            changed |= DrawOverrideButton(weapon, assignment, entry.SlotPath, ModuleLayerOverride.Layer3, currentOverride, UiLocale.T("L3", "С3"));
-            changed |= DrawOverrideButton(weapon, assignment, entry.SlotPath, ModuleLayerOverride.Stock, currentOverride, UiLocale.T("Stock", "Сток"));
+            changed |= DrawOverrideButton(weapon, assignment, entry, ModuleLayerOverride.Auto, localOverride, globalOverride, UiLocale.T("Auto", "Авто"), ref statusMessage);
+            changed |= DrawOverrideButton(weapon, assignment, entry, ModuleLayerOverride.Layer1, localOverride, globalOverride, UiLocale.T("L1", "С1"), ref statusMessage);
+            changed |= DrawOverrideButton(weapon, assignment, entry, ModuleLayerOverride.Layer2, localOverride, globalOverride, UiLocale.T("L2", "С2"), ref statusMessage);
+            changed |= DrawOverrideButton(weapon, assignment, entry, ModuleLayerOverride.Layer3, localOverride, globalOverride, UiLocale.T("L3", "С3"), ref statusMessage);
+            changed |= DrawOverrideButton(weapon, assignment, entry, ModuleLayerOverride.Stock, localOverride, globalOverride, UiLocale.T("Stock", "Сток"), ref statusMessage);
 
             GUI.backgroundColor = prevBg;
             GUILayout.EndHorizontal();
@@ -270,15 +292,29 @@ namespace MasteryCamo.Client
         private bool DrawOverrideButton(
             Weapon weapon,
             WeaponCamoAssignment assignment,
-            string slotPath,
+            WeaponModuleEntry entry,
             ModuleLayerOverride option,
-            ModuleLayerOverride current,
-            string label)
+            ModuleLayerOverride localOverride,
+            ModuleLayerOverride globalOverride,
+            string label,
+            ref string statusMessage)
         {
-            bool active = option == current;
-            GUI.backgroundColor = active
-                ? (option == ModuleLayerOverride.Auto ? new Color(0.35f, 0.65f, 0.85f) : new Color(0.85f, 0.55f, 0.15f))
-                : Color.white;
+            if (localOverride != ModuleLayerOverride.Auto && option == localOverride)
+            {
+                GUI.backgroundColor = new Color(0.85f, 0.55f, 0.15f);
+            }
+            else if (localOverride == ModuleLayerOverride.Auto && globalOverride != ModuleLayerOverride.Auto && option == globalOverride)
+            {
+                GUI.backgroundColor = new Color(0.22f, 0.70f, 0.78f);
+            }
+            else if (localOverride == ModuleLayerOverride.Auto && globalOverride == ModuleLayerOverride.Auto && option == ModuleLayerOverride.Auto)
+            {
+                GUI.backgroundColor = new Color(0.35f, 0.65f, 0.85f);
+            }
+            else
+            {
+                GUI.backgroundColor = Color.white;
+            }
 
             if (!GUILayout.Button(label, GUILayout.Height(20f)))
                 return false;
@@ -286,12 +322,36 @@ namespace MasteryCamo.Client
             if (assignment == null || weapon == null)
                 return false;
 
-            if (!assignment.SetModuleOverride(slotPath, option))
+            bool shiftHeld = Event.current.shift || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (shiftHeld)
+            {
+                if (_templateLayers == null || string.IsNullOrEmpty(entry.TemplateId))
+                    return false;
+
+                bool tplChanged = _templateLayers.Set(entry.TemplateId, option, entry.DisplayName);
+                bool clearedLocal = assignment.GetModuleOverride(entry.SlotPath) != ModuleLayerOverride.Auto &&
+                                    assignment.SetModuleOverride(entry.SlotPath, ModuleLayerOverride.Auto);
+                if (clearedLocal)
+                    _store.Set(assignment);
+
+                if (!tplChanged && !clearedLocal)
+                    return false;
+
+                _session.MarkIconDirty();
+                _materials.RefreshAllLiveWeapons();
+                statusMessage = option == ModuleLayerOverride.Auto
+                    ? UiLocale.F("Global rule cleared: {0}", "Глобальное правило снято: {0}", entry.DisplayName)
+                    : UiLocale.F("Global (all weapons) {0}: {1}", "Глобально (все сборки) {0}: {1}", entry.DisplayName, GetOverrideShortLabel(option));
+                return true;
+            }
+
+            if (!assignment.SetModuleOverride(entry.SlotPath, option))
                 return false;
 
             _store.Set(assignment);
             _session.MarkIconDirty();
             _materials.RefreshActivePreview();
+            statusMessage = $"{entry.DisplayName}: {GetOverrideShortLabel(option)}";
             return true;
         }
 

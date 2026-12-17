@@ -10,7 +10,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **3-Layer Weapon Camo System**
   - Separates finishes into **Primary** (receivers, handguards, barrels, chassis), **Secondary** (stocks, grips, magazines, optics, muzzles, tactical devices, foregrips), and **Hardware** accents.
   - Preserves original Escape from Tarkov surface wear, engravings, and normal/specular details underneath the finish.
-  - Quick per-category toggles right inside the customization menu to include or exclude **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a dedicated **Parts** tab to override individual weapon modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) with live 3D hover highlighting and click-on-weapon picking.
+  - Quick per-category toggles right inside the customization menu to include or exclude **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a dedicated **Parts** tab to override individual weapon modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) per weapon (**LMB**) or globally across all weapons by module template (**Shift+LMB**) with live 3D hover highlighting and click-on-weapon picking.
 - **Built-in Camo Finishes**
   - **Mastery:** Gold, Platinum, Polyatomic, Dark Matter, Solar Nova, Damascus (MW19), Harmonic Breach.
   - **Tactical & Solid:** Tactical Two-Tone, Matte Black.
@@ -49,13 +49,13 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 4. Launch the SPT server and client.
 
 > [!TIP]
-> Saved weapon camos and stickers are stored outside the mod folders (`SPT_Runtime/user/MasteryCamo/<profileId>.json` and fallback `BepInEx/config/MasteryCamo/`), so updating or replacing the mod files will not wipe your customized weapons.
+> Saved weapon camos, stickers, and global module rules (`BepInEx/config/MasteryCamo/template_layers.json`) are stored outside the mod folders (`SPT_Runtime/user/MasteryCamo/<profileId>.json` and fallback `BepInEx/config/MasteryCamo/`), so updating or replacing the mod files will not wipe your customized weapons.
 
 ## Usage
 
 1. Right-click any weapon in your stash or character inventory and choose **MASTERY CAMO**.
 2. Use the **Camos** tab to filter by category, search by name, toggle which attachment types get painted, and tweak scale, rotation, and X/Y offsets.
-3. Open the **Parts** tab to inspect individual weapon modules (hover a row to highlight the part in 3D, or enable **Pick on weapon** to click a part directly) and assign `Auto`, `L1` (Primary), `L2` (Secondary), `L3` (Hardware), or `Stock`.
+3. Open the **Parts** tab to inspect individual weapon modules (hover a row to highlight the part in 3D, or enable **Pick on weapon** to click a part directly) and assign `Auto`, `L1` (Primary), `L2` (Secondary), `L3` (Hardware), or `Stock` (**LMB** = this weapon only, **Shift+LMB** = save globally for that module template across all weapons).
 4. Switch to the **Stickers** tab, pick a sticker, and click or drag directly on the 3D weapon model to position it.
 5. Close the window to save and refresh the stash icon.
 

@@ -31,6 +31,7 @@ namespace MasteryCamo.Client
     {
         public string SlotPath { get; set; } = "root";
         public string SlotId { get; set; } = string.Empty;
+        public string TemplateId { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
         public int Depth { get; set; }
         public int Order { get; set; }
@@ -172,6 +173,7 @@ namespace MasteryCamo.Client
         private readonly string _pluginDir;
         private readonly string _masksDir;
         private readonly CamoStore _store;
+        private readonly TemplateLayerStore _templateLayers;
         private readonly CamoCatalog _catalog;
         private readonly StickerCatalog _stickerCatalog;
         private readonly PreviewSession _session;
@@ -195,6 +197,7 @@ namespace MasteryCamo.Client
         public CamoMaterialManager(
             string pluginDir,
             CamoStore store,
+            TemplateLayerStore templateLayers,
             CamoCatalog catalog,
             StickerCatalog stickerCatalog,
             PreviewSession session,
@@ -204,6 +207,7 @@ namespace MasteryCamo.Client
             _pluginDir = pluginDir;
             _masksDir = Path.Combine(pluginDir, "masks");
             _store = store;
+            _templateLayers = templateLayers;
             _catalog = catalog;
             _stickerCatalog = stickerCatalog;
             _session = session;
@@ -321,6 +325,7 @@ namespace MasteryCamo.Client
                     {
                         SlotPath = part.SlotPath,
                         SlotId = part.SlotId,
+                        TemplateId = part.Item != null ? part.Item.StringTemplateId : weapon.StringTemplateId,
                         DisplayName = displayName,
                         Depth = part.Depth,
                         Order = part.Order,
@@ -428,6 +433,7 @@ namespace MasteryCamo.Client
                 ResolvedPartInfo part = ResolvePartForTransform(renderer.transform, weaponRootObj.transform, slotLookup, weapon);
                 PaintLayer layer = CamoLayerClassifier.ResolveModuleLayer(
                     assignment,
+                    _templateLayers,
                     part.SlotPath,
                     part.SlotId,
                     part.Item,
@@ -476,6 +482,7 @@ namespace MasteryCamo.Client
             string slotPath = BuildSlotPath(slot, out _);
             PaintLayer layer = CamoLayerClassifier.ResolveModuleLayer(
                 assignment,
+                _templateLayers,
                 slotPath,
                 slot?.ID,
                 slot?.ContainedItem,
@@ -601,6 +608,42 @@ namespace MasteryCamo.Client
 
             if (!refreshedPreview && _session.IsOpen && _session.PreviewRootObject != null && _session.CurrentWeapon != null)
                 ApplyToWeaponObject(_session.PreviewRootObject, _session.CurrentWeapon, isPreview: true);
+        }
+
+        public void RefreshAllLiveWeapons()
+        {
+            var staleIds = new List<int>();
+            var entries = new List<LiveWeaponEntry>(_liveWeapons.Count);
+
+            foreach (var kvp in _liveWeapons)
+            {
+                if (kvp.Value.RootObj == null || kvp.Value.Weapon == null)
+                {
+                    staleIds.Add(kvp.Key);
+                    continue;
+                }
+                entries.Add(kvp.Value);
+            }
+
+            for (int i = 0; i < staleIds.Count; i++)
+                _liveWeapons.Remove(staleIds[i]);
+
+            int previewId = (_session.IsOpen && _session.PreviewRootObject != null)
+                ? _session.PreviewRootObject.GetInstanceID()
+                : 0;
+
+            for (int i = 0; i < entries.Count; i++)
+            {
+                LiveWeaponEntry entry = entries[i];
+                bool isPreviewObj = previewId != 0 && entry.RootObj.GetInstanceID() == previewId;
+                ApplyToWeaponObject(entry.RootObj, entry.Weapon, isPreview: isPreviewObj);
+            }
+
+            if (_session.IsOpen && _session.PreviewRootObject != null && _session.CurrentWeapon != null &&
+                !_liveWeapons.ContainsKey(_session.PreviewRootObject.GetInstanceID()))
+            {
+                ApplyToWeaponObject(_session.PreviewRootObject, _session.CurrentWeapon, isPreview: true);
+            }
         }
 
         public void UpdateStickersLive(Weapon weapon)

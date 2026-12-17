@@ -179,6 +179,7 @@ namespace MasteryCamo.Client
 
         public static PaintLayer ResolveModuleLayer(
             WeaponCamoAssignment assignment,
+            TemplateLayerStore templateLayers,
             string slotPath,
             string slotId,
             Item partItem,
@@ -189,6 +190,9 @@ namespace MasteryCamo.Client
             ModuleLayerOverride ov = assignment != null
                 ? assignment.GetModuleOverride(slotPath)
                 : ModuleLayerOverride.Auto;
+
+            if (ov == ModuleLayerOverride.Auto && templateLayers != null && partItem != null)
+                ov = templateLayers.Get(partItem.StringTemplateId);
 
             switch (ov)
             {

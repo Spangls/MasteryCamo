@@ -383,7 +383,7 @@ namespace MasteryCamo.Client
     {
         public static void MixWeaponCamoHash(Item item, ref int hash)
         {
-            if (!(item is Weapon))
+            if (!(item is Weapon weapon))
                 return;
 
             Plugin plugin = Plugin.Instance;
@@ -393,7 +393,13 @@ namespace MasteryCamo.Client
             string weaponId = plugin.Materials.ResolveOriginalWeaponId(item.Id);
             int mix = plugin.Store.ComputeIconHashMix(weaponId, plugin.Catalog.ReloadGeneration);
             if (mix != 0)
+            {
+                int tplMix = plugin.TemplateLayers != null ? plugin.TemplateLayers.ComputeWeaponHashMix(weapon) : 0;
+                if (tplMix != 0)
+                    mix = unchecked(mix * 397 ^ tplMix);
+
                 hash = unchecked(hash * 397 ^ mix);
+            }
         }
     }
 

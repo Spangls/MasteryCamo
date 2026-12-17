@@ -33,6 +33,7 @@ namespace MasteryCamo.Client
         private readonly CamoCatalog _catalog;
         private readonly StickerCatalog _stickerCatalog;
         private readonly CamoStore _store;
+        private readonly TemplateLayerStore _templateLayers;
         private readonly PreviewSession _session;
         private readonly CamoMaterialManager _materials;
         private readonly CamoShaderProvider _shaderProvider;
@@ -79,6 +80,7 @@ namespace MasteryCamo.Client
             CamoCatalog catalog,
             StickerCatalog stickerCatalog,
             CamoStore store,
+            TemplateLayerStore templateLayers,
             PreviewSession session,
             CamoMaterialManager materials,
             CamoShaderProvider shaderProvider,
@@ -90,13 +92,14 @@ namespace MasteryCamo.Client
             _catalog = catalog;
             _stickerCatalog = stickerCatalog;
             _store = store;
+            _templateLayers = templateLayers;
             _session = session;
             _materials = materials;
             _shaderProvider = shaderProvider;
             _progression = progression;
             _isEditorEnabled = isEditorEnabled;
             _editorPanel = new CamoPresetEditorPanel(catalog, materials, session);
-            _modulesPanel = new CamoModulesPanel(store, session, materials);
+            _modulesPanel = new CamoModulesPanel(store, templateLayers, session, materials);
             _logger = logger;
         }
 
@@ -1025,7 +1028,7 @@ namespace MasteryCamo.Client
             }
 
             if (_pickHoveredModule != null && string.IsNullOrEmpty(hoveredTooltip))
-                hoveredTooltip = CamoModulesPanel.FormatModuleTooltip(_store.Get(weapon.Id), _pickHoveredModule);
+                hoveredTooltip = CamoModulesPanel.FormatModuleTooltip(_store.Get(weapon.Id), _templateLayers, _pickHoveredModule);
 
             if (ev.type == EventType.MouseDown && ev.button == 1)
             {
@@ -1241,10 +1244,11 @@ namespace MasteryCamo.Client
             {
                 _catalog.Reload();
                 _stickerCatalog?.Reload();
+                _templateLayers?.Load();
                 _modulesPanel.InvalidateCache();
                 _materials.ClearTextureCache();
                 _session.MarkIconDirty();
-                _materials.RefreshActivePreview();
+                _materials.RefreshAllLiveWeapons();
                 int stCount = _stickerCatalog != null ? _stickerCatalog.Stickers.Count : 0;
                 _debugStatus = UiLocale.F("Reloaded: {0} presets, {1} stickers.", "Обновлено: {0} пресетов, {1} наклеек.", _catalog.Presets.Count, stCount);
             }

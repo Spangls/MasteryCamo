@@ -16,6 +16,7 @@ namespace MasteryCamo.Client
 
         public string PluginDir { get; private set; }
         public CamoStore Store { get; private set; }
+        public TemplateLayerStore TemplateLayers { get; private set; }
         public CamoCatalog Catalog { get; private set; }
         public StickerCatalog Stickers { get; private set; }
         public PreviewSession Session { get; private set; }
@@ -100,6 +101,9 @@ namespace MasteryCamo.Client
             Store.Load();
             Store.SyncFromServer(force: true);
 
+            TemplateLayers = new TemplateLayerStore(Logger);
+            TemplateLayers.Load();
+
             Catalog = new CamoCatalog(PluginDir, Logger);
             Catalog.Reload();
 
@@ -110,7 +114,7 @@ namespace MasteryCamo.Client
             ShaderProvider = new CamoShaderProvider(PluginDir, Logger);
             ShaderProvider.Load();
 
-            Materials = new CamoMaterialManager(PluginDir, Store, Catalog, Stickers, Session, ShaderProvider, Logger);
+            Materials = new CamoMaterialManager(PluginDir, Store, TemplateLayers, Catalog, Stickers, Session, ShaderProvider, Logger);
             Progression = new ProgressionEvaluator(() => !UnlockAll.Value);
             Killstreaks = new KillstreakTracker(
                 Materials,
@@ -124,6 +128,7 @@ namespace MasteryCamo.Client
                 Catalog,
                 Stickers,
                 Store,
+                TemplateLayers,
                 Session,
                 Materials,
                 ShaderProvider,
