@@ -16,7 +16,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - **Tactical & Solid:** Tactical Two-Tone, Matte Black.
   - Support for dropping in custom `.png`/`.jpg` textures or `.json` presets, with automatic on-disk thumbnail caching so large texture packs browse smoothly.
 - **Live 3D Preview & Adjustments**
-  - Right-click any weapon in your stash or inventory and select **MASTERY CAMO** to inspect and customize it in a 3D preview window.
+  - Right-click any weapon in your stash or inventory and select **MASTERY CAMO** to inspect and customize it in a 3D preview window with built-in adjustable studio lighting.
   - Adjust pattern **Scale**, rotate textures in **90°** steps, and fine-tune **X/Y offsets** in real time.
 - **Killstreak Reactivity**
   - Animated Mastery camos dynamically increase their glow and visual intensity as you rack up kills during a raid (with a preview slider in the customization window).
@@ -68,6 +68,8 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 - **General**
   - `Language` (`Auto` by default: `Auto` / `English` / `Russian`): selects the in-game customization window language (`Auto` follows Escape from Tarkov's language and falls back to English).
+- **Preview**
+  - `StudioLight` (`1.0` by default, range `0.0-2.5`): controls studio lighting intensity inside the 3D customization preview (`0` = stock dark EFT preview).
 - **Progression**
   - `UnlockAll` (`false` by default): unlocks all camos and preset stickers regardless of achievement or kill requirements.
 - **Reactivity**

@@ -129,6 +129,7 @@ namespace MasteryCamo.Client
             DrawHeader(weapon, currentAssignment, activePreset);
             GUILayout.Space(4f);
             DrawModeTabs(currentAssignment);
+            DrawStudioLightSlider();
             GUILayout.Space(4f);
             if (_activeTab != UiTab.Editor)
                 DrawCategoryToggles(currentAssignment);
@@ -249,6 +250,28 @@ namespace MasteryCamo.Client
 
             GUI.backgroundColor = prevBg;
             GUILayout.EndHorizontal();
+        }
+
+        private void DrawStudioLightSlider()
+        {
+            float current = _session.StudioLightIntensity;
+
+            GUILayout.Space(2f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(UiLocale.F("Light: {0:0.00}", "Свет: {0:0.00}", current), GUILayout.Width(84f));
+            float nextRaw = GUILayout.HorizontalSlider(current, 0.0f, 2.5f);
+            float next = Mathf.Clamp(Mathf.Round(nextRaw * 20f) / 20f, 0.0f, 2.5f);
+            bool toggleOff = current > 0.01f;
+            if (GUILayout.Button(toggleOff ? UiLocale.T("Stock", "Сток") : "1.0", GUILayout.Width(52f), GUILayout.Height(18f)))
+                next = toggleOff ? 0.0f : 1.0f;
+            GUILayout.EndHorizontal();
+
+            if (Mathf.Abs(next - current) >= 0.04f)
+            {
+                _session.SetStudioLightIntensity(next);
+                if (Plugin.Instance?.PreviewStudioLight != null)
+                    Plugin.Instance.PreviewStudioLight.Value = next;
+            }
         }
 
         private void DrawCategoryToggles(WeaponCamoAssignment assignment)

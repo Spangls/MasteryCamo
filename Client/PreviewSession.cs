@@ -15,8 +15,10 @@ namespace MasteryCamo.Client
         private const float WaitTimeoutSeconds = 5f;
         private float _waitStartedRealtime;
         private bool _iconRefreshPending;
+        private PreviewLightingRig _lightingRig;
 
         public Profile ActiveProfile { get; private set; }
+        public float StudioLightIntensity => _lightingRig?.Intensity ?? (Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
 
         public bool IsWaitingForPreview { get; private set; }
         public bool IsOpen { get; private set; }
@@ -93,8 +95,15 @@ namespace MasteryCamo.Client
             PreviewRootObject = previewObj;
             PreviewRotator = rotator;
             PreviewCamera = previewCamera;
+            _lightingRig?.Dispose();
+            _lightingRig = new PreviewLightingRig(previewCamera, previewObj, Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
             CaptureWeaponAxes(previewObj, previewCamera);
             return true;
+        }
+
+        public void SetStudioLightIntensity(float intensity)
+        {
+            _lightingRig?.SetIntensity(intensity);
         }
 
         private void CaptureWeaponAxes(GameObject previewObj, Camera previewCamera)
@@ -127,6 +136,8 @@ namespace MasteryCamo.Client
 
         public void Close()
         {
+            _lightingRig?.Dispose();
+            _lightingRig = null;
             FlushIconRefresh();
             Plugin.Instance?.Materials?.SetPreviewReactiveLevel(0f);
             IsWaitingForPreview = false;
