@@ -69,6 +69,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _VeinSharpness ("Vein Sharpness", Range(1, 10)) = 4.0
         _SparkleIntensity ("Starfield Sparkle", Range(0, 2)) = 0.45
         _ReactiveLevel ("Killstreak Reactive Level", Range(0, 2)) = 0
+        _StudioReflection ("Studio Softbox Reflection", Range(0, 2)) = 0
 
         [Header(Weapon Stickers)]
         _StickerCount ("Active Sticker Count (0-8)", Float) = 0
@@ -107,6 +108,8 @@ Shader "MasteryCamo/UberWeaponCamo"
             float3 localPos;
             float3 localNormal;
             float3 localViewDir;
+            float3 worldRefl;
+            INTERNAL_DATA
         };
 
         sampler2D _MainTex;
@@ -172,6 +175,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         half _VeinSharpness;
         half _SparkleIntensity;
         half _ReactiveLevel;
+        half _StudioReflection;
 
         half _StickerCount;
         UNITY_DECLARE_TEX2D(_StickerTex0);
@@ -496,24 +500,61 @@ Shader "MasteryCamo/UberWeaponCamo"
                 }
                 else
                 {
-                    // Mode 5: Harmonic Breach - black-metallic parallelograms, silver bevel edges, converging crimson-to-rose wave
+                    // Mode 5: Harmonic Breach - interlocking tech mosaic data map (or procedural fallback), crisp pure-white borders, glossy converging wave
                     float3 triSharp = pow(abs(localNormal), 10.0);
                     triSharp /= max(triSharp.x + triSharp.y + triSharp.z, 0.0001);
 
-                    float2 pScale = float2(1.0, 1.0) * _TriplanarScale * _GlobalTextureScale * 2.2;
-                    float2 uvX = RotateUV90CW(IN.localPos.zy * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                    float2 uvY = RotateUV90CW(IN.localPos.xz * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                    float2 uvZ = RotateUV90CW(IN.localPos.xy * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                    float borderMask;
+                    float bevelShade;
+                    float2 domHash;
 
-                    float bX, bY, bZ, bvX, bvY, bvZ;
-                    float2 hX, hY, hZ;
-                    EvalParallelogramCell(uvX, bX, bvX, hX);
-                    EvalParallelogramCell(uvY, bY, bvY, hY);
-                    EvalParallelogramCell(uvZ, bZ, bvZ, hZ);
+                    if (_Layer1UseTex > 0.5)
+                    {
+                        if (_ProjectionMode > 0.5)
+                        {
+                            float2 uvMap = RotateUV90CW(IN.uv_MainTex, _GlobalTextureRotation) * _Layer1Tiling.xy * _GlobalTextureScale + _GlobalTextureOffset.xy;
+                            fixed4 segMap = tex2D(_Layer1Tex, uvMap);
+                            borderMask = segMap.b;
+                            bevelShade = segMap.a;
+                            domHash = segMap.rg;
+                        }
+                        else
+                        {
+                            float2 pScale = _Layer1Tiling.xy * _TriplanarScale * _GlobalTextureScale;
+                            float2 uvX = RotateUV90CW(IN.localPos.zy * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                            float2 uvY = RotateUV90CW(IN.localPos.xz * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                            float2 uvZ = RotateUV90CW(IN.localPos.xy * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
 
-                    float borderMask = bX * triSharp.x + bY * triSharp.y + bZ * triSharp.z;
-                    float bevelShade = bvX * triSharp.x + bvY * triSharp.y + bvZ * triSharp.z;
-                    float2 domHash = (triSharp.x >= triSharp.y && triSharp.x >= triSharp.z) ? hX : ((triSharp.y >= triSharp.z) ? hY : hZ);
+                            fixed4 segX = tex2D(_Layer1Tex, uvX);
+                            fixed4 segY = tex2D(_Layer1Tex, uvY);
+                            fixed4 segZ = tex2D(_Layer1Tex, uvZ);
+
+                            borderMask = segX.b * triSharp.x + segY.b * triSharp.y + segZ.b * triSharp.z;
+                            fixed4 domSeg = (triSharp.x >= triSharp.y && triSharp.x >= triSharp.z) ? segX : ((triSharp.y >= triSharp.z) ? segY : segZ);
+                            domHash = domSeg.rg;
+                            bevelShade = domSeg.a;
+                        }
+
+                        // Data map alpha holds bevel shading, not opacity.
+                        texAlpha = lerp(texAlpha, 1.0, masteryMask);
+                    }
+                    else
+                    {
+                        float2 pScale = float2(1.0, 1.0) * _TriplanarScale * _GlobalTextureScale * 2.2;
+                        float2 uvX = RotateUV90CW(IN.localPos.zy * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                        float2 uvY = RotateUV90CW(IN.localPos.xz * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                        float2 uvZ = RotateUV90CW(IN.localPos.xy * pScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+
+                        float bX, bY, bZ, bvX, bvY, bvZ;
+                        float2 hX, hY, hZ;
+                        EvalParallelogramCell(uvX, bX, bvX, hX);
+                        EvalParallelogramCell(uvY, bY, bvY, hY);
+                        EvalParallelogramCell(uvZ, bZ, bvZ, hZ);
+
+                        borderMask = bX * triSharp.x + bY * triSharp.y + bZ * triSharp.z;
+                        bevelShade = bvX * triSharp.x + bvY * triSharp.y + bvZ * triSharp.z;
+                        domHash = (triSharp.x >= triSharp.y && triSharp.x >= triSharp.z) ? hX : ((triSharp.y >= triSharp.z) ? hY : hZ);
+                    }
 
                     float normDist = saturate(abs(dot(IN.localPos, _WeaponLengthAxis.xyz) - _WeaponLengthAxis.w));
                     float speed = max(abs(_ScrollParams.x), 0.05);
@@ -528,22 +569,25 @@ Shader "MasteryCamo/UberWeaponCamo"
                     float active = saturate(turnedOn * stillLit);
                     float leadFlash = smoothstep(0.16, 0.0, abs(tileDist - leadFront)) * stillLit;
 
-                    fixed3 darkFace = _MasteryColorDeep.rgb * lerp(0.68, 1.32, domHash.y) * lerp(0.86, 1.14, bevelShade);
+                    fixed3 darkFace = _MasteryColorDeep.rgb * lerp(0.76, 1.24, domHash.y) * lerp(0.88, 1.12, bevelShade);
+
                     fixed3 crimsonDeep = _MasteryColorMid.rgb * 0.55;
                     fixed3 roseRed = lerp(crimsonDeep, _MasteryColorMid.rgb, saturate(domHash.y * 1.4));
-                    roseRed = lerp(roseRed, _MasteryColorHigh.rgb, smoothstep(0.45, 0.98, domHash.y * 0.7 + bevelShade * 0.4));
-                    roseRed += _FresnelColor.rgb * (fresnel * (0.20 + 0.30 * active));
+                    roseRed = lerp(roseRed, _MasteryColorHigh.rgb, smoothstep(0.42, 0.95, domHash.y * 0.7 + bevelShade * 0.4));
+                    roseRed += _FresnelColor.rgb * (fresnel * (0.30 + 0.45 * active));
 
                     fixed3 faceCol = lerp(darkFace, roseRed, active);
-                    fixed3 borderCol = lerp(_VeinColor.rgb, lerp(_VeinColor.rgb, _MasteryColorHigh.rgb, 0.35), active);
+                    fixed3 borderCol = _VeinColor.rgb;
                     fixed3 breachAlbedo = lerp(faceCol, borderCol, borderMask);
 
-                    fixed3 breachEmit = (active * 0.14 + leadFlash * 0.55) * reactiveBoost * lerp(_MasteryColorMid.rgb, _MasteryColorHigh.rgb, 0.55) * (1.0 - borderMask * 0.5);
+                    fixed3 faceEmit = (active * 0.16 + leadFlash * 0.58) * reactiveBoost * lerp(_MasteryColorMid.rgb, _MasteryColorHigh.rgb, 0.55) * (1.0 - borderMask * 0.8);
+                    fixed3 borderEmit = borderMask * lerp(fixed3(0.24, 0.25, 0.28), fixed3(0.42, 0.38, 0.40), active);
+                    fixed3 breachEmit = faceEmit + borderEmit;
 
                     paintAlbedo = lerp(paintAlbedo, breachAlbedo, masteryMask);
                     paintEmission = lerp(paintEmission, breachEmit, masteryMask);
-                    paintMetallic = lerp(paintMetallic, lerp(0.94, 0.98, borderMask), masteryMask);
-                    paintSmooth = lerp(paintSmooth, lerp(0.88, 0.96, borderMask), masteryMask);
+                    paintMetallic = lerp(paintMetallic, lerp(0.96, 0.38, borderMask), masteryMask);
+                    paintSmooth = lerp(paintSmooth, lerp(lerp(0.95, 0.98, bevelShade), 0.94, borderMask), masteryMask);
                 }
             }
 
@@ -558,6 +602,24 @@ Shader "MasteryCamo/UberWeaponCamo"
             float finalMetallic = lerp(0.25, paintMetallic, effectivePaintWeight);
             float finalSmoothness = lerp(origTex.a, finalPaintedSmooth, effectivePaintWeight);
             fixed3 finalEmission = min(paintEmission * effectivePaintWeight, fixed3(3.2, 3.2, 3.2));
+
+            o.Normal = origNormal;
+
+            if (_StudioReflection > 0.001)
+            {
+                float3 refl = normalize(WorldReflectionVector(IN, o.Normal));
+                float topBox = smoothstep(0.30, 0.88, refl.y);
+                float sideBoxA = pow(saturate(dot(refl, normalize(float3(0.55, 0.65, 0.52)))), 8.0);
+                float sideBoxB = pow(saturate(dot(refl, normalize(float3(-0.62, 0.52, -0.58)))), 10.0);
+                float horizonRim = pow(1.0 - abs(refl.y), 4.0) * 0.25;
+                float studioLuma = topBox * 0.45 + sideBoxA * 0.85 + sideBoxB * 0.55 + horizonRim;
+
+                float glossFactor = pow(saturate(finalSmoothness), 3.0);
+                float studioFresnel = lerp(0.18, 1.0, pow(1.0 - ndotv, 2.5));
+                fixed3 specTint = lerp(fixed3(0.92, 0.95, 1.0), max(finalAlbedo, fixed3(0.28, 0.30, 0.34)), finalMetallic);
+                float specStrength = lerp(0.45 * studioFresnel, 1.0, finalMetallic) * glossFactor * _StudioReflection;
+                finalEmission = min(finalEmission + specTint * (studioLuma * specStrength * 0.42), fixed3(3.2, 3.2, 3.2));
+            }
 
             if (_StickerCount > 0.5)
             {
@@ -617,7 +679,6 @@ Shader "MasteryCamo/UberWeaponCamo"
             }
 
             o.Albedo = finalAlbedo;
-            o.Normal = origNormal;
             o.Metallic = finalMetallic;
             o.Smoothness = finalSmoothness;
             o.Emission = finalEmission;

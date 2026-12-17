@@ -26,6 +26,7 @@ namespace MasteryCamo.Client
         public Sprite ContextMenuIcon { get; private set; }
 
         public ConfigEntry<bool> UnlockAll { get; private set; }
+        public ConfigEntry<bool> EnablePresetEditor { get; private set; }
         public ConfigEntry<bool> EnableKillstreakReactivity { get; private set; }
         public ConfigEntry<int> KillsForMaxReactivity { get; private set; }
         public ConfigEntry<float> MaxReactiveLevel { get; private set; }
@@ -45,6 +46,12 @@ namespace MasteryCamo.Client
                 "UnlockAll",
                 false,
                 "Unlock all camo presets and preset stickers (ignores quests, achievements, and kill requirements).");
+
+            EnablePresetEditor = Config.Bind(
+                "Debug",
+                "EnablePresetEditor",
+                false,
+                "Show live Camo Preset Editor tab in the MASTERY CAMO window for tweaking colors, gloss, metallic, textures, and mastery effects.");
 
             EnableKillstreakReactivity = Config.Bind(
                 "Reactivity",
@@ -87,7 +94,17 @@ namespace MasteryCamo.Client
                 () => MaxReactiveLevel.Value,
                 Logger);
 
-            _previewUi = new CamoPreviewUI(PluginDir, Catalog, Stickers, Store, Session, Materials, ShaderProvider, Progression, Logger);
+            _previewUi = new CamoPreviewUI(
+                PluginDir,
+                Catalog,
+                Stickers,
+                Store,
+                Session,
+                Materials,
+                ShaderProvider,
+                Progression,
+                () => EnablePresetEditor.Value,
+                Logger);
             CreateContextMenuIcon();
 
             PatchHooks.EnableAll();

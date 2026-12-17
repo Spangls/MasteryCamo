@@ -148,7 +148,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 14;
+        private const int CurrentPresetSchemaVersion = 16;
 
         private void EnsureDefaultPresets()
         {
@@ -167,6 +167,7 @@ namespace MasteryCamo.Client
                     PreviewAccentHex = "#FF2AF5",
                     OriginalDetailStrength = 0.42f,
                     OriginalGlossStrength = 0.55f,
+                    StudioReflection = 0.25f,
                     ProjectionMode = 0,
                     TriplanarScale = 3.2f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#2E0C58", Metallic = 0.55f, Smoothness = 0.84f },
@@ -211,6 +212,7 @@ namespace MasteryCamo.Client
                     PreviewAccentHex = "#FFF0A8",
                     OriginalDetailStrength = 0.50f,
                     OriginalGlossStrength = 0.65f,
+                    StudioReflection = 0.45f,
                     ProjectionMode = 0,
                     TriplanarScale = 4.0f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#E3B341", Metallic = 0.96f, Smoothness = 0.86f },
@@ -243,6 +245,7 @@ namespace MasteryCamo.Client
                     PreviewAccentHex = "#FFFFFF",
                     OriginalDetailStrength = 0.50f,
                     OriginalGlossStrength = 0.65f,
+                    StudioReflection = 0.45f,
                     ProjectionMode = 0,
                     TriplanarScale = 4.0f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#D2D8E0", Metallic = 0.97f, Smoothness = 0.88f },
@@ -275,6 +278,7 @@ namespace MasteryCamo.Client
                     PreviewAccentHex = "#57D8FF",
                     OriginalDetailStrength = 0.48f,
                     OriginalGlossStrength = 0.60f,
+                    StudioReflection = 0.25f,
                     ProjectionMode = 0,
                     TriplanarScale = 4.0f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#6228B8", Metallic = 0.82f, Smoothness = 0.86f },
@@ -314,6 +318,7 @@ namespace MasteryCamo.Client
                     PreviewAccentHex = "#FFB830",
                     OriginalDetailStrength = 0.42f,
                     OriginalGlossStrength = 0.58f,
+                    StudioReflection = 0.25f,
                     ProjectionMode = 0,
                     TriplanarScale = 3.2f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#4A1205", Metallic = 0.60f, Smoothness = 0.85f },
@@ -359,6 +364,7 @@ namespace MasteryCamo.Client
                     ThumbnailPath = "textures/camos/damascus_primary.png",
                     OriginalDetailStrength = 0.50f,
                     OriginalGlossStrength = 0.65f,
+                    StudioReflection = 0.45f,
                     ProjectionMode = 0,
                     TriplanarScale = 0.82f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_primary.png", Tiling = 1.0f, Metallic = 0.92f, Smoothness = 0.85f },
@@ -382,15 +388,16 @@ namespace MasteryCamo.Client
                     Id = "harmonic_breach",
                     Name = "Harmonic Breach",
                     Category = CamoCategory.Mastery,
-                    Description = "Black metallic parallelogram mosaic with silver bevel edges; crimson-to-rose metallic waves converge from muzzle and stock to center, paired with glossy black plastic attachments.",
+                    Description = "Black metallic interlocking tech mosaic with crisp white borders; crimson-to-rose glossy metallic waves converge from muzzle and stock to center, paired with glossy black plastic attachments.",
                     PreviewColorHex = "#14161D",
-                    PreviewAccentHex = "#E62244",
+                    PreviewAccentHex = "#FF4270",
                     ThumbnailPath = "textures/camos/harmonic_breach_thumb.png",
                     OriginalDetailStrength = 0.45f,
                     OriginalGlossStrength = 0.25f,
+                    StudioReflection = 0.85f,
                     ProjectionMode = 0,
-                    TriplanarScale = 4.2f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#14161D", Metallic = 0.94f, Smoothness = 0.88f },
+                    TriplanarScale = 2.6f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#14161D", TexturePath = "textures/camos/harmonic_breach_map.png", Tiling = 1.0f, Metallic = 0.96f, Smoothness = 0.96f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#101218", Metallic = 0.14f, Smoothness = 0.86f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.88f, Smoothness = 0.84f },
                     Mastery = new MasteryEffectConfig
@@ -401,11 +408,11 @@ namespace MasteryCamo.Client
                         ApplyToLayer3 = false,
                         DeepColorHex = "#0D0F15",
                         MidColorHex = "#C8102C",
-                        HighColorHex = "#FF3E6C",
-                        VeinColorHex = "#C4CEDC",
-                        FresnelColorHex = "#FF6088",
-                        FresnelPower = 3.2f,
-                        FresnelIntensity = 0.48f,
+                        HighColorHex = "#FF4270",
+                        VeinColorHex = "#FFFFFF",
+                        FresnelColorHex = "#FF7096",
+                        FresnelPower = 2.6f,
+                        FresnelIntensity = 0.72f,
                         ScrollAx = 0.145f
                     }
                 },
@@ -648,6 +655,100 @@ namespace MasteryCamo.Client
         {
             var chars = raw.Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : '_').ToArray();
             return new string(chars).Trim('_');
+        }
+
+        public string SavePreset(CamoPreset preset)
+        {
+            if (preset == null || string.IsNullOrWhiteSpace(preset.Id))
+                return string.Empty;
+
+            Directory.CreateDirectory(_camosDir);
+            preset.PresetSchemaVersion = Math.Max(preset.PresetSchemaVersion, CurrentPresetSchemaVersion);
+            string path = Path.Combine(_camosDir, preset.Id + ".json");
+            File.WriteAllText(path, JsonConvert.SerializeObject(preset, Formatting.Indented));
+
+            _byId[preset.Id] = preset;
+            if (_thumbnails.TryGetValue(preset.Id, out Texture2D oldThumb))
+            {
+                if (oldThumb != null)
+                    UnityEngine.Object.Destroy(oldThumb);
+                _thumbnails.Remove(preset.Id);
+            }
+
+            ReloadGeneration++;
+            return path;
+        }
+
+        public bool ReloadPresetFromDisk(string presetId)
+        {
+            if (string.IsNullOrWhiteSpace(presetId))
+                return false;
+
+            string path = Path.Combine(_camosDir, presetId + ".json");
+            if (!File.Exists(path))
+                return false;
+
+            try
+            {
+                var parsed = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(path));
+                if (parsed == null || string.IsNullOrWhiteSpace(parsed.Id))
+                    return false;
+
+                if (string.IsNullOrWhiteSpace(parsed.Name))
+                    parsed.Name = parsed.Id;
+
+                _byId[parsed.Id] = parsed;
+                for (int i = 0; i < _presets.Count; i++)
+                {
+                    if (string.Equals(_presets[i].Id, parsed.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _presets[i] = parsed;
+                        break;
+                    }
+                }
+
+                if (_thumbnails.TryGetValue(parsed.Id, out Texture2D oldThumb))
+                {
+                    if (oldThumb != null)
+                        UnityEngine.Object.Destroy(oldThumb);
+                    _thumbnails.Remove(parsed.Id);
+                }
+
+                ReloadGeneration++;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to reload preset '{presetId}': {ex.Message}");
+                return false;
+            }
+        }
+
+        public List<string> ListTextureFiles(string searchFilter = null)
+        {
+            var results = new List<string>();
+            string localCamosDir = Path.Combine(_pluginDir, "textures", "camos");
+            if (!Directory.Exists(localCamosDir))
+                return results;
+
+            string term = searchFilter != null ? searchFilter.Trim() : string.Empty;
+            string[] files = Directory.GetFiles(localCamosDir, "*.*", SearchOption.AllDirectories)
+                .Where(p => p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                            p.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                            p.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(p => p.IndexOf(Path.DirectorySeparatorChar + "pack" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0)
+                .ThenBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            for (int i = 0; i < files.Length; i++)
+            {
+                string rel = MakeRelativeNormalized(_pluginDir, files[i]).Replace('\\', '/');
+                if (!string.IsNullOrEmpty(term) && rel.IndexOf(term, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+                results.Add(rel);
+            }
+
+            return results;
         }
 
         private void DisposeTextures()

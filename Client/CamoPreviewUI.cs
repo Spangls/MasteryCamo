@@ -15,7 +15,8 @@ namespace MasteryCamo.Client
         private enum UiTab
         {
             Camos,
-            Stickers
+            Stickers,
+            Editor
         }
 
         private enum StickerFilter
@@ -35,6 +36,8 @@ namespace MasteryCamo.Client
         private readonly CamoMaterialManager _materials;
         private readonly CamoShaderProvider _shaderProvider;
         private readonly ProgressionEvaluator _progression;
+        private readonly Func<bool> _isEditorEnabled;
+        private readonly CamoPresetEditorPanel _editorPanel;
         private readonly ManualLogSource _logger;
 
         private UiTab _activeTab = UiTab.Camos;
@@ -75,6 +78,7 @@ namespace MasteryCamo.Client
             CamoMaterialManager materials,
             CamoShaderProvider shaderProvider,
             ProgressionEvaluator progression,
+            Func<bool> isEditorEnabled,
             ManualLogSource logger)
         {
             _pluginDir = pluginDir;
@@ -85,6 +89,8 @@ namespace MasteryCamo.Client
             _materials = materials;
             _shaderProvider = shaderProvider;
             _progression = progression;
+            _isEditorEnabled = isEditorEnabled;
+            _editorPanel = new CamoPresetEditorPanel(catalog, materials, session);
             _logger = logger;
         }
 
@@ -114,6 +120,9 @@ namespace MasteryCamo.Client
             CamoPreset activePreset = _catalog.FindById(activePresetId);
             string hoveredTooltip = null;
 
+            if (_activeTab == UiTab.Editor && (_isEditorEnabled == null || !_isEditorEnabled()))
+                _activeTab = UiTab.Camos;
+
             GUILayout.BeginArea(panelRect, _panelStyle);
             GUILayout.BeginVertical();
 
@@ -121,7 +130,8 @@ namespace MasteryCamo.Client
             GUILayout.Space(4f);
             DrawModeTabs(currentAssignment);
             GUILayout.Space(4f);
-            DrawCategoryToggles(currentAssignment);
+            if (_activeTab != UiTab.Editor)
+                DrawCategoryToggles(currentAssignment);
 
             if (_activeTab == UiTab.Camos)
             {
@@ -134,9 +144,15 @@ namespace MasteryCamo.Client
                 List<CamoPreset> filtered = FilterPresets();
                 hoveredTooltip = DrawCamoTileGrid(filtered, panelWidth - 20f, activePresetId);
             }
-            else
+            else if (_activeTab == UiTab.Stickers)
             {
                 hoveredTooltip = DrawStickersTab(weapon, currentAssignment, panelWidth - 20f);
+            }
+            else
+            {
+                _editorPanel.Draw(activePreset, out string editorStatus);
+                if (!string.IsNullOrEmpty(editorStatus))
+                    _debugStatus = editorStatus;
             }
 
             GUILayout.Space(6f);
@@ -218,6 +234,18 @@ namespace MasteryCamo.Client
             GUI.backgroundColor = _activeTab == UiTab.Stickers ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
             if (GUILayout.Button($"Наклейки ({stickerCount}/{MaxStickerSlots})", GUILayout.Height(26f)))
                 _activeTab = UiTab.Stickers;
+
+            if (_isEditorEnabled != null && _isEditorEnabled())
+            {
+                GUI.backgroundColor = _activeTab == UiTab.Editor ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+                if (GUILayout.Button("Редактор", GUILayout.Width(76f), GUILayout.Height(26f)))
+                {
+                    FlushPendingCommit();
+                    _activeTab = UiTab.Editor;
+                    _isDraggingSticker = false;
+                    _session.IsStickerPickMode = false;
+                }
+            }
 
             GUI.backgroundColor = prevBg;
             GUILayout.EndHorizontal();

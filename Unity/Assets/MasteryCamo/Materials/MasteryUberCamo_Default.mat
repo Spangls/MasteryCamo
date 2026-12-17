@@ -115,6 +115,7 @@ Material:
     - _ReactiveLevel: 0
     - _SparkleIntensity: 0.45
     - _StickerCount: 0
+    - _StudioReflection: 0
     - _TriplanarScale: 4
     - _UseWeaponSpace: 0
     - _UseZoneMask: 0

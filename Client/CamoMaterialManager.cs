@@ -102,6 +102,7 @@ namespace MasteryCamo.Client
         private static readonly int VeinSharpnessId = Shader.PropertyToID("_VeinSharpness");
         private static readonly int SparkleIntensityId = Shader.PropertyToID("_SparkleIntensity");
         private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
+        private static readonly int StudioReflectionId = Shader.PropertyToID("_StudioReflection");
 
         private static readonly int StickerCountId = Shader.PropertyToID("_StickerCount");
         private static readonly int[] StickerTexIds =
@@ -855,6 +856,7 @@ namespace MasteryCamo.Client
 
             mat.SetFloat(FallbackLayerId, (float)(int)fallbackLayer);
             mat.SetFloat(ProjectionModeId, preset != null ? preset.ProjectionMode : 0f);
+            mat.SetFloat(StudioReflectionId, preset != null ? Mathf.Clamp(preset.StudioReflection, 0f, 2.0f) : 0f);
             mat.SetFloat(UseWeaponSpaceId, useWeaponSpace ? 1.0f : 0.0f);
             mat.SetFloat(TriplanarScaleId, preset != null && preset.TriplanarScale > 0.05f ? preset.TriplanarScale : 4.0f);
             mat.SetFloat(GlobalTextureScaleId, textureScale);

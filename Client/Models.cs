@@ -101,6 +101,7 @@ namespace MasteryCamo.Client
         public string SourcePack { get; set; } = string.Empty;
         public float OriginalDetailStrength { get; set; } = 0.55f;
         public float OriginalGlossStrength { get; set; } = 0.65f;
+        public float StudioReflection { get; set; }
         public int ProjectionMode { get; set; }
         public float TriplanarScale { get; set; } = 4.0f;
         public CamoLayerConfig Layer1 { get; set; } = new CamoLayerConfig();
