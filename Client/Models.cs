@@ -5,6 +5,15 @@ using Newtonsoft.Json.Converters;
 
 namespace MasteryCamo.Client
 {
+    public enum ModuleLayerOverride
+    {
+        Auto = 0,
+        Layer1 = 1,
+        Layer2 = 2,
+        Layer3 = 3,
+        Stock = 4
+    }
+
     public enum CamoCategory
     {
         All,
@@ -145,8 +154,41 @@ namespace MasteryCamo.Client
         public int TextureRotationSteps { get; set; }
         public float TextureOffsetX { get; set; }
         public float TextureOffsetY { get; set; }
+        public Dictionary<string, int> ModuleOverrides { get; set; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         public List<StickerSlotConfig> Stickers { get; set; } = new List<StickerSlotConfig>();
         public long UpdatedUtcTicks { get; set; }
+
+        public ModuleLayerOverride GetModuleOverride(string slotPath)
+        {
+            if (ModuleOverrides == null || ModuleOverrides.Count == 0)
+                return ModuleLayerOverride.Auto;
+
+            string key = string.IsNullOrWhiteSpace(slotPath) ? "root" : slotPath;
+            if (!ModuleOverrides.TryGetValue(key, out int raw))
+                return ModuleLayerOverride.Auto;
+
+            if (raw < (int)ModuleLayerOverride.Auto || raw > (int)ModuleLayerOverride.Stock)
+                return ModuleLayerOverride.Auto;
+
+            return (ModuleLayerOverride)raw;
+        }
+
+        public bool SetModuleOverride(string slotPath, ModuleLayerOverride value)
+        {
+            string key = string.IsNullOrWhiteSpace(slotPath) ? "root" : slotPath;
+            if (ModuleOverrides == null)
+                ModuleOverrides = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            if (value == ModuleLayerOverride.Auto)
+                return ModuleOverrides.Remove(key);
+
+            int next = (int)value;
+            if (ModuleOverrides.TryGetValue(key, out int existing) && existing == next)
+                return false;
+
+            ModuleOverrides[key] = next;
+            return true;
+        }
 
         public bool HasActiveStickers
         {

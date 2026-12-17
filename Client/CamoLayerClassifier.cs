@@ -164,6 +164,39 @@ namespace MasteryCamo.Client
             }
         }
 
+        public static PaintLayer ResolveModuleLayer(
+            WeaponCamoAssignment assignment,
+            string slotPath,
+            string slotId,
+            Item partItem,
+            out AttachmentCategory category,
+            out bool isExplicitOverride)
+        {
+            PaintLayer autoLayer = ClassifySlot(slotId, partItem, out category);
+            ModuleLayerOverride ov = assignment != null
+                ? assignment.GetModuleOverride(slotPath)
+                : ModuleLayerOverride.Auto;
+
+            switch (ov)
+            {
+                case ModuleLayerOverride.Layer1:
+                    isExplicitOverride = true;
+                    return PaintLayer.Layer1;
+                case ModuleLayerOverride.Layer2:
+                    isExplicitOverride = true;
+                    return PaintLayer.Layer2;
+                case ModuleLayerOverride.Layer3:
+                    isExplicitOverride = true;
+                    return PaintLayer.Layer3;
+                case ModuleLayerOverride.Stock:
+                    isExplicitOverride = true;
+                    return PaintLayer.None;
+                default:
+                    isExplicitOverride = false;
+                    return ShouldPaintCategory(assignment, category) ? autoLayer : PaintLayer.None;
+            }
+        }
+
         private static bool ContainsAnyToken(string value, string[] tokens)
         {
             if (string.IsNullOrEmpty(value))

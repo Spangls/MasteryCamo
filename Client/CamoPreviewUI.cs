@@ -15,6 +15,7 @@ namespace MasteryCamo.Client
         private enum UiTab
         {
             Camos,
+            Modules,
             Stickers,
             Editor
         }
@@ -38,6 +39,7 @@ namespace MasteryCamo.Client
         private readonly ProgressionEvaluator _progression;
         private readonly Func<bool> _isEditorEnabled;
         private readonly CamoPresetEditorPanel _editorPanel;
+        private readonly CamoModulesPanel _modulesPanel;
         private readonly ManualLogSource _logger;
 
         private UiTab _activeTab = UiTab.Camos;
@@ -91,6 +93,7 @@ namespace MasteryCamo.Client
             _progression = progression;
             _isEditorEnabled = isEditorEnabled;
             _editorPanel = new CamoPresetEditorPanel(catalog, materials, session);
+            _modulesPanel = new CamoModulesPanel(store, session, materials);
             _logger = logger;
         }
 
@@ -102,6 +105,8 @@ namespace MasteryCamo.Client
                 _isDraggingSticker = false;
                 _session.IsPointerOverUI = false;
                 _session.IsStickerPickMode = false;
+                _session.IsModulePickMode = false;
+                _session.ClearHoveredModule();
                 return;
             }
 
@@ -134,6 +139,17 @@ namespace MasteryCamo.Client
             if (_activeTab != UiTab.Editor)
                 DrawCategoryToggles(currentAssignment);
 
+            if (_activeTab != UiTab.Modules)
+            {
+                _session.IsModulePickMode = false;
+                _session.ClearHoveredModule();
+            }
+            if (_activeTab != UiTab.Stickers)
+            {
+                _isDraggingSticker = false;
+                _session.IsStickerPickMode = false;
+            }
+
             if (_activeTab == UiTab.Camos)
             {
                 DrawTextureScaleSlider(currentAssignment, activePreset);
@@ -144,6 +160,12 @@ namespace MasteryCamo.Client
 
                 List<CamoPreset> filtered = FilterPresets();
                 hoveredTooltip = DrawCamoTileGrid(filtered, panelWidth - 20f, activePresetId);
+            }
+            else if (_activeTab == UiTab.Modules)
+            {
+                _modulesPanel.Draw(weapon, currentAssignment, activePreset, _mutedStyle, out string modStatus);
+                if (!string.IsNullOrEmpty(modStatus))
+                    _debugStatus = modStatus;
             }
             else if (_activeTab == UiTab.Stickers)
             {
@@ -163,6 +185,7 @@ namespace MasteryCamo.Client
             GUILayout.EndArea();
 
             HandleWeaponPickInput(panelRect, weapon);
+            HandleModulePickInput(panelRect, weapon);
             PollPendingSliderCommit();
 
             if (!string.IsNullOrEmpty(hoveredTooltip))
@@ -219,32 +242,43 @@ namespace MasteryCamo.Client
         private void DrawModeTabs(WeaponCamoAssignment assignment)
         {
             int stickerCount = CountActiveStickers(assignment);
+            int overrideCount = assignment?.ModuleOverrides != null ? assignment.ModuleOverrides.Count : 0;
+            bool editorEnabled = _isEditorEnabled != null && _isEditorEnabled();
 
             GUILayout.BeginHorizontal();
             Color prevBg = GUI.backgroundColor;
 
             GUI.backgroundColor = _activeTab == UiTab.Camos ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-            if (GUILayout.Button(UiLocale.T("Camos", "Камуфляжи"), GUILayout.Height(26f)))
+            string camosLabel = editorEnabled ? UiLocale.T("Camo", "Камо") : UiLocale.T("Camos", "Камуфляжи");
+            if (GUILayout.Button(camosLabel, GUILayout.Height(26f)))
             {
                 FlushPendingCommit();
                 _activeTab = UiTab.Camos;
-                _isDraggingSticker = false;
-                _session.IsStickerPickMode = false;
+            }
+
+            GUI.backgroundColor = _activeTab == UiTab.Modules ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+            string partsBase = UiLocale.T("Parts", "Модули");
+            string partsLabel = overrideCount > 0 ? $"{partsBase} ({overrideCount})" : partsBase;
+            if (GUILayout.Button(partsLabel, GUILayout.Height(26f)))
+            {
+                FlushPendingCommit();
+                _activeTab = UiTab.Modules;
             }
 
             GUI.backgroundColor = _activeTab == UiTab.Stickers ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-            if (GUILayout.Button(UiLocale.F("Stickers ({0}/{1})", "Наклейки ({0}/{1})", stickerCount, MaxStickerSlots), GUILayout.Height(26f)))
+            string stickersLabel = editorEnabled
+                ? UiLocale.F("Stick. ({0})", "Накл. ({0})", stickerCount)
+                : UiLocale.F("Stickers ({0}/{1})", "Наклейки ({0}/{1})", stickerCount, MaxStickerSlots);
+            if (GUILayout.Button(stickersLabel, GUILayout.Height(26f)))
                 _activeTab = UiTab.Stickers;
 
-            if (_isEditorEnabled != null && _isEditorEnabled())
+            if (editorEnabled)
             {
                 GUI.backgroundColor = _activeTab == UiTab.Editor ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
-                if (GUILayout.Button(UiLocale.T("Editor", "Редактор"), GUILayout.Width(76f), GUILayout.Height(26f)))
+                if (GUILayout.Button(UiLocale.T("Editor", "Редактор"), GUILayout.Width(68f), GUILayout.Height(26f)))
                 {
                     FlushPendingCommit();
                     _activeTab = UiTab.Editor;
-                    _isDraggingSticker = false;
-                    _session.IsStickerPickMode = false;
                 }
             }
 
@@ -919,6 +953,31 @@ namespace MasteryCamo.Client
             _debugStatus = UiLocale.F("Slot {0}: hold LMB to drag.", "Слот {0}: удерживайте ЛКМ для перетаскивания.", _selectedStickerSlot + 1);
         }
 
+        private void HandleModulePickInput(Rect panelRect, Weapon weapon)
+        {
+            if (_activeTab != UiTab.Modules || !_session.IsModulePickMode || _session.PreviewRootObject == null || _session.PreviewCamera == null)
+                return;
+
+            Event ev = Event.current;
+            if (panelRect.Contains(ev.mousePosition))
+                return;
+
+            if (ev.type == EventType.MouseDown && ev.button == 1)
+            {
+                _session.IsModulePickMode = false;
+                ev.Use();
+                return;
+            }
+
+            if (ev.type == EventType.MouseDown && ev.button == 0)
+            {
+                ev.Use();
+                _modulesPanel.TryPickFromClick(weapon, _session.PreviewRootObject, _session.PreviewCamera, ev.mousePosition, out string pickStatus);
+                if (!string.IsNullOrEmpty(pickStatus))
+                    _debugStatus = pickStatus;
+            }
+        }
+
         private void PollPendingSliderCommit()
         {
             if (_pendingCommitAssignment == null || _isDraggingSticker)
@@ -1114,6 +1173,7 @@ namespace MasteryCamo.Client
             {
                 _catalog.Reload();
                 _stickerCatalog?.Reload();
+                _modulesPanel.InvalidateCache();
                 _materials.ClearTextureCache();
                 _session.MarkIconDirty();
                 _materials.RefreshActivePreview();

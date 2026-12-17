@@ -175,7 +175,7 @@ namespace MasteryCamo.Client
         private static bool Prefix()
         {
             PreviewSession session = Plugin.Instance?.Session;
-            return session == null || !(session.IsOpen && (session.IsPointerOverUI || session.IsStickerPickMode));
+            return session == null || !(session.IsOpen && (session.IsPointerOverUI || session.IsPickModeActive));
         }
     }
 
@@ -190,7 +190,7 @@ namespace MasteryCamo.Client
         private static bool Prefix()
         {
             PreviewSession session = Plugin.Instance?.Session;
-            return session == null || !(session.IsOpen && (session.IsPointerOverUI || session.IsStickerPickMode));
+            return session == null || !(session.IsOpen && (session.IsPointerOverUI || session.IsPickModeActive));
         }
     }
 

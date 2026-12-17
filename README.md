@@ -10,7 +10,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **3-Layer Weapon Camo System**
   - Separates finishes into **Primary** (receivers, handguards, barrels, chassis), **Secondary** (stocks, grips, magazines, optics, muzzles, tactical devices, foregrips), and **Hardware** accents.
   - Preserves original Escape from Tarkov surface wear, engravings, and normal/specular details underneath the finish.
-  - Quick per-category toggles right inside the customization menu to include or exclude **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**.
+  - Quick per-category toggles right inside the customization menu to include or exclude **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a dedicated **Parts** tab to override individual weapon modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) with live 3D hover highlighting and click-on-weapon picking.
 - **Built-in Camo Finishes**
   - **Mastery:** Gold, Platinum, Polyatomic, Dark Matter, Solar Nova, Damascus (MW19), Harmonic Breach.
   - **Tactical & Solid:** Tactical Two-Tone, Matte Black.
@@ -55,8 +55,9 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 1. Right-click any weapon in your stash or character inventory and choose **MASTERY CAMO**.
 2. Use the **Camos** tab to filter by category, search by name, toggle which attachment types get painted, and tweak scale, rotation, and X/Y offsets.
-3. Switch to the **Stickers** tab, pick a sticker, and click or drag directly on the 3D weapon model to position it.
-4. Close the window to save and refresh the stash icon.
+3. Open the **Parts** tab to inspect individual weapon modules (hover a row to highlight the part in 3D, or enable **Pick on weapon** to click a part directly) and assign `Auto`, `L1` (Primary), `L2` (Secondary), `L3` (Hardware), or `Stock`.
+4. Switch to the **Stickers** tab, pick a sticker, and click or drag directly on the 3D weapon model to position it.
+5. Close the window to save and refresh the stash icon.
 
 ### Adding Custom Camos & Stickers
 
@@ -81,7 +82,6 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Planned Features
 
-- Per-attachment camo layer overrides with 3D hover highlighting
 - Custom weapon tracer and muzzle flash colors
 - Tiered random weapon camos on scavs, PMCs, raiders, and bosses
 

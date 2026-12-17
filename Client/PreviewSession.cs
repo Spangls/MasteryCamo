@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EFT;
 using EFT.InventoryLogic;
 using EFT.UI;
@@ -16,6 +17,7 @@ namespace MasteryCamo.Client
         private float _waitStartedRealtime;
         private bool _iconRefreshPending;
         private PreviewLightingRig _lightingRig;
+        private PreviewPartHighlighter _partHighlighter;
 
         public Profile ActiveProfile { get; private set; }
         public float StudioLightIntensity => _lightingRig?.Intensity ?? (Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
@@ -24,6 +26,8 @@ namespace MasteryCamo.Client
         public bool IsOpen { get; private set; }
         public bool IsPointerOverUI { get; set; }
         public bool IsStickerPickMode { get; set; }
+        public bool IsModulePickMode { get; set; }
+        public bool IsPickModeActive => IsStickerPickMode || IsModulePickMode;
         public Weapon StashWeapon { get; private set; }
         public Weapon CurrentWeapon { get; private set; }
         public string CurrentWeaponId { get; private set; } = string.Empty;
@@ -48,6 +52,7 @@ namespace MasteryCamo.Client
             IsOpen = false;
             IsPointerOverUI = false;
             IsStickerPickMode = false;
+            IsModulePickMode = false;
             _waitStartedRealtime = Time.realtimeSinceStartup;
 
             Plugin.Instance?.Materials?.SetPreviewReactiveLevel(0f);
@@ -97,6 +102,8 @@ namespace MasteryCamo.Client
             PreviewCamera = previewCamera;
             _lightingRig?.Dispose();
             _lightingRig = new PreviewLightingRig(previewCamera, previewObj, Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
+            _partHighlighter?.Dispose();
+            _partHighlighter = new PreviewPartHighlighter();
             CaptureWeaponAxes(previewObj, previewCamera);
             return true;
         }
@@ -104,6 +111,22 @@ namespace MasteryCamo.Client
         public void SetStudioLightIntensity(float intensity)
         {
             _lightingRig?.SetIntensity(intensity);
+        }
+
+        public void SetHoveredModule(string slotPath, IReadOnlyList<Renderer> renderers)
+        {
+            _partHighlighter?.SetHovered(slotPath, renderers);
+        }
+
+        public void ClearHoveredModule()
+        {
+            _partHighlighter?.Clear();
+        }
+
+        public void RenderHoverHighlight()
+        {
+            if (IsOpen && PreviewCamera != null)
+                _partHighlighter?.Render(PreviewCamera);
         }
 
         private void CaptureWeaponAxes(GameObject previewObj, Camera previewCamera)
@@ -138,12 +161,15 @@ namespace MasteryCamo.Client
         {
             _lightingRig?.Dispose();
             _lightingRig = null;
+            _partHighlighter?.Dispose();
+            _partHighlighter = null;
             FlushIconRefresh();
             Plugin.Instance?.Materials?.SetPreviewReactiveLevel(0f);
             IsWaitingForPreview = false;
             IsOpen = false;
             IsPointerOverUI = false;
             IsStickerPickMode = false;
+            IsModulePickMode = false;
             ActiveProfile = null;
             StashWeapon = null;
             CurrentWeapon = null;

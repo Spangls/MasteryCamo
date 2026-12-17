@@ -129,6 +129,12 @@ namespace MasteryCamo.Client
             Logger.LogInfo($"{PluginName} {PluginVersion} initialized ({Catalog.Presets.Count} presets, {Stickers.Stickers.Count} stickers).");
         }
 
+        private void Update()
+        {
+            if (Session != null && Session.IsOpen)
+                Session.RenderHoverHighlight();
+        }
+
         private void OnGUI()
         {
             if (Session != null && Session.IsOpen)

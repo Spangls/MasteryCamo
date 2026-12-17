@@ -136,7 +136,7 @@ namespace MasteryCamo.Client
 
             Vector3 screenPos = new Vector3(guiMousePos.x, Screen.height - guiMousePos.y, 0f);
             Ray worldRay = previewCam.ScreenPointToRay(screenPos);
-            if (!TryRaycastRenderersWorld(weaponRoot, worldRay, out Vector3 hitWorld, out Vector3 hitWorldNormal))
+            if (!TryRaycastRenderersWorld(weaponRoot, worldRay, onlyPaintable: false, out Vector3 hitWorld, out Vector3 hitWorldNormal, out _))
                 return false;
 
             Transform rootTf = CamoMaterialManager.ResolveWeaponSpaceTransform(weaponRoot) ?? weaponRoot.transform;
@@ -146,6 +146,21 @@ namespace MasteryCamo.Client
             Vector3 camUpLocal = rootTf.InverseTransformDirection(previewCam.transform.up).normalized;
             ComputeOrthonormalBasis(localHitNormal, camUpLocal, out _, out localUpHint);
             return true;
+        }
+
+        public static bool TryRaycastRenderer(
+            GameObject weaponRoot,
+            Camera previewCam,
+            Vector2 guiMousePos,
+            out Renderer hitRenderer)
+        {
+            hitRenderer = null;
+            if (weaponRoot == null || previewCam == null)
+                return false;
+
+            Vector3 screenPos = new Vector3(guiMousePos.x, Screen.height - guiMousePos.y, 0f);
+            Ray worldRay = previewCam.ScreenPointToRay(screenPos);
+            return TryRaycastRenderersWorld(weaponRoot, worldRay, onlyPaintable: true, out _, out _, out hitRenderer) && hitRenderer != null;
         }
 
         public static void ComputeSideSnap(
@@ -195,7 +210,7 @@ namespace MasteryCamo.Client
                 rootTf.TransformPoint(rayOriginLocal),
                 rootTf.TransformDirection(-localNormal).normalized);
 
-            if (TryRaycastRenderersWorld(weaponRoot, worldRay, out Vector3 hitWorld, out _))
+            if (TryRaycastRenderersWorld(weaponRoot, worldRay, onlyPaintable: false, out Vector3 hitWorld, out _, out _))
             {
                 localPos = rootTf.InverseTransformPoint(hitWorld);
             }
@@ -211,11 +226,14 @@ namespace MasteryCamo.Client
         private static bool TryRaycastRenderersWorld(
             GameObject weaponRoot,
             Ray worldRay,
+            bool onlyPaintable,
             out Vector3 bestHitWorld,
-            out Vector3 bestNormalWorld)
+            out Vector3 bestNormalWorld,
+            out Renderer bestRenderer)
         {
             bestHitWorld = Vector3.zero;
             bestNormalWorld = -worldRay.direction;
+            bestRenderer = null;
 
             Renderer[] renderers = weaponRoot.GetComponentsInChildren<Renderer>(false);
             if (renderers == null || renderers.Length == 0)
@@ -229,6 +247,9 @@ namespace MasteryCamo.Client
             {
                 Renderer r = renderers[i];
                 if (r == null || !r.enabled)
+                    continue;
+
+                if (onlyPaintable && !CamoLayerClassifier.IsPaintableRenderer(r))
                     continue;
 
                 if (!TryGetRendererLocalBounds(r, out Bounds localBounds))
@@ -259,6 +280,7 @@ namespace MasteryCamo.Client
                 bestWorldDist = worldDist;
                 bestHitWorld = hitWorld;
                 bestNormalWorld = faceNormalWorld;
+                bestRenderer = r;
                 found = true;
             }
 

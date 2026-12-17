@@ -249,7 +249,7 @@ namespace MasteryCamo.Client
             }
         }
 
-        private const uint IconHashVersionSalt = 4u;
+        private const uint IconHashVersionSalt = 5u;
 
         public int ComputeIconHashMix(string weaponId, int reloadGeneration)
         {
@@ -284,6 +284,26 @@ namespace MasteryCamo.Client
                 hash = (hash ^ (uint)(a.TextureRotationSteps & 3)) * 16777619u;
                 hash = (hash ^ (uint)Math.Round(a.TextureOffsetX * 100.0)) * 16777619u;
                 hash = (hash ^ (uint)Math.Round(a.TextureOffsetY * 100.0)) * 16777619u;
+
+                if (a.ModuleOverrides != null && a.ModuleOverrides.Count > 0)
+                {
+                    var keys = new List<string>(a.ModuleOverrides.Keys);
+                    keys.Sort(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < keys.Count; i++)
+                    {
+                        string key = keys[i];
+                        int ov = a.ModuleOverrides[key];
+                        if (ov == 0 || string.IsNullOrEmpty(key))
+                            continue;
+
+                        for (int c = 0; c < key.Length; c++)
+                        {
+                            hash ^= char.ToLowerInvariant(key[c]);
+                            hash *= 16777619u;
+                        }
+                        hash = (hash ^ (uint)ov) * 16777619u;
+                    }
+                }
 
                 if (a.Stickers != null)
                 {

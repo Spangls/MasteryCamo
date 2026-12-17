@@ -29,7 +29,7 @@ namespace MasteryCamo.Client
             string dumpDir = Path.Combine(pluginDir, "dumps", folderName);
             Directory.CreateDirectory(dumpDir);
 
-            Dictionary<Transform, (Item Item, string SlotId)> slotLookup = materials.BuildSlotLookup(weaponRootObj);
+            Dictionary<Transform, ResolvedPartInfo> slotLookup = materials.BuildSlotLookup(weaponRootObj);
             var dumpedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var manifest = new StringBuilder();
             manifest.AppendLine($"Weapon: {displayName} ({weapon.StringTemplateId})");
@@ -41,8 +41,10 @@ namespace MasteryCamo.Client
                 if (!CamoLayerClassifier.IsPaintableRenderer(renderer) || IsLowerLod(renderer.name))
                     continue;
 
-                (Item partItem, string slotId) = CamoMaterialManager.ResolvePartForTransform(
+                ResolvedPartInfo part = CamoMaterialManager.ResolvePartForTransform(
                     renderer.transform, weaponRootObj.transform, slotLookup, weapon);
+                Item partItem = part.Item;
+                string slotId = part.SlotId;
                 PaintLayer layer = CamoLayerClassifier.ClassifySlot(slotId, partItem, out AttachmentCategory category);
                 string partTpl = partItem != null ? partItem.StringTemplateId : weapon.StringTemplateId;
 

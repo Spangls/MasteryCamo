@@ -9,6 +9,36 @@ using UnityEngine;
 
 namespace MasteryCamo.Client
 {
+    public readonly struct ResolvedPartInfo
+    {
+        public readonly Item Item;
+        public readonly string SlotId;
+        public readonly string SlotPath;
+        public readonly int Depth;
+        public readonly int Order;
+
+        public ResolvedPartInfo(Item item, string slotId, string slotPath, int depth, int order)
+        {
+            Item = item;
+            SlotId = slotId ?? string.Empty;
+            SlotPath = string.IsNullOrEmpty(slotPath) ? "root" : slotPath;
+            Depth = depth;
+            Order = order;
+        }
+    }
+
+    public sealed class WeaponModuleEntry
+    {
+        public string SlotPath { get; set; } = "root";
+        public string SlotId { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+        public int Depth { get; set; }
+        public int Order { get; set; }
+        public PaintLayer AutoLayer { get; set; }
+        public AttachmentCategory Category { get; set; }
+        public List<Renderer> Renderers { get; } = new List<Renderer>();
+    }
+
     public sealed class CamoMaterialManager : IDisposable
     {
         private sealed class RendererBackup
@@ -222,17 +252,136 @@ namespace MasteryCamo.Client
                 : renderer.sharedMaterials;
         }
 
-        public Dictionary<Transform, (Item Item, string SlotId)> BuildSlotLookup(GameObject weaponRootObj)
+        public static string BuildSlotPath(EFT.InventoryLogic.IContainer container, out int depth)
         {
-            var lookup = new Dictionary<Transform, (Item Item, string SlotId)>();
+            depth = 0;
+            if (container == null)
+                return "root";
+
+            var segments = new List<string>(4);
+            EFT.InventoryLogic.IContainer cur = container;
+            for (int hop = 0; hop < 12 && cur != null; hop++)
+            {
+                if (!string.IsNullOrEmpty(cur.ID))
+                    segments.Add(cur.ID);
+
+                Item parentItem = cur.ParentItem;
+                if (parentItem == null || parentItem is Weapon)
+                    break;
+
+                cur = parentItem.Parent?.Container;
+            }
+
+            if (segments.Count == 0)
+                return "root";
+
+            segments.Reverse();
+            depth = segments.Count;
+            return string.Join("/", segments);
+        }
+
+        public Dictionary<Transform, ResolvedPartInfo> BuildSlotLookup(GameObject weaponRootObj)
+        {
+            var lookup = new Dictionary<Transform, ResolvedPartInfo>();
             if (weaponRootObj == null)
                 return lookup;
 
             var visitedPools = new HashSet<int>();
+            int nextOrder = 1;
             foreach (AssetPoolObject poolObj in weaponRootObj.GetComponentsInChildren<AssetPoolObject>(true))
-                CollectContainerBones(poolObj, visitedPools, lookup);
+                CollectContainerBones(poolObj, visitedPools, lookup, ref nextOrder);
 
             return lookup;
+        }
+
+        public List<WeaponModuleEntry> BuildModuleList(GameObject weaponRootObj, Weapon weapon)
+        {
+            var result = new List<WeaponModuleEntry>();
+            if (weaponRootObj == null || weapon == null)
+                return result;
+
+            Dictionary<Transform, ResolvedPartInfo> slotLookup = BuildSlotLookup(weaponRootObj);
+            var byPath = new Dictionary<string, WeaponModuleEntry>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (Renderer renderer in weaponRootObj.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!CamoLayerClassifier.IsPaintableRenderer(renderer))
+                    continue;
+
+                Material[] mats = GetOriginalSharedMaterials(renderer);
+                if (!HasAnyPaintableMaterial(mats))
+                    continue;
+
+                ResolvedPartInfo part = ResolvePartForTransform(renderer.transform, weaponRootObj.transform, slotLookup, weapon);
+                if (!byPath.TryGetValue(part.SlotPath, out WeaponModuleEntry entry))
+                {
+                    PaintLayer autoLayer = CamoLayerClassifier.ClassifySlot(part.SlotId, part.Item, out AttachmentCategory category);
+                    string displayName = ResolvePartDisplayName(part);
+                    entry = new WeaponModuleEntry
+                    {
+                        SlotPath = part.SlotPath,
+                        SlotId = part.SlotId,
+                        DisplayName = displayName,
+                        Depth = part.Depth,
+                        Order = part.Order,
+                        AutoLayer = autoLayer,
+                        Category = category
+                    };
+                    byPath[part.SlotPath] = entry;
+                    result.Add(entry);
+                }
+
+                if (!IsLowerLodName(renderer.name))
+                    entry.Renderers.Add(renderer);
+            }
+
+            result.Sort((a, b) =>
+            {
+                int cmp = a.Order.CompareTo(b.Order);
+                if (cmp != 0)
+                    return cmp;
+                cmp = a.Depth.CompareTo(b.Depth);
+                return cmp != 0 ? cmp : string.Compare(a.SlotPath, b.SlotPath, StringComparison.OrdinalIgnoreCase);
+            });
+
+            return result;
+        }
+
+        private static bool HasAnyPaintableMaterial(Material[] mats)
+        {
+            if (mats == null || mats.Length == 0)
+                return false;
+
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (CamoLayerClassifier.IsPaintableMaterial(mats[i]))
+                    return true;
+            }
+            return false;
+        }
+
+        private static string ResolvePartDisplayName(ResolvedPartInfo part)
+        {
+            if (part.Item != null)
+            {
+                string localized = part.Item.ShortName.Localized(null);
+                if (!string.IsNullOrWhiteSpace(localized))
+                    return localized;
+                if (!string.IsNullOrWhiteSpace(part.Item.ShortName))
+                    return part.Item.ShortName;
+            }
+
+            return !string.IsNullOrEmpty(part.SlotId) ? part.SlotId : part.SlotPath;
+        }
+
+        private static bool IsLowerLodName(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+
+            return name.IndexOf("LOD1", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("LOD2", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   name.IndexOf("LOD3", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public void ApplyToWeaponObject(GameObject weaponRootObj, Weapon weapon, bool isPreview = false)
@@ -268,7 +417,7 @@ namespace MasteryCamo.Client
             if (preset == null && !hasStickers)
                 return;
 
-            Dictionary<Transform, (Item Item, string SlotId)> slotLookup = BuildSlotLookup(weaponRootObj);
+            Dictionary<Transform, ResolvedPartInfo> slotLookup = BuildSlotLookup(weaponRootObj);
             float textureScale = NormalizeTextureScale(assignment.TextureScale);
 
             foreach (Renderer renderer in weaponRootObj.GetComponentsInChildren<Renderer>(true))
@@ -276,15 +425,33 @@ namespace MasteryCamo.Client
                 if (!CamoLayerClassifier.IsPaintableRenderer(renderer))
                     continue;
 
-                (Item partItem, string slotId) = ResolvePartForTransform(renderer.transform, weaponRootObj.transform, slotLookup, weapon);
-                PaintLayer layer = CamoLayerClassifier.ClassifySlot(slotId, partItem, out AttachmentCategory category);
-                if (layer == PaintLayer.None || !CamoLayerClassifier.ShouldPaintCategory(assignment, category))
+                ResolvedPartInfo part = ResolvePartForTransform(renderer.transform, weaponRootObj.transform, slotLookup, weapon);
+                PaintLayer layer = CamoLayerClassifier.ResolveModuleLayer(
+                    assignment,
+                    part.SlotPath,
+                    part.SlotId,
+                    part.Item,
+                    out _,
+                    out bool isExplicitOverride);
+                if (layer == PaintLayer.None)
                     continue;
 
-                string partTpl = partItem != null ? partItem.StringTemplateId : weapon.StringTemplateId;
+                string partTpl = part.Item != null ? part.Item.StringTemplateId : weapon.StringTemplateId;
                 AssetPoolObject ownerPool = renderer.GetComponentInParent<AssetPoolObject>();
                 int ownerPoolId = ownerPool != null ? ownerPool.GetInstanceID() : fallbackOwnerId;
-                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache, overrideAttachmentToWeapon: null, isPreview: isPreview);
+                ApplyLayerToRenderer(
+                    renderer,
+                    ownerPoolId,
+                    partTpl,
+                    assignment,
+                    preset,
+                    layer,
+                    textureScale,
+                    spaceTransform,
+                    restCache,
+                    overrideAttachmentToWeapon: null,
+                    isPreview: isPreview,
+                    isExplicitOverride: isExplicitOverride);
             }
         }
 
@@ -306,8 +473,15 @@ namespace MasteryCamo.Client
             if (preset == null && !hasStickers)
                 return;
 
-            PaintLayer layer = CamoLayerClassifier.ClassifySlot(slot?.ID, slot?.ContainedItem, out AttachmentCategory category);
-            if (layer == PaintLayer.None || !CamoLayerClassifier.ShouldPaintCategory(assignment, category))
+            string slotPath = BuildSlotPath(slot, out _);
+            PaintLayer layer = CamoLayerClassifier.ResolveModuleLayer(
+                assignment,
+                slotPath,
+                slot?.ID,
+                slot?.ContainedItem,
+                out _,
+                out bool isExplicitOverride);
+            if (layer == PaintLayer.None)
                 return;
 
             RestoreHierarchy(modObject);
@@ -345,7 +519,7 @@ namespace MasteryCamo.Client
                     overrideMatrix = restBoneToWeapon * (slotView.Bone.worldToLocalMatrix * srcTransform.localToWorldMatrix);
                 }
 
-                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache, overrideMatrix);
+                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache, overrideMatrix, isPreview: false, isExplicitOverride: isExplicitOverride);
             }
         }
 
@@ -573,7 +747,8 @@ namespace MasteryCamo.Client
         private static void CollectContainerBones(
             AssetPoolObject poolObj,
             HashSet<int> visitedPools,
-            Dictionary<Transform, (Item Item, string SlotId)> lookup)
+            Dictionary<Transform, ResolvedPartInfo> lookup,
+            ref int nextOrder)
         {
             if (poolObj == null || !visitedPools.Add(poolObj.GetInstanceID()))
                 return;
@@ -585,34 +760,37 @@ namespace MasteryCamo.Client
             foreach (var kvp in view.ContainerBones)
             {
                 string slotId = kvp.Key?.ID ?? string.Empty;
+                string slotPath = BuildSlotPath(kvp.Key, out int depth);
                 ContainerCollectionView.SlotView slotView = kvp.Value;
                 if (slotView == null)
                     continue;
 
+                var info = new ResolvedPartInfo(slotView.Item, slotId, slotPath, depth, nextOrder++);
+
                 if (slotView.ItemView != null)
                 {
                     if (!lookup.ContainsKey(slotView.ItemView))
-                        lookup[slotView.ItemView] = (slotView.Item, slotId);
+                        lookup[slotView.ItemView] = info;
 
                     foreach (AssetPoolObject childPool in slotView.ItemView.GetComponentsInChildren<AssetPoolObject>(true))
-                        CollectContainerBones(childPool, visitedPools, lookup);
+                        CollectContainerBones(childPool, visitedPools, lookup, ref nextOrder);
                 }
 
                 if (slotView.Bone != null && !lookup.ContainsKey(slotView.Bone))
-                    lookup[slotView.Bone] = (slotView.Item, slotId);
+                    lookup[slotView.Bone] = info;
             }
         }
 
-        public static (Item Item, string SlotId) ResolvePartForTransform(
+        public static ResolvedPartInfo ResolvePartForTransform(
             Transform target,
             Transform root,
-            Dictionary<Transform, (Item Item, string SlotId)> slotLookup,
+            Dictionary<Transform, ResolvedPartInfo> slotLookup,
             Weapon rootWeapon)
         {
             Transform cur = target;
             while (cur != null)
             {
-                if (slotLookup.TryGetValue(cur, out var entry))
+                if (slotLookup.TryGetValue(cur, out ResolvedPartInfo entry))
                     return entry;
 
                 if (cur == root)
@@ -620,7 +798,7 @@ namespace MasteryCamo.Client
                 cur = cur.parent;
             }
 
-            return (rootWeapon, string.Empty);
+            return new ResolvedPartInfo(rootWeapon, string.Empty, "root", 0, 0);
         }
 
         private RestPoseCache CaptureOrGetRestPoseCache(GameObject weaponRootObj, int cacheKey, Transform spaceTransform)
@@ -717,7 +895,8 @@ namespace MasteryCamo.Client
             Transform weaponRootTransform,
             RestPoseCache restCache = null,
             Matrix4x4? overrideAttachmentToWeapon = null,
-            bool isPreview = false)
+            bool isPreview = false,
+            bool isExplicitOverride = false)
         {
             Material[] originals = renderer.sharedMaterials;
             if (originals == null || originals.Length == 0)
@@ -755,8 +934,8 @@ namespace MasteryCamo.Client
                     continue;
                 }
 
-                Texture2D zoneMask = (useUber && preset != null) ? FindZoneMask(partTpl, src.name) : null;
-                PaintLayer effectiveLayer = zoneMask != null
+                Texture2D zoneMask = (!isExplicitOverride && useUber && preset != null) ? FindZoneMask(partTpl, src.name) : null;
+                PaintLayer effectiveLayer = (isExplicitOverride || zoneMask != null)
                     ? baseLayer
                     : CamoLayerClassifier.RefineLayerByMaterial(baseLayer, src.name, renderer.name);
 
