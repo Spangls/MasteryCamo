@@ -51,7 +51,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _Layer3EmissionIntensity ("Layer 3 Emission Intensity", Range(0, 4)) = 0
 
         [Header(Mastery FX)]
-        _MasteryMode ("0=Standard 1=DarkMatter 2=Polyatomic 3=MasteryMetal 4=Timascus 5=HarmonicBreach", Float) = 0
+        _MasteryMode ("0=Standard 1=DarkMatter 2=Polyatomic 3=MasteryMetal 4=Timascus 5=HarmonicBreach 6=GlossMatte", Float) = 0
         _WeaponLengthAxis ("Weapon Length Axis (XYZ/HalfLen, W=Center/HalfLen)", Vector) = (0, 0, 2.5, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 0, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
@@ -334,7 +334,8 @@ Shader "MasteryCamo/UberWeaponCamo"
             inout fixed3 albedo,
             inout fixed3 emission,
             inout float metallic,
-            inout float smoothness)
+            inout float smoothness,
+            inout float customSpecWeight)
         {
             float inBounds = step(0.002, uv.x) * step(uv.x, 0.998) * step(0.002, uv.y) * step(uv.y, 0.998);
             float dirLenSq = dot(dirOpacity.xyz, dirOpacity.xyz);
@@ -352,6 +353,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             emission = lerp(emission, fixed3(0.0, 0.0, 0.0), alpha);
             metallic = lerp(metallic, 0.04, alpha);
             smoothness = lerp(smoothness, 0.58, alpha);
+            customSpecWeight *= (1.0 - alpha);
         }
 
         void surf(Input IN, inout SurfaceOutputStandardSpecular o)
@@ -391,6 +393,8 @@ Shader "MasteryCamo/UberWeaponCamo"
             float ndotv = saturate(dot(localNormal, localView));
             float fresnel = pow(1.0 - ndotv, _FresnelPower) * _FresnelIntensity;
             float mode3MetalSignal = 0.0;
+            float customSpecWeight = 0.0;
+            fixed3 customSpecColor = fixed3(0.0, 0.0, 0.0);
 
             if (_MasteryMode > 0.5 && masteryMask > 0.001)
             {
@@ -513,7 +517,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                     paintMetallic = lerp(paintMetallic, max(paintMetallic, 0.94), masteryMask);
                     paintSmooth = lerp(paintSmooth, clamp(paintSmooth - grooveMask * 0.22 + redMask * 0.06 + (deepNoise.b - 0.5) * 0.10, 0.50, 0.96), masteryMask);
                 }
-                else
+                else if (_MasteryMode < 5.5)
                 {
                     // Mode 5: Harmonic Breach - interlocking tech mosaic data map (or procedural fallback), crisp pure-white borders, glossy converging wave
                     float3 triSharp = pow(abs(localNormal), 10.0);
@@ -604,6 +608,32 @@ Shader "MasteryCamo/UberWeaponCamo"
                     paintMetallic = lerp(paintMetallic, lerp(0.96, 0.38, borderMask), masteryMask);
                     paintSmooth = lerp(paintSmooth, lerp(lerp(0.95, 0.98, bevelShade), 0.94, borderMask), masteryMask);
                 }
+                else
+                {
+                    // Mode 6: Etched / Gloss-on-Matte (Black Chrome / Lacquer / Metallic Etching over Matte Base)
+                    // Texture brightness drives pattern mask (0 = matte Deep base, 1 = glossy/chrome Mid albedo + High specular sheen).
+                    float peakCh = max(paintAlbedo.r, max(paintAlbedo.g, paintAlbedo.b));
+                    #ifdef UNITY_COLORSPACE_GAMMA
+                    float peakPerceptual = peakCh;
+                    #else
+                    float peakPerceptual = pow(max(peakCh, 0.0), 0.454545);
+                    #endif
+                    float patternMask = smoothstep(0.075, 0.165, peakPerceptual);
+
+                    float edgeGroove = 4.0 * patternMask * (1.0 - patternMask);
+                    fixed3 matteCol = _MasteryColorDeep.rgb;
+                    fixed3 patternCol = _MasteryColorMid.rgb + _FresnelColor.rgb * (fresnel * 0.08);
+                    fixed3 etchedAlbedo = lerp(matteCol, patternCol, patternMask) * (1.0 - edgeGroove * 0.45);
+
+                    fixed3 matteSpec = unity_ColorSpaceDielectricSpec.rgb * 0.08;
+                    fixed3 patternSpec = max(_MasteryColorHigh.rgb, unity_ColorSpaceDielectricSpec.rgb) * (1.0 - edgeGroove * 0.35);
+
+                    paintAlbedo = lerp(paintAlbedo, etchedAlbedo, masteryMask);
+                    paintMetallic = lerp(paintMetallic, 0.0, masteryMask);
+                    paintSmooth = lerp(paintSmooth, lerp(0.16, max(paintSmooth, 0.85), patternMask), masteryMask);
+                    customSpecWeight = masteryMask;
+                    customSpecColor = lerp(matteSpec, patternSpec, patternMask);
+                }
             }
 
             fixed3 finalPaintedAlbedo = paintAlbedo * detailAO;
@@ -618,8 +648,16 @@ Shader "MasteryCamo/UberWeaponCamo"
             float finalSmoothness = lerp(origTex.a, finalPaintedSmooth, effectivePaintWeight);
             fixed3 finalEmission = min(paintEmission * effectivePaintWeight, fixed3(3.2, 3.2, 3.2));
 
-            float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), mode3MetalSignal);
+            float highMetalKeep = max(mode3MetalSignal, saturate((finalMetallic - 0.80) * 5.0) * effectivePaintWeight);
+            float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), highMetalKeep);
             o.Normal = normalize(float3(origNormal.xy * normalKeep, max(origNormal.z, 0.001)));
+
+            float preSmoothSat = saturate(finalSmoothness);
+            float preMetalSat = saturate(finalMetallic);
+            float preMatteAtten = lerp(0.08, 1.0, preSmoothSat * preSmoothSat);
+            fixed3 preDielectricSpec = unity_ColorSpaceDielectricSpec.rgb * preMatteAtten;
+            fixed3 preBaseSpec = lerp(preDielectricSpec, finalAlbedo, preMetalSat);
+            fixed3 preSpecColor = lerp(preBaseSpec, customSpecColor, customSpecWeight * effectivePaintWeight);
 
             if (_StudioReflection > 0.001)
             {
@@ -630,77 +668,13 @@ Shader "MasteryCamo/UberWeaponCamo"
                 float horizonRim = pow(1.0 - abs(refl.y), 4.0) * 0.25;
                 float studioLuma = topBox * 0.45 + sideBoxA * 0.85 + sideBoxB * 0.55 + horizonRim;
 
-                float glossFactor = pow(saturate(finalSmoothness), 3.0);
-                float studioFresnel = lerp(0.18, 1.0, pow(1.0 - ndotv, 2.5));
-                fixed3 specTint = lerp(fixed3(0.92, 0.95, 1.0), max(finalAlbedo, fixed3(0.28, 0.30, 0.34)), finalMetallic);
-                float specStrength = lerp(0.45 * studioFresnel, 1.0, finalMetallic) * glossFactor * _StudioReflection;
-                finalEmission = min(finalEmission + specTint * (studioLuma * specStrength * 0.42), fixed3(3.2, 3.2, 3.2));
+                float glossFactor = pow(preSmoothSat, 3.0);
+                float studioFresnel = lerp(0.08, 1.0, pow(1.0 - ndotv, 3.5));
+                float mode5Metal = step(4.5, _MasteryMode) * step(_MasteryMode, 5.5) * masteryMask * step(0.80, preMetalSat);
+                fixed3 studioSpec = max(preSpecColor, fixed3(0.18, 0.19, 0.22) * mode5Metal);
+                float angleMod = lerp(studioFresnel, 1.0, max(preMetalSat, customSpecWeight * effectivePaintWeight));
+                finalEmission = min(finalEmission + studioSpec * (studioLuma * glossFactor * angleMod * _StudioReflection * 0.42), fixed3(3.2, 3.2, 3.2));
             }
-
-            if (_StickerCount > 0.5)
-            {
-                float3 p0 = mul(_StickerMatrix0, float4(IN.localPos, 1.0)).xyz;
-                float2 uv0 = ComputeStickerUV(p0, localNormal, _StickerDir0);
-                fixed4 st0 = UNITY_SAMPLE_TEX2D(_StickerTex0, uv0);
-                ApplyProjectedSticker(st0, uv0, p0, localNormal, _StickerDir0, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-            if (_StickerCount > 1.5)
-            {
-                float3 p1 = mul(_StickerMatrix1, float4(IN.localPos, 1.0)).xyz;
-                float2 uv1 = ComputeStickerUV(p1, localNormal, _StickerDir1);
-                fixed4 st1 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex1, _StickerTex0, uv1);
-                ApplyProjectedSticker(st1, uv1, p1, localNormal, _StickerDir1, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-            if (_StickerCount > 2.5)
-            {
-                float3 p2 = mul(_StickerMatrix2, float4(IN.localPos, 1.0)).xyz;
-                float2 uv2 = ComputeStickerUV(p2, localNormal, _StickerDir2);
-                fixed4 st2 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex2, _StickerTex0, uv2);
-                ApplyProjectedSticker(st2, uv2, p2, localNormal, _StickerDir2, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-            if (_StickerCount > 3.5)
-            {
-                float3 p3 = mul(_StickerMatrix3, float4(IN.localPos, 1.0)).xyz;
-                float2 uv3 = ComputeStickerUV(p3, localNormal, _StickerDir3);
-                fixed4 st3 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex3, _StickerTex0, uv3);
-                ApplyProjectedSticker(st3, uv3, p3, localNormal, _StickerDir3, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-            if (_StickerCount > 4.5)
-            {
-                float3 p4 = mul(_StickerMatrix4, float4(IN.localPos, 1.0)).xyz;
-                float2 uv4 = ComputeStickerUV(p4, localNormal, _StickerDir4);
-                fixed4 st4 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex4, _StickerTex0, uv4);
-                ApplyProjectedSticker(st4, uv4, p4, localNormal, _StickerDir4, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-            if (_StickerCount > 5.5)
-            {
-                float3 p5 = mul(_StickerMatrix5, float4(IN.localPos, 1.0)).xyz;
-                float2 uv5 = ComputeStickerUV(p5, localNormal, _StickerDir5);
-                fixed4 st5 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex5, _StickerTex0, uv5);
-                ApplyProjectedSticker(st5, uv5, p5, localNormal, _StickerDir5, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-            if (_StickerCount > 6.5)
-            {
-                float3 p6 = mul(_StickerMatrix6, float4(IN.localPos, 1.0)).xyz;
-                float2 uv6 = ComputeStickerUV(p6, localNormal, _StickerDir6);
-                fixed4 st6 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex6, _StickerTex0, uv6);
-                ApplyProjectedSticker(st6, uv6, p6, localNormal, _StickerDir6, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-            if (_StickerCount > 7.5)
-            {
-                float3 p7 = mul(_StickerMatrix7, float4(IN.localPos, 1.0)).xyz;
-                float2 uv7 = ComputeStickerUV(p7, localNormal, _StickerDir7);
-                fixed4 st7 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex7, _StickerTex0, uv7);
-                ApplyProjectedSticker(st7, uv7, p7, localNormal, _StickerDir7, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness);
-            }
-
-            float smoothSat = saturate(finalSmoothness);
-            float metalSat = saturate(finalMetallic);
-            // Suppress broad chalky dielectric F0 on matte finishes so dark matte polymer/paint stays black under bright lights,
-            // while glossy dielectrics keep crisp Fresnel highlights and metals remain physically accurate.
-            float matteSpecAtten = lerp(0.08, 1.0, smoothSat * smoothSat);
-            fixed3 dielectricSpec = unity_ColorSpaceDielectricSpec.rgb * matteSpecAtten;
-            fixed3 specColor = lerp(dielectricSpec, finalAlbedo, metalSat);
 
             if (_MasteryPreviewEnv > 0.001)
             {
@@ -717,14 +691,81 @@ Shader "MasteryCamo/UberWeaponCamo"
                 envDome += fixed3(0.95, 0.93, 0.90) * softKey + fixed3(0.75, 0.85, 1.0) * softFill;
 
                 float grazing = pow(1.0 - ndotv, 4.0);
-                fixed3 envSpecWeight = lerp(specColor * (0.35 + 1.65 * grazing), specColor, metalSat);
-                float roughDamp = lerp(0.18, 1.0, smoothSat * smoothSat);
+                float isReflector = max(preMetalSat, customSpecWeight * effectivePaintWeight);
+                fixed3 envSpecWeight = lerp(preSpecColor * (0.08 + 0.92 * grazing), preSpecColor, isReflector);
+                float roughDamp = lerp(0.15, 1.0, preSmoothSat * preSmoothSat);
                 fixed3 envSpec = envDome * envSpecWeight * roughDamp;
-                fixed3 envDiff = (finalAlbedo * (1.0 - metalSat)) * fixed3(0.24, 0.25, 0.27);
+                fixed3 envDiff = (finalAlbedo * (1.0 - preMetalSat)) * fixed3(0.24, 0.25, 0.27);
 
                 float envScale = min(_MasteryPreviewEnv, 2.5) * 0.55;
                 finalEmission = min(finalEmission + min((envSpec + envDiff) * envScale, fixed3(0.85, 0.85, 0.85)), fixed3(3.2, 3.2, 3.2));
             }
+
+            if (_StickerCount > 0.5)
+            {
+                float3 p0 = mul(_StickerMatrix0, float4(IN.localPos, 1.0)).xyz;
+                float2 uv0 = ComputeStickerUV(p0, localNormal, _StickerDir0);
+                fixed4 st0 = UNITY_SAMPLE_TEX2D(_StickerTex0, uv0);
+                ApplyProjectedSticker(st0, uv0, p0, localNormal, _StickerDir0, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+            if (_StickerCount > 1.5)
+            {
+                float3 p1 = mul(_StickerMatrix1, float4(IN.localPos, 1.0)).xyz;
+                float2 uv1 = ComputeStickerUV(p1, localNormal, _StickerDir1);
+                fixed4 st1 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex1, _StickerTex0, uv1);
+                ApplyProjectedSticker(st1, uv1, p1, localNormal, _StickerDir1, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+            if (_StickerCount > 2.5)
+            {
+                float3 p2 = mul(_StickerMatrix2, float4(IN.localPos, 1.0)).xyz;
+                float2 uv2 = ComputeStickerUV(p2, localNormal, _StickerDir2);
+                fixed4 st2 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex2, _StickerTex0, uv2);
+                ApplyProjectedSticker(st2, uv2, p2, localNormal, _StickerDir2, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+            if (_StickerCount > 3.5)
+            {
+                float3 p3 = mul(_StickerMatrix3, float4(IN.localPos, 1.0)).xyz;
+                float2 uv3 = ComputeStickerUV(p3, localNormal, _StickerDir3);
+                fixed4 st3 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex3, _StickerTex0, uv3);
+                ApplyProjectedSticker(st3, uv3, p3, localNormal, _StickerDir3, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+            if (_StickerCount > 4.5)
+            {
+                float3 p4 = mul(_StickerMatrix4, float4(IN.localPos, 1.0)).xyz;
+                float2 uv4 = ComputeStickerUV(p4, localNormal, _StickerDir4);
+                fixed4 st4 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex4, _StickerTex0, uv4);
+                ApplyProjectedSticker(st4, uv4, p4, localNormal, _StickerDir4, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+            if (_StickerCount > 5.5)
+            {
+                float3 p5 = mul(_StickerMatrix5, float4(IN.localPos, 1.0)).xyz;
+                float2 uv5 = ComputeStickerUV(p5, localNormal, _StickerDir5);
+                fixed4 st5 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex5, _StickerTex0, uv5);
+                ApplyProjectedSticker(st5, uv5, p5, localNormal, _StickerDir5, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+            if (_StickerCount > 6.5)
+            {
+                float3 p6 = mul(_StickerMatrix6, float4(IN.localPos, 1.0)).xyz;
+                float2 uv6 = ComputeStickerUV(p6, localNormal, _StickerDir6);
+                fixed4 st6 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex6, _StickerTex0, uv6);
+                ApplyProjectedSticker(st6, uv6, p6, localNormal, _StickerDir6, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+            if (_StickerCount > 7.5)
+            {
+                float3 p7 = mul(_StickerMatrix7, float4(IN.localPos, 1.0)).xyz;
+                float2 uv7 = ComputeStickerUV(p7, localNormal, _StickerDir7);
+                fixed4 st7 = UNITY_SAMPLE_TEX2D_SAMPLER(_StickerTex7, _StickerTex0, uv7);
+                ApplyProjectedSticker(st7, uv7, p7, localNormal, _StickerDir7, detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, customSpecWeight);
+            }
+
+            float smoothSat = saturate(finalSmoothness);
+            float metalSat = saturate(finalMetallic);
+            // Suppress broad chalky dielectric F0 on matte finishes so dark matte polymer/paint stays black under bright lights,
+            // while glossy dielectrics keep crisp Fresnel highlights and metals remain physically accurate.
+            float matteSpecAtten = lerp(0.08, 1.0, smoothSat * smoothSat);
+            fixed3 dielectricSpec = unity_ColorSpaceDielectricSpec.rgb * matteSpecAtten;
+            fixed3 baseSpecColor = lerp(dielectricSpec, finalAlbedo, metalSat);
+            fixed3 specColor = lerp(baseSpecColor, customSpecColor, customSpecWeight * effectivePaintWeight);
 
             o.Albedo = finalAlbedo * (1.0 - metalSat);
             o.Specular = specColor;
