@@ -176,7 +176,6 @@ Shader "MasteryCamo/UberWeaponCamo"
         half _SparkleIntensity;
         half _ReactiveLevel;
         half _StudioReflection;
-        half _MasteryPreviewEnv;
 
         half _StickerCount;
         UNITY_DECLARE_TEX2D(_StickerTex0);
@@ -394,6 +393,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             float fresnel = pow(1.0 - ndotv, _FresnelPower) * _FresnelIntensity;
             float mode3MetalSignal = 0.0;
             float customSpecWeight = 0.0;
+            float customMetalMask = 0.0;
             fixed3 customSpecColor = fixed3(0.0, 0.0, 0.0);
 
             if (_MasteryMode > 0.5 && masteryMask > 0.001)
@@ -481,6 +481,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                     customSpecWeight = masteryMask;
                     customSpecColor = sheenSpec;
+                    customMetalMask = masteryMask * baseMetal;
                     mode3MetalSignal = masteryMask * step(0.5, baseMetal);
                 }
                 else if (_MasteryMode < 4.5)
@@ -622,8 +623,9 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                     paintAlbedo = lerp(paintAlbedo, etchedAlbedo, masteryMask);
                     paintMetallic = lerp(paintMetallic, 0.0, masteryMask);
-                    paintSmooth = lerp(paintSmooth, lerp(0.16, patSmooth, patternMask), masteryMask);
+                    paintSmooth = lerp(paintSmooth, lerp(0.14, patSmooth, patternMask), masteryMask);
                     customSpecWeight = masteryMask * patternMask;
+                    customMetalMask = masteryMask * patternMask * patMetal;
                     customSpecColor = patSpec;
                 }
             }
@@ -651,7 +653,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             fixed3 preBaseSpec = lerp(preDielectricSpec, finalAlbedo, preMetalSat);
             fixed3 preSpecColor = lerp(preBaseSpec, customSpecColor, customSpecWeight * effectivePaintWeight);
 
-            float envStrength = saturate(_StudioReflection * 0.45) + min(_MasteryPreviewEnv, 2.5) * 0.45;
+            float envStrength = saturate(_StudioReflection * 0.48);
             if (envStrength > 0.001)
             {
                 float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
@@ -670,17 +672,14 @@ Shader "MasteryCamo/UberWeaponCamo"
                 fixed3 envBlur = fixed3(0.32, 0.34, 0.38) + fixed3(0.10, 0.10, 0.11) * (envRefl.y * 0.5 + 0.5);
                 fixed3 envSample = lerp(envBlur, envSharp, preSmoothSat * preSmoothSat);
 
-                float isReflector = max(preMetalSat, customSpecWeight * effectivePaintWeight);
+                float isReflector = max(preMetalSat, customMetalMask * effectivePaintWeight);
                 float grazing = pow(1.0 - ndotv, 4.0);
                 float mode5Metal = step(4.5, _MasteryMode) * step(_MasteryMode, 5.5) * masteryMask * step(0.80, preMetalSat);
                 fixed3 envSpecColor = max(preSpecColor, fixed3(0.16, 0.17, 0.20) * mode5Metal);
                 fixed3 envSpecWeight = lerp(envSpecColor * (0.06 + 0.94 * grazing), envSpecColor, isReflector);
                 float roughDamp = lerp(0.55, 1.0, preSmoothSat);
 
-                fixed3 envSpec = envSample * envSpecWeight * roughDamp;
-                fixed3 envDiff = (finalAlbedo * (1.0 - preMetalSat)) * fixed3(0.16, 0.17, 0.19) * saturate(min(_MasteryPreviewEnv, 2.5) * 0.55);
-
-                fixed3 rawEnv = (envSpec + envDiff) * envStrength;
+                fixed3 rawEnv = (envSample * envSpecWeight * roughDamp) * envStrength;
                 // Soft shoulder compression keeps 0.9/0.9 metals rich & saturated without blowing out to white.
                 fixed3 compressedEnv = rawEnv / (fixed3(1.0, 1.0, 1.0) + rawEnv * 1.15);
                 finalEmission = min(finalEmission + compressedEnv, fixed3(3.2, 3.2, 3.2));

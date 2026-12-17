@@ -148,7 +148,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 21;
+        private const int CurrentPresetSchemaVersion = 22;
 
         private void EnsureDefaultPresets()
         {
@@ -242,7 +242,7 @@ namespace MasteryCamo.Client
                     Id = "platinum_mastery",
                     Name = "Platinum",
                     Category = CamoCategory.Mastery,
-                    Description = "Mirror-polished silver platinum with fine etched organic contours on the body and matte-black/black-chrome Damascus attachments.",
+                    Description = "Mirror-polished silver platinum with fine etched organic contours on the body and pure-black matte vs gloss Damascus attachments.",
                     PreviewColorHex = "#D2D8E0",
                     PreviewAccentHex = "#FFFFFF",
                     ThumbnailPath = "textures/camos/platinum_primary.png",
@@ -252,7 +252,7 @@ namespace MasteryCamo.Client
                     ProjectionMode = 0,
                     TriplanarScale = 2.8f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_primary.png", Tiling = 3.0f, Metallic = 0.99f, Smoothness = 0.90f, EmissionHex = "#FFFFFF", EmissionIntensity = 0.02f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_secondary.png", Tiling = 0.90f, Metallic = 0.95f, Smoothness = 0.92f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_secondary.png", Tiling = 0.90f, Metallic = 0.0f, Smoothness = 0.96f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181A1F", Metallic = 0.85f, Smoothness = 0.88f },
                     Mastery = new MasteryEffectConfig
                     {
@@ -261,8 +261,8 @@ namespace MasteryCamo.Client
                         ApplyToLayer2 = true,
                         ApplyToLayer3 = false,
                         DeepColorHex = "#0A0B0D",
-                        MidColorHex = "#0A0B0E",
-                        HighColorHex = "#78808E",
+                        MidColorHex = "#0A0B0D",
+                        HighColorHex = "#383C44",
                         FresnelColorHex = "#FFFFFF",
                         FresnelPower = 3.0f,
                         FresnelIntensity = 0.40f
