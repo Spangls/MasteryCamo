@@ -274,12 +274,16 @@ namespace MasteryCamo.Client
                 uint flags = (a.PaintOptics ? 1u : 0u)
                            | (a.PaintMuzzles ? 2u : 0u)
                            | (a.PaintMagazines ? 4u : 0u)
-                           | (a.PaintTactical ? 8u : 0u);
+                           | (a.PaintTactical ? 8u : 0u)
+                           | (a.PaintForegrips ? 16u : 0u);
                 hash = (hash ^ flags) * 16777619u;
 
                 float clampedScale = a.TextureScale > 0.05f ? a.TextureScale : 1.0f;
                 uint scaleInt = (uint)Math.Round(clampedScale * 100.0);
                 hash = (hash ^ scaleInt) * 16777619u;
+                hash = (hash ^ (uint)(a.TextureRotationSteps & 3)) * 16777619u;
+                hash = (hash ^ (uint)Math.Round(a.TextureOffsetX * 100.0)) * 16777619u;
+                hash = (hash ^ (uint)Math.Round(a.TextureOffsetY * 100.0)) * 16777619u;
 
                 if (a.Stickers != null)
                 {

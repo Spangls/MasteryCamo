@@ -28,6 +28,11 @@ public static class DamascusGenerator
         return a + (b - a) * t;
     }
 
+    private static double Clamp(double x, double min, double max)
+    {
+        return x < min ? min : (x > max ? max : x);
+    }
+
     private static double Clamp01(double x)
     {
         return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x);
@@ -35,8 +40,17 @@ public static class DamascusGenerator
 
     private static double SmoothStep(double edge0, double edge1, double x)
     {
-        double t = Clamp01((x - edge0) / (edge1 - edge0));
+        double denom = edge1 - edge0;
+        if (Math.Abs(denom) < 1e-9)
+            return x >= edge1 ? 1.0 : 0.0;
+        double t = Clamp01((x - edge0) / denom);
         return t * t * (3.0 - 2.0 * t);
+    }
+
+    private static double PeriodicDist(double cyc, double center)
+    {
+        double d = Math.Abs(cyc - center);
+        return d > 0.5 ? 1.0 - d : d;
     }
 
     private static double Hash01(int x, int y, int z, int w, int seed)
@@ -130,78 +144,100 @@ public static class DamascusGenerator
         return (byte)(iv < 0 ? 0 : (iv > 255 ? 255 : iv));
     }
 
+    private static double EvalPrimaryHeight(double u, double v)
+    {
+        double wx = TorusFbm(u, v, 1, 1, 0.42, 1, 101) * 0.14;
+        double wy = TorusFbm(u, v, 1, 1, 0.42, 1, 202) * 0.14;
+        double h = TorusFbm(u + wx, v + wy, 1, 1, 0.46, 1, 521);
+        return Clamp01(h * 0.5 + 0.5);
+    }
+
+    private static double EvalSecondaryHeight(double u, double v)
+    {
+        double wx = TorusFbm(u, v, 1, 1, 0.42, 1, 1103) * 0.14;
+        double wy = TorusFbm(u, v, 1, 1, 0.42, 1, 1217) * 0.14;
+        double h = TorusFbm(u + wx, v + wy, 1, 1, 0.48, 1, 1301);
+        return Clamp01(h * 0.5 + 0.5);
+    }
+
     private static void EvaluateSample(
         double u,
         double v,
+        int size,
         out double pr, out double pg, out double pb,
-        out double sr, out double sg, out double sb)
+        out double sr, out double sg, out double sb, out double sa)
     {
-        double wx1 = TorusFbm(u, v, 1, 1, 1.12, 2, 101) * 0.13;
-        double wy1 = TorusFbm(u, v, 1, 1, 1.12, 2, 202) * 0.10;
+        double eps = 1.0 / size;
 
-        double u1 = u + wx1;
-        double v1 = v + wy1;
+        // --- 1. PRIMARY: Clean 2-3 center concentric MW2019 Damascus (dense 7-10+ parallel thin lines) ---
+        double hP = EvalPrimaryHeight(u, v);
+        double dhPu = (EvalPrimaryHeight(u + eps, v) - hP) * size;
+        double dhPv = (EvalPrimaryHeight(u, v + eps) - hP) * size;
+        double gradP = Math.Sqrt(dhPu * dhPu + dhPv * dhPv);
 
-        double wx2 = TorusFbm(u1, v1, 1, 2, 1.95, 1, 307) * 0.036;
-        double wy2 = TorusFbm(u1, v1, 1, 2, 1.95, 1, 409) * 0.025;
-
-        double u2 = u1 + wx2;
-        double v2 = v1 + wy2;
-
-        double h = Clamp01(TorusFbm(u2, v2, 1, 3, 1.60, 2, 521) * 0.5 + 0.5);
-
-        double shiftRaw = TorusFbm(u, v, 1, 1, 1.35, 2, 709) * 0.5 + 0.5;
-        double timascusShift = SmoothStep(0.32, 0.78, shiftRaw);
-
-        double redRaw = TorusFbm(u + 0.17, v - 0.11, 1, 1, 1.30, 2, 853) * 0.5 + 0.5;
-        double redField = SmoothStep(0.16, 0.66, redRaw);
-
-        double grain = TorusFbm(u, v, 4, 4, 4.5, 2, 991) * 0.018;
-
-        // --- PRIMARY (MW2019 Cobalt / Indigo-Violet / Vermilion Timascus) ---
-        double phaseP = h * 8.2;
+        const double cyclesP = 58.0;
+        double phaseP = hP * cyclesP;
         double cycP = phaseP - Math.Floor(phaseP);
+        double aaP = Clamp(gradP * cyclesP / size * 1.15, 0.014, 0.12);
 
-        double blueDeepR = Lerp(0.050, 0.155, timascusShift);
-        double blueDeepG = Lerp(0.195, 0.075, timascusShift);
-        double blueDeepB = Lerp(0.710, 0.560, timascusShift);
+        // Sweeping ~50/50 cobalt-royal blue and royal purple-indigo balance
+        double shiftRaw = TorusFbm(u, v, 1, 1, 0.52, 1, 709) * 0.5 + 0.5;
+        double timascusShift = SmoothStep(0.40, 0.60, shiftRaw);
+        double grain = TorusFbm(u, v, 4, 4, 4.5, 2, 991) * 0.015;
 
-        double blueCrestR = Lerp(0.145, 0.380, timascusShift);
-        double blueCrestG = Lerp(0.620, 0.165, timascusShift);
-        double blueCrestB = Lerp(0.950, 0.790, timascusShift);
+        // Metallic blue/purple base (#1040E0 -> #1E72FF vs #361AC8 -> #5C24DE)
+        double deepR = Lerp(0.063, 0.212, timascusShift);
+        double deepG = Lerp(0.251, 0.102, timascusShift);
+        double deepB = Lerp(0.878, 0.784, timascusShift);
 
-        double blueGrad = Math.Sin(Clamp01(cycP / 0.68) * Math.PI);
-        MixColor(blueDeepR, blueDeepG, blueDeepB, blueCrestR, blueCrestG, blueCrestB, Math.Pow(blueGrad, 0.85), out pr, out pg, out pb);
+        double highR = Lerp(0.118, 0.361, timascusShift);
+        double highG = Lerp(0.447, 0.141, timascusShift);
+        double highB = Lerp(1.000, 0.871, timascusShift);
 
-        double cyanHighlight = SmoothStep(0.22, 0.34, cycP) * (1.0 - SmoothStep(0.36, 0.50, cycP));
-        MixColor(pr, pg, pb, 0.25, 0.82, 0.98, cyanHighlight * (1.0 - timascusShift * 0.50) * 0.42, out pr, out pg, out pb);
+        double dBlueCenter = PeriodicDist(cycP, 0.35);
+        double blueWave = Clamp01(1.0 - dBlueCenter / 0.38);
+        MixColor(deepR, deepG, deepB, highR, highG, highB, Math.Pow(blueWave, 0.85), out pr, out pg, out pb);
 
-        double grooveA = SmoothStep(0.56, 0.63, cycP) * (1.0 - SmoothStep(0.64, 0.71, cycP));
-        double grooveB = SmoothStep(0.90, 0.96, cycP) + (1.0 - SmoothStep(0.0, 0.07, cycP));
-        double groove = Clamp01(grooveA * 0.88 + grooveB * 0.82);
-        MixColor(pr, pg, pb, 0.03, 0.05, 0.15, groove, out pr, out pg, out pb);
+        // Narrow bright azure-blue ridge sheen across the blue field
+        double azureRidge = 1.0 - SmoothStep(0.04, 0.15, dBlueCenter);
+        MixColor(pr, pg, pb, 0.157, 0.659, 1.000, azureRidge * Lerp(0.55, 0.15, timascusShift), out pr, out pg, out pb);
 
-        double ribbonMask = SmoothStep(0.63, 0.69, cycP) * (1.0 - SmoothStep(0.89, 0.95, cycP));
-        double ribbonCore = Math.Sin(Clamp01((cycP - 0.64) / 0.28) * Math.PI);
-        double redStrength = ribbonMask * Lerp(0.58, 1.0, redField);
-
+        // Crisp concentric vermilion/orange-red ribbons (~26% of cycle, centered at 0.84)
+        double dRed = PeriodicDist(cycP, 0.84);
+        double redMask = 1.0 - SmoothStep(0.13 - aaP, 0.13 + aaP, dRed);
+        double redCore = Clamp01(1.0 - dRed / 0.13);
         double rr, rg, rb;
-        MixColor(0.64, 0.08, 0.17, 0.97, 0.36, 0.15, Math.Pow(ribbonCore, 0.65), out rr, out rg, out rb);
-        MixColor(pr, pg, pb, rr, rg, rb, redStrength, out pr, out pg, out pb);
+        MixColor(0.902, 0.267, 0.118, 1.000, 0.369, 0.173, Math.Pow(redCore, 0.70), out rr, out rg, out rb);
+        MixColor(pr, pg, pb, rr, rg, rb, redMask, out pr, out pg, out pb);
 
-        pr += grain; pg += grain; pb += grain * 1.1;
+        // Razor-thin dark indigo boundary line along red/blue contour transitions
+        double edgeBand = 1.0 - SmoothStep(0.0, aaP * 1.4, Math.Abs(dRed - 0.13));
+        MixColor(pr, pg, pb, 0.031, 0.047, 0.133, edgeBand * 0.85, out pr, out pg, out pb);
 
-        // --- SECONDARY (MW2019 Dark Steel-Blue / Midnight Navy Topographic Attachments) ---
-        double phaseS = h * 9.8;
+        pr += grain; pg += grain; pb += grain;
+
+        // --- 2. SECONDARY: Pure Classic Blue Metallic Contour Stripes on Sharp Transparent Alpha ---
+        double hS = EvalSecondaryHeight(u, v);
+        double dhSu = (EvalSecondaryHeight(u + eps, v) - hS) * size;
+        double dhSv = (EvalSecondaryHeight(u, v + eps) - hS) * size;
+        double gradS = Math.Sqrt(dhSu * dhSu + dhSv * dhSv);
+
+        const double cyclesS = 62.0;
+        double phaseS = hS * cyclesS;
         double cycS = phaseS - Math.Floor(phaseS);
+        double aaS = Clamp(gradS * cyclesS / size * 1.15, 0.015, 0.12);
 
-        double lineWave = SmoothStep(0.30, 0.50, cycS) * (1.0 - SmoothStep(0.76, 0.95, cycS));
-        double ridgePeak = SmoothStep(0.53, 0.64, cycS) * (1.0 - SmoothStep(0.67, 0.79, cycS));
+        double dBlueS = PeriodicDist(cycS, 0.50);
+        sa = 1.0 - SmoothStep(0.21 - aaS, 0.21 + aaS, dBlueS);
+        double blueCoreS = Clamp01(1.0 - dBlueS / 0.21);
 
-        MixColor(0.032, 0.055, 0.125, 0.095, 0.220, 0.405, lineWave, out sr, out sg, out sb);
-        MixColor(sr, sg, sb, 0.255, 0.495, 0.760, ridgePeak * 0.85, out sr, out sg, out sb);
+        // Pure classic Paint blue (#0028C8 edge -> #004CFF core -> #2672FF highlight); bleed pure blue RGB in alpha=0 against mip halos
+        MixColor(0.000, 0.157, 0.784, 0.000, 0.298, 1.000, Math.Pow(blueCoreS, 0.75), out sr, out sg, out sb);
+        double specCrestS = 1.0 - SmoothStep(0.0, 0.070, dBlueS);
+        MixColor(sr, sg, sb, 0.149, 0.447, 1.000, specCrestS * 0.72, out sr, out sg, out sb);
+        MixColor(0.000, 0.235, 0.902, sr, sg, sb, sa, out sr, out sg, out sb);
 
-        sr += grain * 0.7; sg += grain * 0.8; sb += grain;
+        sr += grain * 0.6; sg += grain * 0.6; sb += grain;
     }
 
     public static void Generate(int size, string primaryPath, string secondaryPath)
@@ -220,16 +256,16 @@ public static class DamascusGenerator
             for (int x = 0; x < size; x++)
             {
                 double sumPr = 0.0, sumPg = 0.0, sumPb = 0.0;
-                double sumSr = 0.0, sumSg = 0.0, sumSb = 0.0;
+                double sumSr = 0.0, sumSg = 0.0, sumSb = 0.0, sumSa = 0.0;
 
                 for (int s = 0; s < 4; s++)
                 {
                     double u = (x + 0.5 + offX[s]) / size;
                     double v = (y + 0.5 + offY[s]) / size;
-                    double pr, pg, pb, sr, sg, sb;
-                    EvaluateSample(u, v, out pr, out pg, out pb, out sr, out sg, out sb);
+                    double pr, pg, pb, sr, sg, sb, sa;
+                    EvaluateSample(u, v, size, out pr, out pg, out pb, out sr, out sg, out sb, out sa);
                     sumPr += pr; sumPg += pg; sumPb += pb;
-                    sumSr += sr; sumSg += sg; sumSb += sb;
+                    sumSr += sr; sumSg += sg; sumSb += sb; sumSa += sa;
                 }
 
                 int idx = rowOffset + x * 4;
@@ -241,7 +277,7 @@ public static class DamascusGenerator
                 secondaryBytes[idx + 0] = ToByte(sumSb * 0.25);
                 secondaryBytes[idx + 1] = ToByte(sumSg * 0.25);
                 secondaryBytes[idx + 2] = ToByte(sumSr * 0.25);
-                secondaryBytes[idx + 3] = 255;
+                secondaryBytes[idx + 3] = ToByte(sumSa * 0.25);
             }
         });
 

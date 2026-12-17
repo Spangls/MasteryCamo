@@ -36,7 +36,11 @@ public sealed class WeaponCamoAssignmentData
     public bool PaintMuzzles { get; set; } = true;
     public bool PaintMagazines { get; set; } = true;
     public bool PaintTactical { get; set; } = true;
+    public bool PaintForegrips { get; set; } = true;
     public float TextureScale { get; set; } = 1.0f;
+    public int TextureRotationSteps { get; set; }
+    public float TextureOffsetX { get; set; }
+    public float TextureOffsetY { get; set; }
     public List<StickerSlotData> Stickers { get; set; } = new();
     public long UpdatedUtcTicks { get; set; }
 }

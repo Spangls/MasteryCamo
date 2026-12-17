@@ -93,6 +93,7 @@ Material:
     - _FallbackLayer: 1
     - _FresnelIntensity: 1.15
     - _FresnelPower: 2.6
+    - _GlobalTextureRotation: 0
     - _GlobalTextureScale: 1
     - _Layer1EmissionIntensity: 0
     - _Layer1Metallic: 0.45
@@ -121,6 +122,7 @@ Material:
     - _VeinSharpness: 4
     m_Colors:
     - _FresnelColor: {r: 0.11999995, g: 0.88, b: 1, a: 1}
+    - _GlobalTextureOffset: {r: 0, g: 0, b: 0, a: 0}
     - _Layer1Color: {r: 0.34999996, g: 0.11999995, b: 0.65, a: 1}
     - _Layer1Emission: {r: 0, g: 0, b: 0, a: 1}
     - _Layer1Tiling: {r: 1, g: 1, b: 0, a: 0}
@@ -144,4 +146,5 @@ Material:
     - _StickerDir6: {r: 1, g: 0, b: 0, a: 0.92}
     - _StickerDir7: {r: 1, g: 0, b: 0, a: 0.92}
     - _VeinColor: {r: 0.78, g: 0.27999997, b: 1, a: 1}
+    - _WeaponLengthAxis: {r: 0, g: 0, b: 2.5, a: 0}
   m_BuildTextureStacks: []

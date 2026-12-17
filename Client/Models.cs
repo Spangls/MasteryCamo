@@ -138,7 +138,11 @@ namespace MasteryCamo.Client
         public bool PaintMuzzles { get; set; } = true;
         public bool PaintMagazines { get; set; } = true;
         public bool PaintTactical { get; set; } = true;
+        public bool PaintForegrips { get; set; } = true;
         public float TextureScale { get; set; } = 1.0f;
+        public int TextureRotationSteps { get; set; }
+        public float TextureOffsetX { get; set; }
+        public float TextureOffsetY { get; set; }
         public List<StickerSlotConfig> Stickers { get; set; } = new List<StickerSlotConfig>();
         public long UpdatedUtcTicks { get; set; }
 

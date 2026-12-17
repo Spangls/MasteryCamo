@@ -30,6 +30,7 @@ namespace MasteryCamo.Client
         {
             public readonly Dictionary<int, Matrix4x4> RendererToWeapon = new Dictionary<int, Matrix4x4>();
             public readonly Dictionary<string, Matrix4x4> SlotBoneToWeapon = new Dictionary<string, Matrix4x4>(StringComparer.Ordinal);
+            public Vector4 WeaponLengthAxis = new Vector4(0f, 0f, 2.5f, 0f);
         }
 
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -52,7 +53,10 @@ namespace MasteryCamo.Client
         private static readonly int UseWeaponSpaceId = Shader.PropertyToID("_UseWeaponSpace");
         private static readonly int TriplanarScaleId = Shader.PropertyToID("_TriplanarScale");
         private static readonly int GlobalTextureScaleId = Shader.PropertyToID("_GlobalTextureScale");
+        private static readonly int GlobalTextureRotationId = Shader.PropertyToID("_GlobalTextureRotation");
+        private static readonly int GlobalTextureOffsetId = Shader.PropertyToID("_GlobalTextureOffset");
         private static readonly int AttachmentToWeaponMatrixId = Shader.PropertyToID("_AttachmentToWeaponMatrix");
+        private static readonly int WeaponLengthAxisId = Shader.PropertyToID("_WeaponLengthAxis");
 
         private static readonly int Layer1ColorId = Shader.PropertyToID("_Layer1Color");
         private static readonly int Layer1TexId = Shader.PropertyToID("_Layer1Tex");
@@ -644,8 +648,30 @@ namespace MasteryCamo.Client
             foreach (AssetPoolObject poolObj in weaponRootObj.GetComponentsInChildren<AssetPoolObject>(true))
                 CollectRestSlotBones(poolObj, visitedPools, worldToWeapon, cache.SlotBoneToWeapon);
 
+            cache.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
             _restPosesByRootKey[cacheKey] = cache;
             return cache;
+        }
+
+        private static Vector4 ComputeWeaponLengthAxis(GameObject weaponRootObj, Transform spaceTransform)
+        {
+            if (weaponRootObj == null || spaceTransform == null)
+                return new Vector4(0f, 0f, 2.5f, 0f);
+
+            Bounds b = StickerPlacer.ComputeAggregateLocalBounds(weaponRootObj, spaceTransform);
+            Vector3 ext = b.extents;
+            if (ext.x >= ext.y && ext.x >= ext.z)
+            {
+                float halfLen = Mathf.Max(ext.x, 0.12f);
+                return new Vector4(1f / halfLen, 0f, 0f, b.center.x / halfLen);
+            }
+            if (ext.y >= ext.x && ext.y >= ext.z)
+            {
+                float halfLen = Mathf.Max(ext.y, 0.12f);
+                return new Vector4(0f, 1f / halfLen, 0f, b.center.y / halfLen);
+            }
+            float halfZ = Mathf.Max(ext.z, 0.12f);
+            return new Vector4(0f, 0f, 1f / halfZ, b.center.z / halfZ);
         }
 
         private static void CollectRestSlotBones(
@@ -743,7 +769,8 @@ namespace MasteryCamo.Client
                 if (useUber)
                 {
                     PaintLayer shaderFallback = preset != null ? effectiveLayer : PaintLayer.None;
-                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon, isPreview);
+                    Vector4 weaponLengthAxis = restCache != null ? restCache.WeaponLengthAxis : new Vector4(0f, 0f, 2.5f, 0f);
+                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon, weaponLengthAxis, isPreview);
                 }
                 else if (preset != null)
                 {
@@ -797,6 +824,7 @@ namespace MasteryCamo.Client
             Texture2D zoneMask,
             bool useWeaponSpace,
             Matrix4x4 attachmentToWeapon,
+            Vector4 weaponLengthAxis,
             bool isPreview)
         {
             var mat = new Material(_shaderProvider.UberShader) { name = src.name + "_MasteryUber" };
@@ -830,7 +858,12 @@ namespace MasteryCamo.Client
             mat.SetFloat(UseWeaponSpaceId, useWeaponSpace ? 1.0f : 0.0f);
             mat.SetFloat(TriplanarScaleId, preset != null && preset.TriplanarScale > 0.05f ? preset.TriplanarScale : 4.0f);
             mat.SetFloat(GlobalTextureScaleId, textureScale);
+            mat.SetFloat(GlobalTextureRotationId, assignment != null ? (assignment.TextureRotationSteps & 3) : 0f);
+            float offX = assignment != null ? assignment.TextureOffsetX : 0f;
+            float offY = assignment != null ? assignment.TextureOffsetY : 0f;
+            mat.SetVector(GlobalTextureOffsetId, new Vector4(offX, offY, 0f, 0f));
             mat.SetMatrix(AttachmentToWeaponMatrixId, attachmentToWeapon);
+            mat.SetVector(WeaponLengthAxisId, weaponLengthAxis);
 
             if (preset != null)
             {

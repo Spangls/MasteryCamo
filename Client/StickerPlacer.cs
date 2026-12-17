@@ -301,7 +301,7 @@ namespace MasteryCamo.Client
             return new Vector3(0f, 0f, d.z >= 0f ? 1f : -1f);
         }
 
-        private static Bounds ComputeAggregateLocalBounds(GameObject weaponRoot, Transform rootTf)
+        internal static Bounds ComputeAggregateLocalBounds(GameObject weaponRoot, Transform rootTf)
         {
             Renderer[] renderers = weaponRoot.GetComponentsInChildren<Renderer>(false);
             Bounds aggregate = new Bounds(Vector3.zero, Vector3.one * 0.1f);

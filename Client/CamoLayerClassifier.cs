@@ -18,7 +18,8 @@ namespace MasteryCamo.Client
         Optic,
         Muzzle,
         Magazine,
-        Tactical
+        Tactical,
+        Foregrip
     }
 
     public static class CamoLayerClassifier
@@ -101,7 +102,13 @@ namespace MasteryCamo.Client
                 return PaintLayer.Layer3;
             }
 
-            if (ContainsAny(s, "mod_pistol_grip", "mod_foregrip", "mod_barrel"))
+            if (ContainsAny(s, "mod_foregrip"))
+            {
+                category = AttachmentCategory.Foregrip;
+                return PaintLayer.Layer2;
+            }
+
+            if (ContainsAny(s, "mod_pistol_grip", "mod_barrel"))
             {
                 category = AttachmentCategory.Core;
                 return PaintLayer.Layer2;
@@ -152,6 +159,7 @@ namespace MasteryCamo.Client
                 case AttachmentCategory.Muzzle: return assignment.PaintMuzzles;
                 case AttachmentCategory.Magazine: return assignment.PaintMagazines;
                 case AttachmentCategory.Tactical: return assignment.PaintTactical;
+                case AttachmentCategory.Foregrip: return assignment.PaintForegrips;
                 default: return true;
             }
         }

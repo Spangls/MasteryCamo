@@ -148,7 +148,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 9;
+        private const int CurrentPresetSchemaVersion = 14;
 
         private void EnsureDefaultPresets()
         {
@@ -188,7 +188,7 @@ namespace MasteryCamo.Client
                         ScrollAy = 0.04f,
                         ScrollBx = -0.04f,
                         ScrollBy = 0.07f,
-                        ParallaxDepth = 0.055f,
+                        ParallaxDepth = 0.085f,
                         VeinColorHex = "#C83BFF",
                         VeinIntensity = 1.95f,
                         VeinSharpness = 3.2f,
@@ -292,7 +292,7 @@ namespace MasteryCamo.Client
                         FresnelColorHex = "#38E4FF",
                         FresnelPower = 2.5f,
                         FresnelIntensity = 1.15f,
-                        ParallaxDepth = 0.02f,
+                        ParallaxDepth = 0.055f,
                         VeinColorHex = "#8C52FF",
                         VeinIntensity = 1.15f,
                         VeinSharpness = 3.2f
@@ -335,7 +335,7 @@ namespace MasteryCamo.Client
                         ScrollAy = 0.05f,
                         ScrollBx = -0.05f,
                         ScrollBy = 0.06f,
-                        ParallaxDepth = 0.055f,
+                        ParallaxDepth = 0.085f,
                         VeinColorHex = "#FFD040",
                         VeinIntensity = 2.0f,
                         VeinSharpness = 3.1f,
@@ -353,26 +353,60 @@ namespace MasteryCamo.Client
                     Id = "damascus_mw19",
                     Name = "Damascus (MW19)",
                     Category = CamoCategory.Mastery,
-                    Description = "MW 2019 Timascus steel: blue-violet and vermilion topographic folds on the weapon body, dark steel-blue Damascus topo on attachments.",
-                    PreviewColorHex = "#1B44B8",
-                    PreviewAccentHex = "#EE5228",
+                    Description = "MW 2019 Damascus metallic: multi-ring cobalt-blue, purple, and thin vermilion stripes on the body with metallic pure-blue lines over weapon finish on attachments.",
+                    PreviewColorHex = "#184AD0",
+                    PreviewAccentHex = "#E6441E",
                     ThumbnailPath = "textures/camos/damascus_primary.png",
-                    OriginalDetailStrength = 0.45f,
-                    OriginalGlossStrength = 0.62f,
+                    OriginalDetailStrength = 0.50f,
+                    OriginalGlossStrength = 0.65f,
                     ProjectionMode = 0,
-                    TriplanarScale = 2.6f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_primary.png", Tiling = 1.0f, Metallic = 0.92f, Smoothness = 0.84f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_secondary.png", Tiling = 1.3f, Metallic = 0.78f, Smoothness = 0.68f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#151A26", Metallic = 0.86f, Smoothness = 0.62f },
+                    TriplanarScale = 0.82f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_primary.png", Tiling = 1.0f, Metallic = 0.92f, Smoothness = 0.85f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_secondary.png", Tiling = 1.25f, Metallic = 1.0f, Smoothness = 0.96f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#141822", Metallic = 0.86f, Smoothness = 0.62f },
                     Mastery = new MasteryEffectConfig
                     {
                         Mode = 3,
                         ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        FresnelColorHex = "#3E68FF",
+                        FresnelPower = 3.0f,
+                        FresnelIntensity = 0.52f,
+                        ParallaxDepth = 0f
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "harmonic_breach",
+                    Name = "Harmonic Breach",
+                    Category = CamoCategory.Mastery,
+                    Description = "Black metallic parallelogram mosaic with silver bevel edges; crimson-to-rose metallic waves converge from muzzle and stock to center, paired with glossy black plastic attachments.",
+                    PreviewColorHex = "#14161D",
+                    PreviewAccentHex = "#E62244",
+                    ThumbnailPath = "textures/camos/harmonic_breach_thumb.png",
+                    OriginalDetailStrength = 0.45f,
+                    OriginalGlossStrength = 0.25f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.2f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#14161D", Metallic = 0.94f, Smoothness = 0.88f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#101218", Metallic = 0.14f, Smoothness = 0.86f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.88f, Smoothness = 0.84f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 5,
+                        ApplyToLayer1 = true,
                         ApplyToLayer2 = false,
                         ApplyToLayer3 = false,
-                        FresnelColorHex = "#6E58FF",
+                        DeepColorHex = "#0D0F15",
+                        MidColorHex = "#C8102C",
+                        HighColorHex = "#FF3E6C",
+                        VeinColorHex = "#C4CEDC",
+                        FresnelColorHex = "#FF6088",
                         FresnelPower = 3.2f,
-                        FresnelIntensity = 0.45f
+                        FresnelIntensity = 0.48f,
+                        ScrollAx = 0.145f
                     }
                 },
                 new CamoPreset

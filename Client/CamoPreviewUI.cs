@@ -232,18 +232,24 @@ namespace MasteryCamo.Client
             bool optics = GUILayout.Toggle(assignment.PaintOptics, "Оптика");
             bool muzzles = GUILayout.Toggle(assignment.PaintMuzzles, "Дульник");
             bool mags = GUILayout.Toggle(assignment.PaintMagazines, "Магазин");
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
             bool tactical = GUILayout.Toggle(assignment.PaintTactical, "Тактика");
+            bool foregrips = GUILayout.Toggle(assignment.PaintForegrips, "Рукоятка");
             GUILayout.EndHorizontal();
 
             if (optics != assignment.PaintOptics ||
                 muzzles != assignment.PaintMuzzles ||
                 mags != assignment.PaintMagazines ||
-                tactical != assignment.PaintTactical)
+                tactical != assignment.PaintTactical ||
+                foregrips != assignment.PaintForegrips)
             {
                 assignment.PaintOptics = optics;
                 assignment.PaintMuzzles = muzzles;
                 assignment.PaintMagazines = mags;
                 assignment.PaintTactical = tactical;
+                assignment.PaintForegrips = foregrips;
                 _store.Set(assignment);
                 _session.MarkIconDirty();
                 _materials.RefreshActivePreview();
@@ -256,6 +262,8 @@ namespace MasteryCamo.Client
                 return;
 
             float currentScale = assignment.TextureScale > 0.05f ? Mathf.Clamp(assignment.TextureScale, 0.25f, 6.0f) : 1.0f;
+            int rotationSteps = assignment.TextureRotationSteps & 3;
+            bool changed = false;
 
             GUILayout.Space(2f);
             GUILayout.BeginHorizontal();
@@ -264,13 +272,57 @@ namespace MasteryCamo.Client
             float nextScale = Mathf.Round(nextRaw * 20f) / 20f;
             if (GUILayout.Button("1x", GUILayout.Width(32f), GUILayout.Height(18f)))
                 nextScale = 1.0f;
+            if (GUILayout.Button($"↻ {rotationSteps * 90}°", GUILayout.Width(58f), GUILayout.Height(18f)))
+            {
+                assignment.TextureRotationSteps = (rotationSteps + 1) & 3;
+                changed = true;
+            }
             GUILayout.EndHorizontal();
 
             if (Mathf.Abs(nextScale - currentScale) >= 0.04f)
             {
                 assignment.TextureScale = nextScale;
+                changed = true;
+            }
+
+            if (changed)
+            {
                 _store.Set(assignment);
                 _session.MarkIconDirty();
+                _materials.RefreshActivePreview();
+            }
+
+            float curX = Mathf.Clamp01(assignment.TextureOffsetX);
+            float curY = Mathf.Clamp01(assignment.TextureOffsetY);
+
+            GUILayout.Space(2f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Сдвиг X:", GUILayout.Width(56f));
+            float nextX = Mathf.Round(GUILayout.HorizontalSlider(curX, 0f, 1f) * 100f) / 100f;
+            GUILayout.Label("Y:", GUILayout.Width(16f));
+            float nextY = Mathf.Round(GUILayout.HorizontalSlider(curY, 0f, 1f) * 100f) / 100f;
+            bool resetOffset = GUILayout.Button("0", GUILayout.Width(24f), GUILayout.Height(18f));
+            GUILayout.EndHorizontal();
+
+            if (resetOffset)
+            {
+                if (Mathf.Abs(curX) >= 0.005f || Mathf.Abs(curY) >= 0.005f)
+                {
+                    assignment.TextureOffsetX = 0f;
+                    assignment.TextureOffsetY = 0f;
+                    _pendingCommitAssignment = null;
+                    _store.Set(assignment);
+                    _session.MarkIconDirty();
+                    _materials.RefreshActivePreview();
+                }
+            }
+            else if (Mathf.Abs(nextX - curX) >= 0.005f || Mathf.Abs(nextY - curY) >= 0.005f)
+            {
+                assignment.TextureOffsetX = nextX;
+                assignment.TextureOffsetY = nextY;
+                _store.SetMemoryOnly(assignment);
+                _pendingCommitAssignment = assignment;
+                _pendingCommitAtRealtime = Time.realtimeSinceStartup + 0.35f;
                 _materials.RefreshActivePreview();
             }
         }
