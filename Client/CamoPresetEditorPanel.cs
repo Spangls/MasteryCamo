@@ -8,20 +8,27 @@ namespace MasteryCamo.Client
     /// <summary>
     /// Live IMGUI editor for tweaking CamoPreset layers, textures, gloss, studio reflections, and Mastery FX in real time.
     /// </summary>
-    public sealed class CamoPresetEditorPanel
+    public sealed class CamoPresetEditorPanel : IDisposable
     {
+        private const string FieldLayerColor = "layer_color";
+        private const string FieldLayerEmit = "layer_emit";
+        private const string FieldMasteryColor = "mastery_color";
+
         private readonly CamoCatalog _catalog;
         private readonly CamoMaterialManager _materials;
         private readonly PreviewSession _session;
+        private readonly ImGuiColorPickerPopup _colorPicker = new ImGuiColorPickerPopup();
 
         private Vector2 _scrollPos;
         private int _selectedLayer;
         private int _selectedMasteryColor;
+        private string _lastPresetId = string.Empty;
         private bool _showTexturePicker;
         private string _texSearchQuery = string.Empty;
         private Vector2 _texListScroll;
         private List<string> _cachedTextureFiles;
-        private GUIStyle _swatchStyle;
+
+        public Rect ColorPickerRect => _colorPicker.IsOpen ? _colorPicker.PopupRect : Rect.zero;
 
         private static string GetMasteryModeName(int idx)
         {
@@ -55,24 +62,27 @@ namespace MasteryCamo.Client
             _session = session;
         }
 
+        public void ClosePopups() => _colorPicker.Close();
+
+        public void Dispose() => _colorPicker.Dispose();
+
         public void Draw(CamoPreset preset, out string statusMessage)
         {
             statusMessage = null;
 
             if (preset == null)
             {
+                _colorPicker.Close();
                 GUILayout.Space(8f);
                 GUILayout.Label(UiLocale.T("Select a camo in the 'Camos' tab first.", "Сначала выберите камуфляж на вкладке «Камуфляжи»."));
                 GUILayout.FlexibleSpace();
                 return;
             }
 
-            if (_swatchStyle == null)
+            if (!string.Equals(_lastPresetId, preset.Id, StringComparison.Ordinal))
             {
-                _swatchStyle = new GUIStyle(GUI.skin.box)
-                {
-                    normal = { background = Texture2D.whiteTexture }
-                };
+                _lastPresetId = preset.Id ?? string.Empty;
+                _colorPicker.Close();
             }
 
             bool dirty = false;
@@ -154,7 +164,13 @@ namespace MasteryCamo.Client
                     ? UiLocale.T("L1: Primary", "Слой 1: Основа")
                     : (i == 1 ? UiLocale.T("L2: Parts", "Слой 2: Обвесы") : UiLocale.T("L3: Hardware", "Слой 3: Детали"));
                 if (GUILayout.Button(label, GUILayout.Height(22f)))
-                    _selectedLayer = i;
+                {
+                    if (_selectedLayer != i)
+                    {
+                        _selectedLayer = i;
+                        _colorPicker.Close();
+                    }
+                }
             }
             GUI.backgroundColor = prevBg;
             GUILayout.EndHorizontal();
@@ -163,7 +179,8 @@ namespace MasteryCamo.Client
             GUILayout.Space(4f);
 
             string colorHex = layer.ColorHex ?? "#FFFFFF";
-            if (DrawColorEditor(UiLocale.T("Color:", "Цвет:"), ref colorHex))
+            string layerTitle = UiLocale.F("Layer {0} Color", "Цвет слоя {0}", _selectedLayer + 1);
+            if (DrawColorRow(FieldLayerColor, UiLocale.T("Color:", "Цвет:"), layerTitle, ref colorHex))
             {
                 layer.ColorHex = colorHex;
                 dirty = true;
@@ -200,7 +217,8 @@ namespace MasteryCamo.Client
             if (layer.EmissionIntensity > 0.01f)
             {
                 string emitHex = layer.EmissionHex ?? "#000000";
-                if (DrawColorEditor(UiLocale.T("Emit color:", "Цвет свеч.:"), ref emitHex))
+                string emitTitle = UiLocale.F("Layer {0} Emission", "Свечение слоя {0}", _selectedLayer + 1);
+                if (DrawColorRow(FieldLayerEmit, UiLocale.T("Emit color:", "Цвет свеч.:"), emitTitle, ref emitHex))
                 {
                     layer.EmissionHex = emitHex;
                     dirty = true;
@@ -268,13 +286,20 @@ namespace MasteryCamo.Client
                 {
                     GUI.backgroundColor = _selectedMasteryColor == i ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
                     if (GUILayout.Button(MasteryColorNames[i], GUILayout.Height(20f)))
-                        _selectedMasteryColor = i;
+                    {
+                        if (_selectedMasteryColor != i)
+                        {
+                            _selectedMasteryColor = i;
+                            _colorPicker.Close();
+                        }
+                    }
                 }
                 GUI.backgroundColor = prevBg;
                 GUILayout.EndHorizontal();
 
                 string mHex = GetMasteryColor(m, _selectedMasteryColor);
-                if (DrawColorEditor($"{MasteryColorNames[_selectedMasteryColor]}:", ref mHex))
+                string masterySlot = MasteryColorNames[_selectedMasteryColor];
+                if (DrawColorRow(FieldMasteryColor, $"{masterySlot}:", $"Mastery: {masterySlot}", ref mHex))
                 {
                     SetMasteryColor(m, _selectedMasteryColor, mHex);
                     dirty = true;
@@ -407,47 +432,67 @@ namespace MasteryCamo.Client
             return false;
         }
 
-        private bool DrawColorEditor(string label, ref string hex)
+        public void DrawPopupOverlay(CamoPreset preset, Rect rightPanelRect)
+        {
+            if (!_colorPicker.Draw(rightPanelRect, out string changedHex) || preset == null)
+                return;
+
+            string key = _colorPicker.ActiveFieldKey;
+            if (string.Equals(key, FieldLayerColor, StringComparison.Ordinal))
+            {
+                GetOrCreateLayer(preset, _selectedLayer).ColorHex = changedHex;
+            }
+            else if (string.Equals(key, FieldLayerEmit, StringComparison.Ordinal))
+            {
+                GetOrCreateLayer(preset, _selectedLayer).EmissionHex = changedHex;
+            }
+            else if (string.Equals(key, FieldMasteryColor, StringComparison.Ordinal) && preset.Mastery != null)
+            {
+                SetMasteryColor(preset.Mastery, _selectedMasteryColor, changedHex);
+            }
+            else
+            {
+                return;
+            }
+
+            _session.MarkIconDirty();
+            _materials.RefreshActivePreview();
+        }
+
+        private bool DrawColorRow(string fieldKey, string label, string popupTitle, ref string hex)
         {
             Color col = ParseHex(hex, Color.white);
             bool changed = false;
+            bool isPickerTarget = _colorPicker.IsOpen && string.Equals(_colorPicker.ActiveFieldKey, fieldKey, StringComparison.Ordinal);
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(label, GUILayout.Width(76f));
+
+            Rect btnRect = GUILayoutUtility.GetRect(44f, 20f, GUILayout.Width(44f), GUILayout.Height(20f));
+            if (GUI.Button(btnRect, GUIContent.none))
+                _colorPicker.OpenOrToggle(fieldKey, popupTitle, col);
+
             Color prevCol = GUI.color;
+            if (isPickerTarget)
+            {
+                GUI.color = new Color(1.0f, 0.72f, 0.14f, 1f);
+                GUI.DrawTexture(btnRect, Texture2D.whiteTexture);
+            }
             GUI.color = new Color(col.r, col.g, col.b, 1f);
-            GUILayout.Box(GUIContent.none, _swatchStyle, GUILayout.Width(24f), GUILayout.Height(18f));
+            GUI.DrawTexture(new Rect(btnRect.x + 2f, btnRect.y + 2f, btnRect.width - 4f, btnRect.height - 4f), Texture2D.whiteTexture);
             GUI.color = prevCol;
 
-            string edited = GUILayout.TextField(hex ?? "#FFFFFF", 9, GUILayout.Width(78f));
+            string edited = GUILayout.TextField(hex ?? "#FFFFFF", 9, GUILayout.Width(74f));
             if (!string.Equals(edited, hex, StringComparison.OrdinalIgnoreCase) &&
                 edited.StartsWith("#") && edited.Length == 7 &&
                 ColorUtility.TryParseHtmlString(edited, out Color parsed))
             {
                 hex = edited.ToUpperInvariant();
-                col = parsed;
+                if (isPickerTarget)
+                    _colorPicker.SyncColor(fieldKey, parsed);
                 changed = true;
             }
             GUILayout.EndHorizontal();
-
-            int r = Mathf.RoundToInt(col.r * 255f);
-            int g = Mathf.RoundToInt(col.g * 255f);
-            int b = Mathf.RoundToInt(col.b * 255f);
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label($"R:{r}", GUILayout.Width(38f));
-            int nr = Mathf.RoundToInt(GUILayout.HorizontalSlider(r, 0f, 255f));
-            GUILayout.Label($"G:{g}", GUILayout.Width(38f));
-            int ng = Mathf.RoundToInt(GUILayout.HorizontalSlider(g, 0f, 255f));
-            GUILayout.Label($"B:{b}", GUILayout.Width(38f));
-            int nb = Mathf.RoundToInt(GUILayout.HorizontalSlider(b, 0f, 255f));
-            GUILayout.EndHorizontal();
-
-            if (nr != r || ng != g || nb != b)
-            {
-                hex = $"#{nr:X2}{ng:X2}{nb:X2}";
-                changed = true;
-            }
 
             return changed;
         }

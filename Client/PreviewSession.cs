@@ -103,7 +103,7 @@ namespace MasteryCamo.Client
             _lightingRig?.Dispose();
             _lightingRig = new PreviewLightingRig(previewCamera, previewObj, Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
             _partHighlighter?.Dispose();
-            _partHighlighter = new PreviewPartHighlighter();
+            _partHighlighter = new PreviewPartHighlighter(previewCamera);
             CaptureWeaponAxes(previewObj, previewCamera);
             return true;
         }
@@ -115,7 +115,7 @@ namespace MasteryCamo.Client
 
         public void SetHoveredModule(string slotPath, IReadOnlyList<Renderer> renderers)
         {
-            _partHighlighter?.SetHovered(slotPath, renderers);
+            _partHighlighter?.SetHovered(slotPath, renderers, PreviewRootObject);
         }
 
         public void ClearHoveredModule()

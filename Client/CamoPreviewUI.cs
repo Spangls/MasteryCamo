@@ -54,6 +54,9 @@ namespace MasteryCamo.Client
         private Vector2 _stickerScrollPos;
 
         private bool _isDraggingSticker;
+        private Vector2 _lastPickHoverMouse;
+        private bool _hasPickHoverSample;
+        private WeaponModuleEntry _pickHoveredModule;
         private WeaponCamoAssignment _pendingCommitAssignment;
         private float _pendingCommitAtRealtime;
 
@@ -107,17 +110,21 @@ namespace MasteryCamo.Client
                 _session.IsStickerPickMode = false;
                 _session.IsModulePickMode = false;
                 _session.ClearHoveredModule();
+                _editorPanel.ClosePopups();
                 return;
             }
 
             EnsureStyles();
 
-            float panelWidth = Mathf.Clamp(Screen.width * 0.27f, 340f, 440f);
-            float panelHeight = Mathf.Max(260f, Screen.height - 260f);
-            var panelRect = new Rect(Screen.width - panelWidth - 16f, 56f, panelWidth, panelHeight);
+            float rightWidth = Mathf.Clamp(Screen.width * 0.27f, 340f, 440f);
+            float rightHeight = Mathf.Max(260f, Screen.height - 260f);
+            var rightPanelRect = new Rect(Screen.width - rightWidth - 16f, 56f, rightWidth, rightHeight);
+
+            float leftWidth = Mathf.Clamp(Screen.width * 0.22f, 300f, 360f);
+            float leftHeight = Mathf.Clamp(rightHeight * 0.36f, 275f, 325f);
+            var leftPanelRect = new Rect(16f, 56f, leftWidth, leftHeight);
 
             var screenMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
-            _session.IsPointerOverUI = panelRect.Contains(screenMouse);
 
             Weapon weapon = _session.CurrentWeapon;
             WeaponCamoAssignment currentAssignment = _store.Get(weapon.Id);
@@ -128,17 +135,8 @@ namespace MasteryCamo.Client
             if (_activeTab == UiTab.Editor && (_isEditorEnabled == null || !_isEditorEnabled()))
                 _activeTab = UiTab.Camos;
 
-            GUILayout.BeginArea(panelRect, _panelStyle);
-            GUILayout.BeginVertical();
-
-            DrawHeader(weapon, currentAssignment, activePreset);
-            GUILayout.Space(4f);
-            DrawModeTabs(currentAssignment);
-            DrawStudioLightSlider();
-            GUILayout.Space(4f);
             if (_activeTab != UiTab.Editor)
-                DrawCategoryToggles(currentAssignment);
-
+                _editorPanel.ClosePopups();
             if (_activeTab != UiTab.Modules)
             {
                 _session.IsModulePickMode = false;
@@ -150,26 +148,51 @@ namespace MasteryCamo.Client
                 _session.IsStickerPickMode = false;
             }
 
+            Rect colorPopupRect = _activeTab == UiTab.Editor ? _editorPanel.ColorPickerRect : Rect.zero;
+            _session.IsPointerOverUI = IsOverAnyUi(screenMouse, leftPanelRect, rightPanelRect, colorPopupRect);
+
+            // Top-left panel: weapon header, studio light, category toggles, pattern controls, quick tools
+            GUILayout.BeginArea(leftPanelRect, _panelStyle);
+            GUILayout.BeginVertical();
+
+            DrawHeader(weapon, currentAssignment, activePreset);
+            GUILayout.Space(4f);
+            DrawStudioLightSlider();
+            GUILayout.Space(4f);
+            DrawCategoryToggles(currentAssignment);
+            DrawTextureScaleSlider(currentAssignment, activePreset);
+            DrawReactivePreviewSlider(activePreset);
+            GUILayout.FlexibleSpace();
+            DrawLeftToolButtons(weapon);
+
+            GUILayout.EndVertical();
+            GUILayout.EndArea();
+
+            // Right workspace panel: mode tabs, main tab body, slim status footer
+            GUILayout.BeginArea(rightPanelRect, _panelStyle);
+            GUILayout.BeginVertical();
+
+            DrawModeTabs(currentAssignment);
+            GUILayout.Space(6f);
+
             if (_activeTab == UiTab.Camos)
             {
-                DrawTextureScaleSlider(currentAssignment, activePreset);
-                DrawReactivePreviewSlider(activePreset);
-                GUILayout.Space(6f);
                 DrawCamoFilters();
                 GUILayout.Space(6f);
 
                 List<CamoPreset> filtered = FilterPresets();
-                hoveredTooltip = DrawCamoTileGrid(filtered, panelWidth - 20f, activePresetId);
+                hoveredTooltip = DrawCamoTileGrid(filtered, rightWidth - 20f, activePresetId);
             }
             else if (_activeTab == UiTab.Modules)
             {
-                _modulesPanel.Draw(weapon, currentAssignment, activePreset, _mutedStyle, out string modStatus);
+                bool allowClearHover = !(_session.IsModulePickMode && !_session.IsPointerOverUI);
+                _modulesPanel.Draw(weapon, currentAssignment, activePreset, _mutedStyle, allowClearHover, out string modStatus);
                 if (!string.IsNullOrEmpty(modStatus))
                     _debugStatus = modStatus;
             }
             else if (_activeTab == UiTab.Stickers)
             {
-                hoveredTooltip = DrawStickersTab(weapon, currentAssignment, panelWidth - 20f);
+                hoveredTooltip = DrawStickersTab(weapon, currentAssignment, rightWidth - 20f);
             }
             else
             {
@@ -178,14 +201,21 @@ namespace MasteryCamo.Client
                     _debugStatus = editorStatus;
             }
 
-            GUILayout.Space(6f);
-            DrawFooter(weapon);
+            GUILayout.Space(4f);
+            DrawStatusBar();
 
             GUILayout.EndVertical();
             GUILayout.EndArea();
 
-            HandleWeaponPickInput(panelRect, weapon);
-            HandleModulePickInput(panelRect, weapon);
+            if (_activeTab == UiTab.Editor)
+                _editorPanel.DrawPopupOverlay(activePreset, rightPanelRect);
+
+            colorPopupRect = _activeTab == UiTab.Editor ? _editorPanel.ColorPickerRect : Rect.zero;
+            bool overAnyUi = IsOverAnyUi(screenMouse, leftPanelRect, rightPanelRect, colorPopupRect);
+            _session.IsPointerOverUI = overAnyUi;
+
+            HandleWeaponPickInput(leftPanelRect, rightPanelRect, colorPopupRect, weapon);
+            HandleModulePickInput(leftPanelRect, rightPanelRect, colorPopupRect, weapon, ref hoveredTooltip);
             PollPendingSliderCommit();
 
             if (!string.IsNullOrEmpty(hoveredTooltip))
@@ -195,11 +225,19 @@ namespace MasteryCamo.Client
         public void Dispose()
         {
             FlushPendingCommit();
+            _editorPanel?.Dispose();
             DestroyTex(ref _bgTex);
             DestroyTex(ref _cardTex);
             DestroyTex(ref _selectedTex);
             DestroyTex(ref _tooltipTex);
             _stylesReady = false;
+        }
+
+        private static bool IsOverAnyUi(Vector2 pos, Rect leftPanelRect, Rect rightPanelRect, Rect popupRect)
+        {
+            return leftPanelRect.Contains(pos) ||
+                   rightPanelRect.Contains(pos) ||
+                   (popupRect.width > 0f && popupRect.height > 0f && popupRect.Contains(pos));
         }
 
         private void DrawHeader(Weapon weapon, WeaponCamoAssignment assignment, CamoPreset activePreset)
@@ -876,7 +914,7 @@ namespace MasteryCamo.Client
             return hoveredTooltip;
         }
 
-        private void HandleWeaponPickInput(Rect panelRect, Weapon weapon)
+        private void HandleWeaponPickInput(Rect leftPanelRect, Rect rightPanelRect, Rect popupRect, Weapon weapon)
         {
             if (!_session.IsStickerPickMode || _session.PreviewRootObject == null || _session.PreviewCamera == null)
             {
@@ -899,7 +937,7 @@ namespace MasteryCamo.Client
                 return;
             }
 
-            if (panelRect.Contains(ev.mousePosition))
+            if (IsOverAnyUi(ev.mousePosition, leftPanelRect, rightPanelRect, popupRect))
                 return;
 
             if (ev.type == EventType.MouseDown && ev.button == 1)
@@ -953,18 +991,48 @@ namespace MasteryCamo.Client
             _debugStatus = UiLocale.F("Slot {0}: hold LMB to drag.", "Слот {0}: удерживайте ЛКМ для перетаскивания.", _selectedStickerSlot + 1);
         }
 
-        private void HandleModulePickInput(Rect panelRect, Weapon weapon)
+        private void HandleModulePickInput(Rect leftPanelRect, Rect rightPanelRect, Rect popupRect, Weapon weapon, ref string hoveredTooltip)
         {
             if (_activeTab != UiTab.Modules || !_session.IsModulePickMode || _session.PreviewRootObject == null || _session.PreviewCamera == null)
+            {
+                _hasPickHoverSample = false;
+                _pickHoveredModule = null;
                 return;
+            }
 
             Event ev = Event.current;
-            if (panelRect.Contains(ev.mousePosition))
+            if (IsOverAnyUi(ev.mousePosition, leftPanelRect, rightPanelRect, popupRect))
+            {
+                _hasPickHoverSample = false;
                 return;
+            }
+
+            if (ev.type == EventType.Repaint &&
+                (!_hasPickHoverSample || (ev.mousePosition - _lastPickHoverMouse).sqrMagnitude >= 1.0f))
+            {
+                _lastPickHoverMouse = ev.mousePosition;
+                _hasPickHoverSample = true;
+                _pickHoveredModule = _modulesPanel.ResolveModuleAtScreenPos(
+                    weapon,
+                    _session.PreviewRootObject,
+                    _session.PreviewCamera,
+                    ev.mousePosition);
+
+                if (_pickHoveredModule != null && _pickHoveredModule.Renderers.Count > 0)
+                    _session.SetHoveredModule(_pickHoveredModule.SlotPath, _pickHoveredModule.Renderers);
+                else
+                    _session.ClearHoveredModule();
+            }
+
+            if (_pickHoveredModule != null && string.IsNullOrEmpty(hoveredTooltip))
+                hoveredTooltip = CamoModulesPanel.FormatModuleTooltip(_store.Get(weapon.Id), _pickHoveredModule);
 
             if (ev.type == EventType.MouseDown && ev.button == 1)
             {
                 _session.IsModulePickMode = false;
+                _hasPickHoverSample = false;
+                _pickHoveredModule = null;
+                _session.ClearHoveredModule();
                 ev.Use();
                 return;
             }
@@ -1166,10 +1234,10 @@ namespace MasteryCamo.Client
             return count;
         }
 
-        private void DrawFooter(Weapon weapon)
+        private void DrawLeftToolButtons(Weapon weapon)
         {
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(UiLocale.T("Reload presets/masks", "Перезагрузить пресеты/маски"), GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Reload presets/masks", "Перезагрузить"), GUILayout.Height(22f)))
             {
                 _catalog.Reload();
                 _stickerCatalog?.Reload();
@@ -1181,13 +1249,16 @@ namespace MasteryCamo.Client
                 _debugStatus = UiLocale.F("Reloaded: {0} presets, {1} stickers.", "Обновлено: {0} пресетов, {1} наклеек.", _catalog.Presets.Count, stCount);
             }
 
-            if (GUILayout.Button(UiLocale.T("Dump textures (_MainTex)", "Дамп текстур (_MainTex)"), GUILayout.Height(24f)))
+            if (GUILayout.Button(UiLocale.T("Dump (_MainTex)", "Дамп (_MainTex)"), GUILayout.Height(22f)))
             {
                 _debugStatus = TextureDumper.DumpWeaponTextures(
                     _pluginDir, _session.PreviewRootObject, weapon, _materials, _logger);
             }
             GUILayout.EndHorizontal();
+        }
 
+        private void DrawStatusBar()
+        {
             string defaultStatus = (_shaderProvider != null && _shaderProvider.IsAvailable)
                 ? UiLocale.T("Shader: MasteryUberCamo active.", "Шейдер: MasteryUberCamo активен.")
                 : UiLocale.T("Warning: bundles\\masterycamo_shaders.bundle not found (fallback mode).", "Внимание: bundles\\masterycamo_shaders.bundle не найден (fallback режим).");

@@ -1,4 +1,5 @@
 using System;
+using EFT;
 using EFT.InventoryLogic;
 using UnityEngine;
 
@@ -114,7 +115,13 @@ namespace MasteryCamo.Client
                 return PaintLayer.Layer2;
             }
 
-            if (string.IsNullOrEmpty(s) || ContainsAny(s, "mod_reciever", "mod_receiver", "mod_handguard", "mod_stock", "mod_chassis", "mod_launcher"))
+            if (ContainsAny(s, "mod_stock"))
+            {
+                category = AttachmentCategory.Core;
+                return IsBufferTubeOrButtpad(item) ? PaintLayer.Layer2 : PaintLayer.Layer1;
+            }
+
+            if (string.IsNullOrEmpty(s) || ContainsAny(s, "mod_reciever", "mod_receiver", "mod_handguard", "mod_chassis", "mod_launcher"))
             {
                 category = AttachmentCategory.Core;
                 return PaintLayer.Layer1;
@@ -132,8 +139,14 @@ namespace MasteryCamo.Client
             string mat = (materialName ?? string.Empty).ToLowerInvariant();
             string rend = (rendererName ?? string.Empty).ToLowerInvariant();
 
-            if (ContainsAny(mat, "rubber", "butt_pad", "buttpad", "strap", "cloth", "leather") ||
-                ContainsAny(rend, "rubber", "butt_pad", "buttpad", "strap", "cloth", "leather"))
+            if (ContainsAny(mat, "rubber", "butt_pad", "buttpad", "recoil_pad") ||
+                ContainsAny(rend, "rubber", "butt_pad", "buttpad", "recoil_pad"))
+            {
+                return PaintLayer.Layer2;
+            }
+
+            if (ContainsAny(mat, "strap", "cloth", "leather") ||
+                ContainsAny(rend, "strap", "cloth", "leather"))
             {
                 return PaintLayer.None;
             }
@@ -195,6 +208,56 @@ namespace MasteryCamo.Client
                     isExplicitOverride = false;
                     return ShouldPaintCategory(assignment, category) ? autoLayer : PaintLayer.None;
             }
+        }
+
+        private static bool IsBufferTubeOrButtpad(Item item)
+        {
+            if (item == null)
+                return false;
+
+            string prefabPath = item.Template?.Prefab?.path?.ToLowerInvariant() ?? string.Empty;
+            string tplName = item.Template?.Name?.ToLowerInvariant() ?? string.Empty;
+            string localizedName = string.Empty;
+            try
+            {
+                localizedName = item.Name.Localized(null)?.ToLowerInvariant() ?? string.Empty;
+            }
+            catch
+            {
+                // Ignore if localization is unavailable outside main menu.
+            }
+
+            return MatchesTubeOrButtpadToken(prefabPath) ||
+                   MatchesTubeOrButtpadToken(tplName) ||
+                   MatchesTubeOrButtpadToken(localizedName);
+        }
+
+        private static bool MatchesTubeOrButtpadToken(string lowerValue)
+        {
+            if (string.IsNullOrEmpty(lowerValue))
+                return false;
+
+            return ContainsAny(
+                lowerValue,
+                "tube",
+                "buffer",
+                "adapter",
+                "butt_pad",
+                "buttpad",
+                "butt-pad",
+                "recoil_pad",
+                "recoil pad",
+                "rubber pad",
+                "knuckle",
+                "hinge",
+                "_lock",
+                "side_folder",
+                "akts",
+                "receiver extension",
+                "труб",
+                "переходник",
+                "тыльник",
+                "затыльник");
         }
 
         private static bool ContainsAnyToken(string value, string[] tokens)

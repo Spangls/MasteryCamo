@@ -71,6 +71,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - `Language` (`Auto` by default: `Auto` / `English` / `Russian`): selects the in-game customization window language (`Auto` follows Escape from Tarkov's language and falls back to English).
 - **Preview**
   - `StudioLight` (`1.0` by default, range `0.0-2.5`): controls studio lighting intensity inside the 3D customization preview (`0` = stock dark EFT preview).
+  - `HighlightColor` (amber-gold by default): highlight color for hovered weapon modules in the **Parts** tab (mesh tint and 3D boundary outline).
 - **Progression**
   - `UnlockAll` (`false` by default): unlocks all camos and preset stickers regardless of achievement or kill requirements.
 - **Reactivity**

@@ -27,6 +27,7 @@ namespace MasteryCamo.Client
 
         public ConfigEntry<UiLanguageMode> Language { get; private set; }
         public ConfigEntry<float> PreviewStudioLight { get; private set; }
+        public ConfigEntry<Color> PreviewHighlightColor { get; private set; }
         public ConfigEntry<bool> UnlockAll { get; private set; }
         public ConfigEntry<bool> EnablePresetEditor { get; private set; }
         public ConfigEntry<bool> EnableKillstreakReactivity { get; private set; }
@@ -58,6 +59,12 @@ namespace MasteryCamo.Client
                     "Studio lighting intensity in the MASTERY CAMO 3D preview window (0 = stock dark EFT room, 1 = balanced studio light, 2.5 = bright inspection light).",
                     new AcceptableValueRange<float>(0.0f, 2.5f)));
             PreviewStudioLight.SettingChanged += (_, __) => Session?.SetStudioLightIntensity(PreviewStudioLight.Value);
+
+            PreviewHighlightColor = Config.Bind(
+                "Preview",
+                "HighlightColor",
+                new Color(1.0f, 0.72f, 0.14f, 1.0f),
+                "Highlight color for hovered weapon modules in the Parts tab (mesh tint and 3D boundary outline).");
 
             UnlockAll = Config.Bind(
                 "Progression",

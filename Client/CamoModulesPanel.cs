@@ -14,6 +14,7 @@ namespace MasteryCamo.Client
         private int _cachedRootId;
         private string _cachedWeaponId = string.Empty;
         private List<WeaponModuleEntry> _modules = new List<WeaponModuleEntry>();
+        private Dictionary<Transform, ResolvedPartInfo> _cachedSlotLookup;
         private Vector2 _scrollPos;
         private bool _mouseInViewport;
         private bool _mouseInPickedCard;
@@ -31,10 +32,11 @@ namespace MasteryCamo.Client
             _cachedRootId = 0;
             _cachedWeaponId = string.Empty;
             _modules.Clear();
+            _cachedSlotLookup = null;
             _pickedSlotPath = string.Empty;
         }
 
-        public void Draw(Weapon weapon, WeaponCamoAssignment assignment, CamoPreset activePreset, GUIStyle mutedStyle, out string statusMessage)
+        public void Draw(Weapon weapon, WeaponCamoAssignment assignment, CamoPreset activePreset, GUIStyle mutedStyle, bool allowClearHover, out string statusMessage)
         {
             statusMessage = null;
 
@@ -120,9 +122,45 @@ namespace MasteryCamo.Client
             {
                 if (hoveredEntry != null && hoveredEntry.Renderers.Count > 0)
                     _session.SetHoveredModule(hoveredEntry.SlotPath, hoveredEntry.Renderers);
-                else
+                else if (allowClearHover)
                     _session.ClearHoveredModule();
             }
+        }
+
+        public WeaponModuleEntry ResolveModuleAtScreenPos(Weapon weapon, GameObject weaponRoot, Camera previewCamera, Vector2 guiMousePos)
+        {
+            if (weapon == null || weaponRoot == null || previewCamera == null)
+                return null;
+
+            EnsureModuleList(weapon);
+
+            if (!StickerPlacer.TryRaycastRenderer(weaponRoot, previewCamera, guiMousePos, out Renderer hitRenderer))
+                return null;
+
+            Dictionary<Transform, ResolvedPartInfo> slotLookup = _cachedSlotLookup ?? _materials.BuildSlotLookup(weaponRoot);
+            ResolvedPartInfo part = CamoMaterialManager.ResolvePartForTransform(
+                hitRenderer.transform,
+                weaponRoot.transform,
+                slotLookup,
+                weapon);
+
+            return FindModuleByPath(part.SlotPath);
+        }
+
+        public static string FormatModuleTooltip(WeaponCamoAssignment assignment, WeaponModuleEntry entry)
+        {
+            if (entry == null)
+                return string.Empty;
+
+            ModuleLayerOverride ov = assignment != null
+                ? assignment.GetModuleOverride(entry.SlotPath)
+                : ModuleLayerOverride.Auto;
+
+            string stateLabel = ov == ModuleLayerOverride.Auto
+                ? GetAutoSummary(assignment, entry)
+                : GetOverrideShortLabel(ov);
+
+            return $"{entry.DisplayName} [{stateLabel}]";
         }
 
         public bool TryPickFromClick(Weapon weapon, GameObject weaponRoot, Camera previewCamera, Vector2 guiMousePos, out string statusMessage)
@@ -139,7 +177,7 @@ namespace MasteryCamo.Client
                 return false;
             }
 
-            Dictionary<Transform, ResolvedPartInfo> slotLookup = _materials.BuildSlotLookup(weaponRoot);
+            Dictionary<Transform, ResolvedPartInfo> slotLookup = _cachedSlotLookup ?? _materials.BuildSlotLookup(weaponRoot);
             ResolvedPartInfo part = CamoMaterialManager.ResolvePartForTransform(
                 hitRenderer.transform,
                 weaponRoot.transform,
@@ -266,6 +304,7 @@ namespace MasteryCamo.Client
             if (rootId == 0 || weapon == null)
             {
                 _modules.Clear();
+                _cachedSlotLookup = null;
                 _cachedRootId = 0;
                 _cachedWeaponId = string.Empty;
                 return;
@@ -276,6 +315,7 @@ namespace MasteryCamo.Client
 
             _cachedRootId = rootId;
             _cachedWeaponId = weaponId;
+            _cachedSlotLookup = _materials.BuildSlotLookup(root);
             _modules = _materials.BuildModuleList(root, weapon);
         }
 
