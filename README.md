@@ -18,8 +18,8 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - **Tactical & Solid:** Tactical Two-Tone, Matte Black.
   - Support for dropping in custom `.png`/`.jpg` textures or `.json` presets, with automatic on-disk thumbnail caching so large texture packs browse smoothly.
 - **Live 3D Preview & Adjustments**
-  - Right-click any weapon in your stash or inventory and select **MASTERY CAMO** to inspect and customize it in a 3D preview window with built-in adjustable studio lighting.
-  - Adjust pattern **Scale**, rotate textures in **90°** steps, and fine-tune **X/Y offsets** in real time.
+  - Right-click any weapon in your stash or inventory and select **MASTERY CAMO** to inspect and customize it in a 3D preview window with an optional 6-lamp close-range studio fill rig (configured via F12 `Preview -> StudioLight`, defaulting to `0.0` stock EFT lighting).
+  - Adjust pattern **Scale**, rotate textures in **90°** steps, and fine-tune **X/Y offsets** in real time, or click **Reload** to hot-reload camos, `bot_tiers.json`, and the shader `.bundle` without restarting the game.
 - **Killstreak Reactivity**
   - Animated Mastery camos dynamically increase their glow and visual intensity as you rack up kills during a raid (with a preview slider in the customization window).
 - **Projected Weapon Stickers**
@@ -31,6 +31,9 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - Retroactively checks your existing profile stats on startup/profile sync so kills earned before installing the mod still count.
 - **Per-Profile Server Persistence & Insurance Support**
   - Camos and stickers are saved per profile on the SPT server (with a local client fallback) and carry over through raids, stash icons, and **insurance returns**.
+- **Tiered Bot & Boss Camo Spawns**
+  - AI bots (Scavs, level-bracketed PMCs `1-14` through `75+`, Raiders/Rogues/Cultists, Boss Guards, and Bosses) can spawn with weapon camos chosen randomly with equal odds from **12 configurable tiers** in `BepInEx/config/MasteryCamo/bot_tiers.json` (plus optional per-`WildSpawnType` `RoleOverrides`).
+  - Includes **12 distinct solid test tier camos** so bot tiers are easy to distinguish right away, ephemeral in-raid storage so unlooted AI guns never bloat your saved data, and automatic persistence when you extract alive with a looted camo gun.
 - **Live In-Game Preset Editor (Optional)**
   - Enable `EnablePresetEditor` in the BepInEx F12 menu to unlock a third editor tab for tweaking layer colors, metallic/smoothness, tiling, textures, and Mastery shader parameters in real time, then saving or copying the JSON preset.
 
@@ -51,7 +54,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 4. Launch the SPT server and client.
 
 > [!TIP]
-> Saved weapon camos, stickers, and global module rules (`BepInEx/config/MasteryCamo/template_layers.json`) are stored outside the mod folders (`SPT_Runtime/user/MasteryCamo/<profileId>.json` and fallback `BepInEx/config/MasteryCamo/`), so updating or replacing the mod files will not wipe your customized weapons.
+> Saved weapon camos, stickers, global module rules (`BepInEx/config/MasteryCamo/template_layers.json`), and bot camo tier mappings (`BepInEx/config/MasteryCamo/bot_tiers.json`) are stored outside the mod folders (`SPT_Runtime/user/MasteryCamo/<profileId>.json` and fallback `BepInEx/config/MasteryCamo/`), so updating or replacing the mod files will not wipe your customized weapons or rules.
 
 ## Usage
 
@@ -67,12 +70,17 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **Custom JSON Presets:** Place `.json` camo preset files into `BepInEx/plugins/MasteryCamo/camos/`.
 - **Custom Stickers:** Place `.png` files into `BepInEx/plugins/MasteryCamo/textures/stickers/custom/` (you can open this folder from the Stickers tab and click refresh without restarting the game).
 
+### Bot & Boss Camo Tiers
+
+- Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (created automatically on first run) to assign any preset ID, relative texture path (`textures/camos/...`), or bare `.png` filename to `Tiers` (`Scav`, `PmcT1`..`PmcT8` for PMC levels `1-14` through `75+`, `Raider`, `Guard`, `Boss`) or `RoleOverrides` (keyed by EFT `WildSpawnType`, e.g. `bossKilla`, `followerBully`).
+- When a tier or role lists multiple entries, one camo is picked uniformly at random. Click **Reload** in the customization window to reload `bot_tiers.json` live.
+
 ## Configuration (BepInEx F12 Menu)
 
 - **General**
   - `Language` (`Auto` by default: `Auto` / `English` / `Russian`): selects the in-game customization window language (`Auto` follows Escape from Tarkov's language and falls back to English).
 - **Preview**
-  - `StudioLight` (`1.0` by default, range `0.0-2.5`): controls studio lighting intensity inside the 3D customization preview (`0` = stock dark EFT preview).
+  - `StudioLight` (`0.0` by default, range `0.0-2.5`): controls the 6-lamp close-range studio fill rig inside the 3D customization preview (`0.0` = stock EFT lighting).
   - `HighlightColor` (amber-gold by default): highlight color for hovered weapon modules in the **Parts** tab (mesh tint and 3D boundary outline).
 - **Progression**
   - `UnlockAll` (`false` by default): unlocks all camos and preset stickers regardless of achievement or kill requirements.
@@ -80,6 +88,10 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - `EnableKillstreakReactivity` (`true` by default): scales Mastery camo glow and effects with raid killstreaks.
   - `KillsForMaxReactivity` (`6` by default, range `1-20`): number of kills in a raid to reach full reactivity.
   - `MaxReactiveLevel` (`2.0` by default, range `0.5-2.5`): maximum reactivity intensity multiplier.
+- **BotCamos**
+  - `EnableBotCamos` (`true` by default): enables tiered weapon camo assignment on AI bots at spawn (`Player.Init`).
+  - `PersistLootedBotCamos` (`true` by default): saves camos on bot weapons carried out of raid when extracting alive.
+  - `ChanceScav`, `ChancePmcTier1`..`ChancePmcTier8`, `ChanceRaider`, `ChanceGuard`, `ChanceBoss` (`5` by default, range `0-100%`): per-tier weapon camo spawn chance sliders for Scavs, PMC level brackets (`1-14` up to `75+`), Raiders/Rogues/Cultists, Boss Guards, and Bosses.
 - **Debug**
   - `EnablePresetEditor` (`false` by default): enables the live Preset Editor tab inside the customization window.
   - `ShowEditorTooltips` (`false` by default): shows detailed parameter tooltips when hovering over controls in the live Preset Editor.
@@ -87,7 +99,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 ## Planned Features
 
 - Custom weapon tracer and muzzle flash colors
-- Tiered random weapon camos on scavs, PMCs, raiders, and bosses
+- Animated GIF stickers and camos
 
 ## Building from Source
 

@@ -8,6 +8,7 @@
 
 - **Weapon-Root Binding (`Item.Id`):** Camos, category toggles, global texture transforms (`TextureScale`, `TextureRotationSteps`, `TextureOffsetX/Y`), per-slot `ModuleOverrides`, and up to 8 `Stickers` are bound to the weapon instance ID (`WeaponId`).
 - **Server-Backed Per-Profile Storage:** `MasteryCamo.Server` persists assignments per profile in `<SPT_Runtime>\user\MasteryCamo\<profileId>.json` (outside mod folders for clean upgrades) over `/masterycamo/assignments` routes, with a local client fallback and legacy migration in `BepInEx\config\MasteryCamo\assignments.json`.
+- **Ephemeral Bot Raid Storage & Extraction Promotion:** `BotCamoDistributor` loads `BepInEx\config\MasteryCamo\bot_tiers.json` (12 default tiers + optional `WildSpawnType` `RoleOverrides`, resolving preset IDs, relative PNG paths, or bare PNG filenames) and assigns temporary in-memory camos to AI weapons via `CamoStore.SetEphemeral`. `CamoStore` checks permanent assignments first and ephemeral raid entries second; on alive extraction (`GameWorld.Dispose`), `PromoteExtractedWeapons` persists equipped looted bot weapons, then clears ephemeral state.
 - **Insurance ID Remapping:** `MailInsuranceRemapPatch` wraps `MailSendService.ProcessItemsBeforeAddingToMail` on the server to track `oldId -> newId` across `ItemExtensions.ReplaceIDs`, preserving camo/sticker assignments on returned insured weapons.
 - **Global Per-Template Layer Rules:** `TemplateLayerStore` persists user-defined module layer defaults by EFT template ID (`StringTemplateId`) in `BepInEx\config\MasteryCamo\template_layers.json`, editable via `Shift+LMB` in the **Parts** tab.
 - **Catalogs & On-Disk Thumbnail Cache:**
@@ -24,10 +25,10 @@
 
 ## 4. Verified EFT `0.16.9` Hook Surface
 
-Verified statically against `Assembly-CSharp.dll` and `SPTarkov.Server.Core.dll` by [Tests/CheckClientHooks.ps1](Tests/CheckClientHooks.ps1) (25 `ModulePatch` classes on the client):
+Verified statically against `Assembly-CSharp.dll` and `SPTarkov.Server.Core.dll` by [Tests/CheckClientHooks.ps1](Tests/CheckClientHooks.ps1) (26 `ModulePatch` classes on the client, including type/member checks for `EFT.GameWorld.MainPlayer`, `EFT.Profile`, `EFT.ProfileInfo`, `EFT.ProfileSettings`, `EFT.WildSpawnType`, and `EFT.InventoryLogic.Inventory.AllRealPlayerItems`):
 
 - **Context Menu & Preview UI:** `ItemUiContext.GetItemContextInteractions`, `ContextInteractions<T>`, `ItemObserveScreen<T,U>` (`CreateModSlotViews`, `Close`), `WeaponPreview` (`CG_SetupItemPreview`, `Rotate`), `ScrollTrigger.OnScroll`, `ClientApplicationInitOperation.CursorVisibilityChangedHandler`.
-- **Lifecycle & Pooling Isolation:** `ObjectsFactory.CreateItemAsync`, `Firearms.SetupMod` / `Firearms.RemoveMod` (reload sync for magazines/mods + `WeaponSlotBone` rest-pose matrix cache), `AssetPoolObject.ReturnToPool` / `OnDestroy`, `ItemExtensions.CloneItemInternal`, `GameWorld.OnGameStarted` / `Dispose`, `Player.OnBeenKilledByAggressor`.
+- **Lifecycle, Bot Spawns & Pooling Isolation:** `ObjectsFactory.CreateItemAsync`, `Firearms.SetupMod` / `Firearms.RemoveMod` (reload sync for magazines/mods + `WeaponSlotBone` rest-pose matrix cache), `AssetPoolObject.ReturnToPool` / `OnDestroy`, `ItemExtensions.CloneItemInternal`, `Player.Init` (15-param prefix checking `aiControlled && profile != null` for tiered bot camos), `GameWorld.OnGameStarted` / `Dispose` (raid cleanup and alive extraction promotion), `Player.OnBeenKilledByAggressor`.
 - **Rendering & Stash Icons:** `HotObject.SetTemperatureToRenderer`, `RainCondensator` (`OnEnable`, `UpdateValues`, `OnDisable`), `IconsHash` (`GetItemHash`, `HashForItem`), `Item.RaiseRefreshEvent`, `ShaderReplacer.Replace`, `ChatScreen.Show`, `TransferItemsScreen.Show`.
 - **Localization:** `EFT.LocalizationManager` (`Instance`, `Culture`) for automatic EN/RU UI switching.
 
@@ -36,16 +37,17 @@ Never mutate `Renderer.sharedMaterial` directly. Always instantiate tracked per-
 
 ## 5. Uber-Shader & Preview Rendering (`Unity 2022.3.43f1`)
 
-- **Shader (`MasteryUberCamo.shader`):** Built-in RP Deferred-compatible Standard Surface Shader bundled in `Assets/Bundles/masterycamo_shaders.bundle`.
-- **Weapon-Space Triplanar & Details:** Samples in weapon-root local space (with rest-pose matrix normalization for `Patrol` animations and reloads), preserving `_BumpMap` normals/wear, global scale/90-deg rotation/XY offset, and procedural studio reflections (`WorldReflectionVector`).
+- **Shader (`MasteryUberCamo.shader`):** Gamma-aligned (`m_ActiveColorSpace: 0`) Built-in RP Deferred-compatible `StandardSpecular` Surface Shader bundled in `Assets/Bundles/masterycamo_shaders.bundle`, loaded via `AssetBundle.LoadFromMemory` so `Reload` can swap updated shader bundles live without locking files.
+- **Weapon-Space Triplanar & Details:** Samples in weapon-root local space (with rest-pose matrix normalization for `Patrol` animations and reloads), preserving `_BumpMap` normals/wear, global scale/90-deg rotation/XY offset, and Gamma-calibrated procedural studio reflections (`WorldReflectionVector`) with smoothness-scaled dielectric `F0` suppression.
 - **Mastery Modes:**
   - Mode `1`: Animated Dual-Depth Cosmic Nebula + Plasma Veins + Sparkles (`Dark Matter`, `Solar Nova`)
   - Mode `2`: Iridescent Crystal Facets (`Polyatomic`)
-  - Mode `3`: Mastery Brushed/Mirror Metal (`Gold`, `Platinum`, `Damascus (MW19)`)
+  - Mode `3`: Mastery Brushed/Mirror Metal (`Gold`, `Damascus (MW19)`)
   - Mode `4`: Dual-Depth Timascus Parallax
   - Mode `5`: Converging Self-Lit Tech Mosaic (`Harmonic Breach`, driven by `_WeaponLengthAxis`)
+  - Mode `6`: Etched Gloss/Matte Mask (`Platinum` L2 pure-black matte vs gloss contours)
 - **Projected Stickers:** Up to 8 shader-projected slots (`_StickerTex0..7`, `_StickerMatrix0..7`, `_StickerDir0..7`) with optional opposite-side mirroring and single-pass surface compositing.
 - **Preview Tooling:**
-  - **Dual-Panel IMGUI:** Top-left controls panel + right workspace tabs (`Camos`, `Parts`, `Stickers`, optional `Editor` with floating `ImGuiColorPickerPopup` HSV wheel).
-  - **`PreviewLightingRig`:** Isolated 4-light rig parented to `WeaponPreviewCamera` with matching `cullingMask`.
+  - **Dual-Panel IMGUI:** Top-left controls panel + right workspace tabs (`Camos`, `Parts`, `Stickers`, optional `Editor` with floating `ImGuiColorPickerPopup` HSV wheel and toggleable tooltips).
+  - **`PreviewLightingRig`:** Isolated 6-lamp close-range `Point` light ring anchored to `_rotatorParent` with matching `cullingMask` (`Preview -> StudioLight`, defaulting to `0.0`).
   - **`PreviewPartHighlighter`:** Translucent mesh overlay (`Graphics.DrawMesh`) + `OnPostRender` 3D oriented bounding wireframe (`GL.LINES`) with real-time pick-mode cursor raycasting.

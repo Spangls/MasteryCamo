@@ -30,19 +30,17 @@ Work is organized into self-contained steps and milestones.
 - Built `MasteryCamo.Server` (`.NET 10.0`) registering 5 Mastery achievements (`Gold`, `Platinum`, `Polyatomic`, `Dark Matter`, `Solar Nova`) with retroactive stat sync and EN/RU achievement locales.
 - Added server-backed per-profile assignment persistence (`SPT_Runtime/user/MasteryCamo/<profileId>.json`) and insurance mail ID remapping (`MailInsuranceRemapPatch`).
 
-### Release Polish (Pre-Public v0.1.0)
+### Release Polish & Bot Camo Spawns (v0.1.0)
 - **EN/RU Client Localization:** Dynamic `UiLocale` auto-following `EFT.LocalizationManager` with F12 override (`General -> Language`).
-- **Dual-Panel Preview & Studio Lighting:** Split controls into a top-left panel + tall right workspace, added isolated 4-point `PreviewLightingRig` (`Preview -> StudioLight`), and moved preset editor color controls into a floating HSV color wheel popup.
+- **Dual-Panel Preview, Studio Lighting & Shader Polish:** Split controls into a top-left panel + tall right workspace, added an isolated 6-lamp `Point` `PreviewLightingRig` (`Preview -> StudioLight`), moved preset editor color controls into a floating HSV color wheel popup with optional slider tooltips (`Debug -> ShowEditorTooltips`), aligned the Unity project/shader to Gamma `StandardSpecular` with Mode `6` (etched gloss/matte mask) for `Platinum`, and switched the bundle loader to `LoadFromMemory` for live shader hot-reload.
 - **Selective Per-Module & Global Layer Overrides:** Added `Parts` tab (`Auto / L1 / L2 / L3 / Stock`), 3D mesh + `GL.LINES` boundary highlight (`Preview -> HighlightColor`), click-on-weapon cursor picking, auto L2 classification for buffer tubes/buttpads, and `Shift+LMB` global template rules (`BepInEx/config/MasteryCamo/template_layers.json`).
+- **Tiered Bot & Boss Weapon Camo Spawns:** Added `BotCamoDistributor`, 12 configurable tiers (`Scav`, `PmcT1`..`PmcT8` by level, `Raider`, `Guard`, `Boss`) + per-`WildSpawnType` `RoleOverrides` in `BepInEx/config/MasteryCamo/bot_tiers.json` (supporting preset IDs and PNG filenames), 12 built-in distinct solid test tier camos, `[BotCamos]` F12 chance sliders (`5%` default), `Player.Init` prefix hook (26 client `ModulePatch` classes total), and ephemeral raid storage promoted to permanent assignments on alive extraction.
 - **Open-Source Repo Cleanup:** Parameterized `$(SptRoot)` / script paths, removed third-party sample textures/stickers, and added MIT [LICENSE](LICENSE) and [README.md](README.md).
 
 ## Planned Milestones
 
 ### Tracer & Muzzle Flash Customization (Next)
 - Per-weapon colored ballistic tracers and muzzle flash overrides integrated with the preview UI and server persistence.
-
-### Bot & Boss Camo Spawns (Optional)
-- Client-side tiered camo pools for scavs, PMCs by level bracket, raiders, and signature boss loadouts (`WildSpawnType`), promoting looted trophy guns cleanly on extraction.
 
 ### Animated GIF Stickers & Camos (Optional)
 - Pure-C# GIF89a decoder swapping frame textures in `Update()` on existing shader uniforms without material rebuilds.

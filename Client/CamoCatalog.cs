@@ -201,7 +201,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 23;
+        private const int CurrentPresetSchemaVersion = 24;
 
         private void EnsureDefaultPresets()
         {
@@ -299,13 +299,13 @@ namespace MasteryCamo.Client
                     PreviewColorHex = "#D2D8E0",
                     PreviewAccentHex = "#FFFFFF",
                     ThumbnailPath = "textures/camos/platinum_primary.png",
-                    OriginalDetailStrength = 0.20f,
-                    OriginalGlossStrength = 0.06f,
-                    StudioReflection = 0.50f,
+                    OriginalDetailStrength = 1.0f,
+                    OriginalGlossStrength = 0.18f,
+                    StudioReflection = 0.78f,
                     ProjectionMode = 0,
-                    TriplanarScale = 2.8f,
+                    TriplanarScale = 1.0f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_primary.png", Tiling = 3.0f, Metallic = 0.99f, Smoothness = 0.90f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_secondary.png", Tiling = 0.90f, Metallic = 0.25f, Smoothness = 0.95f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_secondary.png", Tiling = 0.30f, Metallic = 0.25f, Smoothness = 0.95f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181A1F", Metallic = 0.85f, Smoothness = 0.88f },
                     Mastery = new MasteryEffectConfig
                     {
@@ -313,12 +313,13 @@ namespace MasteryCamo.Client
                         ApplyToLayer1 = false,
                         ApplyToLayer2 = true,
                         ApplyToLayer3 = false,
-                        DeepColorHex = "#181A1F",
-                        MidColorHex = "#1E2128",
+                        DeepColorHex = "#171717",
+                        MidColorHex = "#000000",
                         HighColorHex = "#5A6270",
                         FresnelColorHex = "#FFFFFF",
-                        FresnelPower = 3.0f,
-                        FresnelIntensity = 0.40f
+                        FresnelPower = 1.9f,
+                        FresnelIntensity = 0.40f,
+                        VeinIntensity = 0.86f
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
