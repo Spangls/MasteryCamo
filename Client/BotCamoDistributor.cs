@@ -296,12 +296,15 @@ namespace MasteryCamo.Client
             }
         }
 
-        public void PromoteExtractedWeapons(Player mainPlayer)
+        public void PromoteExtractedWeapons(Player mainPlayer, bool skipAliveCheck = false)
         {
             if (_persistLooted == null || !_persistLooted())
                 return;
 
-            if (mainPlayer == null || mainPlayer.HealthController == null || !mainPlayer.HealthController.IsAlive)
+            if (mainPlayer == null)
+                return;
+
+            if (!skipAliveCheck && (mainPlayer.HealthController == null || !mainPlayer.HealthController.IsAlive))
                 return;
 
             IEnumerable<Item> allItems = mainPlayer.Profile?.Inventory?.AllRealPlayerItems;

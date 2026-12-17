@@ -153,7 +153,9 @@ Assert-Field $gw 'MainPlayer'
 
 $player = Assert-Type 'EFT.Player'
 Assert-Method $player 'OnBeenKilledByAggressor' 4
+Assert-Method $player 'OnGameSessionEnd' 4
 Assert-Method $player 'Init' 15
+Assert-Type 'EFT.ExitStatus' | Out-Null
 
 Assert-Field $uiCtx '_profile'
 
@@ -208,6 +210,6 @@ $hasBepInPlugin = $pluginType.CustomAttributes | Where-Object { $_.AttributeType
 if (-not $hasBepInPlugin) { throw 'MasteryCamo.Client.Plugin is missing [BepInPlugin] attribute' }
 
 $patchCount = ($plugin.MainModule.Types | Where-Object { $_.BaseType -and $_.BaseType.Name -eq 'ModulePatch' }).Count
-if ($patchCount -lt 26) { throw "Expected at least 26 ModulePatch classes, found $patchCount" }
+if ($patchCount -lt 27) { throw "Expected at least 27 ModulePatch classes, found $patchCount" }
 
 Write-Output "CheckClientHooks OK: verified all EFT 0.16.9 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."
