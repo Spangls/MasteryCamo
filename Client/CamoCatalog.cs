@@ -148,7 +148,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 20;
+        private const int CurrentPresetSchemaVersion = 21;
 
         private void EnsureDefaultPresets()
         {
@@ -252,7 +252,7 @@ namespace MasteryCamo.Client
                     ProjectionMode = 0,
                     TriplanarScale = 2.8f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_primary.png", Tiling = 3.0f, Metallic = 0.99f, Smoothness = 0.90f, EmissionHex = "#FFFFFF", EmissionIntensity = 0.02f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_secondary.png", Tiling = 0.90f, Metallic = 0.95f, Smoothness = 0.94f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_secondary.png", Tiling = 0.90f, Metallic = 0.95f, Smoothness = 0.92f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181A1F", Metallic = 0.85f, Smoothness = 0.88f },
                     Mastery = new MasteryEffectConfig
                     {
@@ -262,7 +262,7 @@ namespace MasteryCamo.Client
                         ApplyToLayer3 = false,
                         DeepColorHex = "#0A0B0D",
                         MidColorHex = "#0A0B0E",
-                        HighColorHex = "#868E9C",
+                        HighColorHex = "#78808E",
                         FresnelColorHex = "#FFFFFF",
                         FresnelPower = 3.0f,
                         FresnelIntensity = 0.40f

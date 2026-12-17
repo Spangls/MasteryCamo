@@ -134,6 +134,7 @@ namespace MasteryCamo.Client
         private static readonly int SparkleIntensityId = Shader.PropertyToID("_SparkleIntensity");
         private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
         private static readonly int StudioReflectionId = Shader.PropertyToID("_StudioReflection");
+        private static bool _loggedTextureFormat;
 
         private static readonly int StickerCountId = Shader.PropertyToID("_StickerCount");
         private static readonly int[] StickerTexIds =
@@ -1365,6 +1366,11 @@ namespace MasteryCamo.Client
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
                 if (ImageConversion.LoadImage(tex, bytes, false))
                 {
+                    if (!_loggedTextureFormat)
+                    {
+                        _loggedTextureFormat = true;
+                        _logger.LogInfo($"Layer PNG format: '{Path.GetFileName(fullPath)}' format={tex.format}, graphicsFormat={tex.graphicsFormat}");
+                    }
                     tex.wrapMode = TextureWrapMode.Repeat;
                     tex.filterMode = FilterMode.Bilinear;
                     _layerTextures[fullPath] = tex;

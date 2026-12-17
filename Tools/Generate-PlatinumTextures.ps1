@@ -212,7 +212,7 @@ public static class PlatinumGenerator
         pg += brushed + microGrain;
         pb += brushed + microGrain * 1.1;
 
-        // --- 2. SECONDARY: Dead matte-black base (#0B0C0E) + glossy charcoal-black metallic Damascus stripes (#1E2127..#313640) ---
+        // --- 2. SECONDARY: Clean full-range 0..255 mask (#000000 matte base, #FFFFFF Damascus stripes) ---
         double hS = EvalSecondaryHeight(u, v);
         double dhSu = (EvalSecondaryHeight(u + eps, v) - hS) * size;
         double dhSv = (EvalSecondaryHeight(u, v + eps) - hS) * size;
@@ -228,25 +228,8 @@ public static class PlatinumGenerator
 
         double dStripe = PeriodicDist(cycS, 0.50);
         double stripeMask = 1.0 - SmoothStep(halfWidth - aaS, halfWidth + aaS, dStripe);
-        double stripeCore = Clamp01(1.0 - dStripe / halfWidth);
 
-        // Strictly dead matte base: #0B0C0E (max channel 14/255 = 0.055 < shader threshold 0.065)
-        const double matteR = 0.043;
-        const double matteG = 0.047;
-        const double matteB = 0.055;
-
-        // Dark charcoal-black metallic gloss stripes (#1E2127 -> #262A32 -> #313640; peakCh > 0.145)
-        double stR, stG, stB;
-        MixColor(0.118, 0.129, 0.153, 0.149, 0.165, 0.196, Math.Pow(stripeCore, 0.72), out stR, out stG, out stB);
-        double crest = 1.0 - SmoothStep(0.0, halfWidth * 0.36, dStripe);
-        MixColor(stR, stG, stB, 0.192, 0.212, 0.251, crest * 0.68, out stR, out stG, out stB);
-
-        MixColor(matteR, matteG, matteB, stR, stG, stB, stripeMask, out sr, out sg, out sb);
-
-        // Keep matte base strictly beneath 0.065 while giving metallic bands subtle brushed texture
-        sr += microGrain * 0.30 * stripeMask;
-        sg += microGrain * 0.30 * stripeMask;
-        sb += microGrain * 0.34 * stripeMask;
+        MixColor(0.0, 0.0, 0.0, 1.0, 1.0, 1.0, stripeMask, out sr, out sg, out sb);
     }
 
     public static void Generate(int size, string primaryPath, string secondaryPath)

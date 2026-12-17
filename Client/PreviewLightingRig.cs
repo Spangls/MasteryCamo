@@ -24,7 +24,7 @@ namespace MasteryCamo.Client
             if (previewCamera == null)
                 return;
 
-            LogStockLightsOnce(stockLightsRoot);
+            LogStockLightsOnce(stockLightsRoot, previewCamera);
 
             int cullingMask = previewCamera.cullingMask != 0
                 ? previewCamera.cullingMask
@@ -122,11 +122,15 @@ namespace MasteryCamo.Client
             return light;
         }
 
-        private static void LogStockLightsOnce(GameObject stockLightsRoot)
+        private static void LogStockLightsOnce(GameObject stockLightsRoot, Camera previewCamera)
         {
             if (_loggedStockLights)
                 return;
             _loggedStockLights = true;
+
+            string camPath = previewCamera != null ? previewCamera.actualRenderingPath.ToString() : "null";
+            Plugin.Instance?.LogInfo(
+                $"Graphics diag: colorSpace={QualitySettings.activeColorSpace}, lightsUseLinearIntensity={UnityEngine.Rendering.GraphicsSettings.lightsUseLinearIntensity}, previewRenderingPath={camPath}");
 
             if (stockLightsRoot == null)
             {

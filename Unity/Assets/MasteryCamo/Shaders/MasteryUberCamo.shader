@@ -469,26 +469,19 @@ Shader "MasteryCamo/UberWeaponCamo"
                 }
                 else if (_MasteryMode < 3.5)
                 {
-                    // Mode 3: Clean Mastery Metal (no blotchy noise overlay)
-                    // Deep matte pixels (perceptual peakCh <= 0.075) stay matte; dark-charcoal gloss stripes and bright metals become crisp polished metal.
-                    float peakCh = max(paintAlbedo.r, max(paintAlbedo.g, paintAlbedo.b));
-                    #ifdef UNITY_COLORSPACE_GAMMA
-                    float peakPerceptual = peakCh;
-                    #else
-                    float peakPerceptual = pow(max(peakCh, 0.0), 0.454545);
-                    #endif
-                    float metalSignal = smoothstep(0.075, 0.145, peakPerceptual);
+                    // Mode 3: Clean Metallic / Anodized Sheen (never hijacks sliders or bleaches Albedo)
+                    float rim = pow(1.0 - ndotv, max(_FresnelPower, 1.0)) * saturate(_FresnelIntensity * 0.35);
+                    float baseMetal = saturate(paintMetallic);
+                    float baseSmooth = saturate(paintSmooth);
+                    float sheenScale = lerp(0.25, 1.0, baseSmooth);
 
-                    fixed3 metalTint = paintAlbedo + _FresnelColor.rgb * (fresnel * 0.10);
-                    fixed3 finalMode3Col = lerp(paintAlbedo, metalTint, metalSignal);
+                    fixed3 baseDielectric = unity_ColorSpaceDielectricSpec.rgb * lerp(0.10, 1.0, baseSmooth * baseSmooth);
+                    fixed3 baseSpec = lerp(baseDielectric, paintAlbedo, baseMetal);
+                    fixed3 sheenSpec = lerp(baseSpec, lerp(baseSpec, _FresnelColor.rgb * max(baseSpec, fixed3(0.08, 0.08, 0.08)), 0.65), saturate(rim * sheenScale));
 
-                    float targetMetallic = lerp(0.06, max(paintMetallic, 0.94), metalSignal);
-                    float targetSmooth = lerp(min(paintSmooth, 0.22), paintSmooth, metalSignal);
-
-                    paintAlbedo = lerp(paintAlbedo, finalMode3Col, masteryMask);
-                    paintMetallic = lerp(paintMetallic, targetMetallic, masteryMask);
-                    paintSmooth = lerp(paintSmooth, targetSmooth, masteryMask);
-                    mode3MetalSignal = metalSignal * masteryMask;
+                    customSpecWeight = masteryMask;
+                    customSpecColor = sheenSpec;
+                    mode3MetalSignal = masteryMask * step(0.5, baseMetal);
                 }
                 else if (_MasteryMode < 4.5)
                 {
@@ -610,29 +603,28 @@ Shader "MasteryCamo/UberWeaponCamo"
                 }
                 else
                 {
-                    // Mode 6: Etched / Gloss-on-Matte (Black Chrome / Lacquer / Metallic Etching over Matte Base)
-                    // Texture brightness drives pattern mask (0 = matte Deep base, 1 = glossy/chrome Mid albedo + High specular sheen).
+                    // Mode 6: Gloss/Matte Etched Mask (color-space invariant on 0..1 black/white masks)
+                    // 0 = matte Deep base; 1 = etched pattern (Mid albedo + High chrome/gloss specular controlled by layer Metallic & Smoothness).
                     float peakCh = max(paintAlbedo.r, max(paintAlbedo.g, paintAlbedo.b));
-                    #ifdef UNITY_COLORSPACE_GAMMA
-                    float peakPerceptual = peakCh;
-                    #else
-                    float peakPerceptual = pow(max(peakCh, 0.0), 0.454545);
-                    #endif
-                    float patternMask = smoothstep(0.075, 0.165, peakPerceptual);
+                    float patternMask = smoothstep(0.20, 0.80, peakCh);
 
                     float edgeGroove = 4.0 * patternMask * (1.0 - patternMask);
-                    fixed3 matteCol = _MasteryColorDeep.rgb;
-                    fixed3 patternCol = _MasteryColorMid.rgb + _FresnelColor.rgb * (fresnel * 0.08);
-                    fixed3 etchedAlbedo = lerp(matteCol, patternCol, patternMask) * (1.0 - edgeGroove * 0.45);
+                    float patSmooth = saturate(paintSmooth);
+                    float patMetal = saturate(paintMetallic);
 
-                    fixed3 matteSpec = unity_ColorSpaceDielectricSpec.rgb * 0.08;
-                    fixed3 patternSpec = max(_MasteryColorHigh.rgb, unity_ColorSpaceDielectricSpec.rgb) * (1.0 - edgeGroove * 0.35);
+                    fixed3 matteCol = _MasteryColorDeep.rgb;
+                    fixed3 patCol = _MasteryColorMid.rgb;
+                    fixed3 etchedAlbedo = lerp(matteCol, patCol, patternMask) * (1.0 - edgeGroove * 0.40);
+
+                    fixed3 patDielectric = unity_ColorSpaceDielectricSpec.rgb * lerp(0.10, 1.0, patSmooth * patSmooth);
+                    fixed3 patChrome = max(_MasteryColorHigh.rgb, unity_ColorSpaceDielectricSpec.rgb);
+                    fixed3 patSpec = lerp(patDielectric, patChrome, patMetal) * (1.0 - edgeGroove * 0.30);
 
                     paintAlbedo = lerp(paintAlbedo, etchedAlbedo, masteryMask);
                     paintMetallic = lerp(paintMetallic, 0.0, masteryMask);
-                    paintSmooth = lerp(paintSmooth, lerp(0.16, max(paintSmooth, 0.85), patternMask), masteryMask);
-                    customSpecWeight = masteryMask;
-                    customSpecColor = lerp(matteSpec, patternSpec, patternMask);
+                    paintSmooth = lerp(paintSmooth, lerp(0.16, patSmooth, patternMask), masteryMask);
+                    customSpecWeight = masteryMask * patternMask;
+                    customSpecColor = patSpec;
                 }
             }
 
@@ -654,51 +646,44 @@ Shader "MasteryCamo/UberWeaponCamo"
 
             float preSmoothSat = saturate(finalSmoothness);
             float preMetalSat = saturate(finalMetallic);
-            float preMatteAtten = lerp(0.08, 1.0, preSmoothSat * preSmoothSat);
+            float preMatteAtten = lerp(0.10, 1.0, preSmoothSat * preSmoothSat);
             fixed3 preDielectricSpec = unity_ColorSpaceDielectricSpec.rgb * preMatteAtten;
             fixed3 preBaseSpec = lerp(preDielectricSpec, finalAlbedo, preMetalSat);
             fixed3 preSpecColor = lerp(preBaseSpec, customSpecColor, customSpecWeight * effectivePaintWeight);
 
-            if (_StudioReflection > 0.001)
-            {
-                float3 refl = normalize(WorldReflectionVector(IN, o.Normal));
-                float topBox = smoothstep(0.30, 0.88, refl.y);
-                float sideBoxA = pow(saturate(dot(refl, normalize(float3(0.55, 0.65, 0.52)))), 8.0);
-                float sideBoxB = pow(saturate(dot(refl, normalize(float3(-0.62, 0.52, -0.58)))), 10.0);
-                float horizonRim = pow(1.0 - abs(refl.y), 4.0) * 0.25;
-                float studioLuma = topBox * 0.45 + sideBoxA * 0.85 + sideBoxB * 0.55 + horizonRim;
-
-                float glossFactor = pow(preSmoothSat, 3.0);
-                float studioFresnel = lerp(0.08, 1.0, pow(1.0 - ndotv, 3.5));
-                float mode5Metal = step(4.5, _MasteryMode) * step(_MasteryMode, 5.5) * masteryMask * step(0.80, preMetalSat);
-                fixed3 studioSpec = max(preSpecColor, fixed3(0.18, 0.19, 0.22) * mode5Metal);
-                float angleMod = lerp(studioFresnel, 1.0, max(preMetalSat, customSpecWeight * effectivePaintWeight));
-                finalEmission = min(finalEmission + studioSpec * (studioLuma * glossFactor * angleMod * _StudioReflection * 0.42), fixed3(3.2, 3.2, 3.2));
-            }
-
-            if (_MasteryPreviewEnv > 0.001)
+            float envStrength = saturate(_StudioReflection * 0.45) + min(_MasteryPreviewEnv, 2.5) * 0.45;
+            if (envStrength > 0.001)
             {
                 float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
                 float skyT = smoothstep(-0.15, 0.65, envRefl.y);
                 float horizonBand = exp(-abs(envRefl.y) * 5.0);
-                fixed3 groundCol = fixed3(0.10, 0.11, 0.12);
-                fixed3 horizonCol = fixed3(0.62, 0.65, 0.70);
-                fixed3 zenithCol = fixed3(0.42, 0.50, 0.62);
-                fixed3 envDome = lerp(groundCol, zenithCol, skyT) + horizonCol * (horizonBand * 0.45);
+                fixed3 groundCol = fixed3(0.08, 0.09, 0.10);
+                fixed3 horizonCol = fixed3(0.55, 0.58, 0.63);
+                fixed3 zenithCol = fixed3(0.38, 0.46, 0.58);
+                fixed3 envSharp = lerp(groundCol, zenithCol, skyT) + horizonCol * (horizonBand * 0.40);
 
-                float softKey = pow(saturate(dot(envRefl, normalize(float3(0.45, 0.72, 0.52)))), 4.0) * 0.45;
-                float softFill = pow(saturate(dot(envRefl, normalize(float3(-0.65, 0.48, -0.58)))), 5.0) * 0.28;
-                envDome += fixed3(0.95, 0.93, 0.90) * softKey + fixed3(0.75, 0.85, 1.0) * softFill;
+                float softKey = pow(saturate(dot(envRefl, normalize(float3(0.45, 0.72, 0.52)))), 5.0) * 0.40;
+                float softFill = pow(saturate(dot(envRefl, normalize(float3(-0.65, 0.48, -0.58)))), 6.0) * 0.24;
+                envSharp += fixed3(0.95, 0.93, 0.90) * softKey + fixed3(0.75, 0.85, 1.0) * softFill;
 
-                float grazing = pow(1.0 - ndotv, 4.0);
+                // Rough/satin metals integrate over a wide lobe instead of going pitch black (0.9/0.2 = bead-blasted metal).
+                fixed3 envBlur = fixed3(0.32, 0.34, 0.38) + fixed3(0.10, 0.10, 0.11) * (envRefl.y * 0.5 + 0.5);
+                fixed3 envSample = lerp(envBlur, envSharp, preSmoothSat * preSmoothSat);
+
                 float isReflector = max(preMetalSat, customSpecWeight * effectivePaintWeight);
-                fixed3 envSpecWeight = lerp(preSpecColor * (0.08 + 0.92 * grazing), preSpecColor, isReflector);
-                float roughDamp = lerp(0.15, 1.0, preSmoothSat * preSmoothSat);
-                fixed3 envSpec = envDome * envSpecWeight * roughDamp;
-                fixed3 envDiff = (finalAlbedo * (1.0 - preMetalSat)) * fixed3(0.24, 0.25, 0.27);
+                float grazing = pow(1.0 - ndotv, 4.0);
+                float mode5Metal = step(4.5, _MasteryMode) * step(_MasteryMode, 5.5) * masteryMask * step(0.80, preMetalSat);
+                fixed3 envSpecColor = max(preSpecColor, fixed3(0.16, 0.17, 0.20) * mode5Metal);
+                fixed3 envSpecWeight = lerp(envSpecColor * (0.06 + 0.94 * grazing), envSpecColor, isReflector);
+                float roughDamp = lerp(0.55, 1.0, preSmoothSat);
 
-                float envScale = min(_MasteryPreviewEnv, 2.5) * 0.55;
-                finalEmission = min(finalEmission + min((envSpec + envDiff) * envScale, fixed3(0.85, 0.85, 0.85)), fixed3(3.2, 3.2, 3.2));
+                fixed3 envSpec = envSample * envSpecWeight * roughDamp;
+                fixed3 envDiff = (finalAlbedo * (1.0 - preMetalSat)) * fixed3(0.16, 0.17, 0.19) * saturate(min(_MasteryPreviewEnv, 2.5) * 0.55);
+
+                fixed3 rawEnv = (envSpec + envDiff) * envStrength;
+                // Soft shoulder compression keeps 0.9/0.9 metals rich & saturated without blowing out to white.
+                fixed3 compressedEnv = rawEnv / (fixed3(1.0, 1.0, 1.0) + rawEnv * 1.15);
+                finalEmission = min(finalEmission + compressedEnv, fixed3(3.2, 3.2, 3.2));
             }
 
             if (_StickerCount > 0.5)
@@ -762,7 +747,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             float metalSat = saturate(finalMetallic);
             // Suppress broad chalky dielectric F0 on matte finishes so dark matte polymer/paint stays black under bright lights,
             // while glossy dielectrics keep crisp Fresnel highlights and metals remain physically accurate.
-            float matteSpecAtten = lerp(0.08, 1.0, smoothSat * smoothSat);
+            float matteSpecAtten = lerp(0.10, 1.0, smoothSat * smoothSat);
             fixed3 dielectricSpec = unity_ColorSpaceDielectricSpec.rgb * matteSpecAtten;
             fixed3 baseSpecColor = lerp(dielectricSpec, finalAlbedo, metalSat);
             fixed3 specColor = lerp(baseSpecColor, customSpecColor, customSpecWeight * effectivePaintWeight);
