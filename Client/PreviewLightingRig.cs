@@ -6,6 +6,7 @@ namespace MasteryCamo.Client
 {
     public sealed class PreviewLightingRig : IDisposable
     {
+        private static readonly int PreviewEnvPropId = Shader.PropertyToID("_MasteryPreviewEnv");
         private static bool _loggedStockLights;
 
         private readonly GameObject _rigRoot;
@@ -54,9 +55,9 @@ namespace MasteryCamo.Client
 
             _lights = new[]
             {
-                (CreateSpotLight(_rigRoot.transform, "DaylightOverhead", overheadPos, weaponCenter, up, 12.0f, 92f, new Color(1.00f, 0.97f, 0.92f), cullingMask), 7.50f),
-                (CreateSpotLight(_rigRoot.transform, "SideGrazingSpot", sidePos, weaponCenter, up, 8.0f, 78f, new Color(1.00f, 0.96f, 0.90f), cullingMask), 3.40f),
-                (CreateSpotLight(_rigRoot.transform, "SkyRimSpot", rimPos, weaponCenter, up, 8.0f, 82f, new Color(0.84f, 0.91f, 1.00f), cullingMask), 3.00f)
+                (CreateSpotLight(_rigRoot.transform, "DaylightOverhead", overheadPos, weaponCenter, up, 12.0f, 92f, new Color(1.00f, 0.97f, 0.92f), cullingMask), 2.20f),
+                (CreateSpotLight(_rigRoot.transform, "SideGrazingSpot", sidePos, weaponCenter, up, 8.0f, 78f, new Color(1.00f, 0.96f, 0.90f), cullingMask), 1.00f),
+                (CreateSpotLight(_rigRoot.transform, "SkyRimSpot", rimPos, weaponCenter, up, 8.0f, 82f, new Color(0.84f, 0.91f, 1.00f), cullingMask), 0.85f)
             };
 
             SetIntensity(initialIntensity);
@@ -65,6 +66,7 @@ namespace MasteryCamo.Client
         public void SetIntensity(float intensity)
         {
             Intensity = Mathf.Clamp(intensity, 0f, 2.5f);
+            Shader.SetGlobalFloat(PreviewEnvPropId, Intensity <= 0.001f ? 0f : Intensity);
             if (_rigRoot == null)
                 return;
 
@@ -88,6 +90,7 @@ namespace MasteryCamo.Client
 
         public void Dispose()
         {
+            Shader.SetGlobalFloat(PreviewEnvPropId, 0f);
             if (_rigRoot != null)
                 UnityEngine.Object.Destroy(_rigRoot);
         }

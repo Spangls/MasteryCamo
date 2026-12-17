@@ -176,6 +176,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         half _SparkleIntensity;
         half _ReactiveLevel;
         half _StudioReflection;
+        half _MasteryPreviewEnv;
 
         half _StickerCount;
         UNITY_DECLARE_TEX2D(_StickerTex0);
@@ -465,9 +466,14 @@ Shader "MasteryCamo/UberWeaponCamo"
                 else if (_MasteryMode < 3.5)
                 {
                     // Mode 3: Clean Mastery Metal (no blotchy noise overlay)
-                    // Deep matte pixels (peakCh <= 0.065) stay matte; dark-charcoal gloss stripes and bright metals become crisp polished metal.
+                    // Deep matte pixels (perceptual peakCh <= 0.075) stay matte; dark-charcoal gloss stripes and bright metals become crisp polished metal.
                     float peakCh = max(paintAlbedo.r, max(paintAlbedo.g, paintAlbedo.b));
-                    float metalSignal = smoothstep(0.065, 0.145, peakCh);
+                    #ifdef UNITY_COLORSPACE_GAMMA
+                    float peakPerceptual = peakCh;
+                    #else
+                    float peakPerceptual = pow(max(peakCh, 0.0), 0.454545);
+                    #endif
+                    float metalSignal = smoothstep(0.075, 0.145, peakPerceptual);
 
                     fixed3 metalTint = paintAlbedo + _FresnelColor.rgb * (fresnel * 0.10);
                     fixed3 finalMode3Col = lerp(paintAlbedo, metalTint, metalSignal);
@@ -695,6 +701,30 @@ Shader "MasteryCamo/UberWeaponCamo"
             float matteSpecAtten = lerp(0.08, 1.0, smoothSat * smoothSat);
             fixed3 dielectricSpec = unity_ColorSpaceDielectricSpec.rgb * matteSpecAtten;
             fixed3 specColor = lerp(dielectricSpec, finalAlbedo, metalSat);
+
+            if (_MasteryPreviewEnv > 0.001)
+            {
+                float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
+                float skyT = smoothstep(-0.15, 0.65, envRefl.y);
+                float horizonBand = exp(-abs(envRefl.y) * 5.0);
+                fixed3 groundCol = fixed3(0.10, 0.11, 0.12);
+                fixed3 horizonCol = fixed3(0.62, 0.65, 0.70);
+                fixed3 zenithCol = fixed3(0.42, 0.50, 0.62);
+                fixed3 envDome = lerp(groundCol, zenithCol, skyT) + horizonCol * (horizonBand * 0.45);
+
+                float softKey = pow(saturate(dot(envRefl, normalize(float3(0.45, 0.72, 0.52)))), 4.0) * 0.45;
+                float softFill = pow(saturate(dot(envRefl, normalize(float3(-0.65, 0.48, -0.58)))), 5.0) * 0.28;
+                envDome += fixed3(0.95, 0.93, 0.90) * softKey + fixed3(0.75, 0.85, 1.0) * softFill;
+
+                float grazing = pow(1.0 - ndotv, 4.0);
+                fixed3 envSpecWeight = lerp(specColor * (0.35 + 1.65 * grazing), specColor, metalSat);
+                float roughDamp = lerp(0.18, 1.0, smoothSat * smoothSat);
+                fixed3 envSpec = envDome * envSpecWeight * roughDamp;
+                fixed3 envDiff = (finalAlbedo * (1.0 - metalSat)) * fixed3(0.24, 0.25, 0.27);
+
+                float envScale = min(_MasteryPreviewEnv, 2.5) * 0.55;
+                finalEmission = min(finalEmission + min((envSpec + envDiff) * envScale, fixed3(0.85, 0.85, 0.85)), fixed3(3.2, 3.2, 3.2));
+            }
 
             o.Albedo = finalAlbedo * (1.0 - metalSat);
             o.Specular = specColor;
