@@ -154,14 +154,13 @@ public static class PlatinumGenerator
         return Clamp01(h * 0.5 + 0.5);
     }
 
-    private static double EvalSecondaryHeight(double u, double v)
+    private static double EvalSecondaryPhase(double u, double v)
     {
-        double wx = TorusFbm(u, v, 1, 1, 0.72, 2, 1409) * 0.18;
-        double wy = TorusFbm(u, v, 1, 1, 0.72, 2, 1511) * 0.18;
-        double wx2 = TorusFbm(u + wx, v + wy, 2, 2, 1.05, 1, 1607) * 0.065;
-        double wy2 = TorusFbm(u + wx, v + wy, 2, 2, 1.05, 1, 1709) * 0.065;
-        double h = TorusFbm(u + wx + wx2, v + wy + wy2, 2, 2, 0.86, 2, 1801);
-        return Clamp01(h * 0.5 + 0.5);
+        double wx = TorusFbm(u, v, 1, 1, 0.72, 2, 1409) * 0.12;
+        double wy = TorusFbm(u, v, 1, 1, 0.72, 2, 1511) * 0.12;
+        double waveA = TorusFbm(u + wx, v + wy, 1, 1, 0.90, 2, 1607) * 2.55;
+        double waveB = TorusFbm(u + wx, v + wy, 2, 2, 0.75, 2, 1801) * 0.72;
+        return 20.0 * u + 14.0 * v + waveA + waveB;
     }
 
     private static void EvaluateSample(
@@ -212,19 +211,17 @@ public static class PlatinumGenerator
         pg += brushed + microGrain;
         pb += brushed + microGrain * 1.1;
 
-        // --- 2. SECONDARY: Clean full-range 0..255 mask (#000000 matte base, #FFFFFF Damascus stripes) ---
-        double hS = EvalSecondaryHeight(u, v);
-        double dhSu = (EvalSecondaryHeight(u + eps, v) - hS) * size;
-        double dhSv = (EvalSecondaryHeight(u, v + eps) - hS) * size;
+        // --- 2. SECONDARY: Clean full-range 0..255 mask (#000000 matte base, #FFFFFF flowing Damascus stripes) ---
+        double phaseS = EvalSecondaryPhase(u, v);
+        double dhSu = (EvalSecondaryPhase(u + eps, v) - phaseS) * size;
+        double dhSv = (EvalSecondaryPhase(u, v + eps) - phaseS) * size;
         double gradS = Math.Sqrt(dhSu * dhSu + dhSv * dhSv);
 
-        const double cyclesS = 34.0;
-        double phaseS = hS * cyclesS;
         double cycS = phaseS - Math.Floor(phaseS);
-        double aaS = Clamp(gradS * cyclesS / size * 1.15, 0.015, 0.12);
+        double aaS = Clamp(gradS / size * 1.15, 0.015, 0.12);
 
         double widthMod = TorusFbm(u, v, 1, 1, 0.95, 1, 1933) * 0.5 + 0.5;
-        double halfWidth = Lerp(0.185, 0.245, SmoothStep(0.25, 0.75, widthMod));
+        double halfWidth = Lerp(0.118, 0.142, SmoothStep(0.25, 0.75, widthMod));
 
         double dStripe = PeriodicDist(cycS, 0.50);
         double stripeMask = 1.0 - SmoothStep(halfWidth - aaS, halfWidth + aaS, dStripe);

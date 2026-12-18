@@ -92,6 +92,7 @@ namespace MasteryCamo.Client
         private static readonly int Layer1ColorId = Shader.PropertyToID("_Layer1Color");
         private static readonly int Layer1TexId = Shader.PropertyToID("_Layer1Tex");
         private static readonly int Layer1UseTexId = Shader.PropertyToID("_Layer1UseTex");
+        private static readonly int Layer1TexStrengthId = Shader.PropertyToID("_Layer1TexStrength");
         private static readonly int Layer1TilingId = Shader.PropertyToID("_Layer1Tiling");
         private static readonly int Layer1MetallicId = Shader.PropertyToID("_Layer1Metallic");
         private static readonly int Layer1SmoothnessId = Shader.PropertyToID("_Layer1Smoothness");
@@ -101,6 +102,7 @@ namespace MasteryCamo.Client
         private static readonly int Layer2ColorId = Shader.PropertyToID("_Layer2Color");
         private static readonly int Layer2TexId = Shader.PropertyToID("_Layer2Tex");
         private static readonly int Layer2UseTexId = Shader.PropertyToID("_Layer2UseTex");
+        private static readonly int Layer2TexStrengthId = Shader.PropertyToID("_Layer2TexStrength");
         private static readonly int Layer2TilingId = Shader.PropertyToID("_Layer2Tiling");
         private static readonly int Layer2MetallicId = Shader.PropertyToID("_Layer2Metallic");
         private static readonly int Layer2SmoothnessId = Shader.PropertyToID("_Layer2Smoothness");
@@ -110,6 +112,7 @@ namespace MasteryCamo.Client
         private static readonly int Layer3ColorId = Shader.PropertyToID("_Layer3Color");
         private static readonly int Layer3TexId = Shader.PropertyToID("_Layer3Tex");
         private static readonly int Layer3UseTexId = Shader.PropertyToID("_Layer3UseTex");
+        private static readonly int Layer3TexStrengthId = Shader.PropertyToID("_Layer3TexStrength");
         private static readonly int Layer3TilingId = Shader.PropertyToID("_Layer3Tiling");
         private static readonly int Layer3MetallicId = Shader.PropertyToID("_Layer3Metallic");
         private static readonly int Layer3SmoothnessId = Shader.PropertyToID("_Layer3Smoothness");
@@ -1101,17 +1104,17 @@ namespace MasteryCamo.Client
             {
                 BindUberLayer(
                     mat, preset.Layer1,
-                    Layer1ColorId, Layer1TexId, Layer1UseTexId, Layer1TilingId,
+                    Layer1ColorId, Layer1TexId, Layer1UseTexId, Layer1TexStrengthId, Layer1TilingId,
                     Layer1MetallicId, Layer1SmoothnessId, Layer1EmissionId, Layer1EmissionIntensityId);
 
                 BindUberLayer(
                     mat, preset.Layer2 ?? preset.Layer1,
-                    Layer2ColorId, Layer2TexId, Layer2UseTexId, Layer2TilingId,
+                    Layer2ColorId, Layer2TexId, Layer2UseTexId, Layer2TexStrengthId, Layer2TilingId,
                     Layer2MetallicId, Layer2SmoothnessId, Layer2EmissionId, Layer2EmissionIntensityId);
 
                 BindUberLayer(
                     mat, preset.Layer3 ?? preset.Layer2 ?? preset.Layer1,
-                    Layer3ColorId, Layer3TexId, Layer3UseTexId, Layer3TilingId,
+                    Layer3ColorId, Layer3TexId, Layer3UseTexId, Layer3TexStrengthId, Layer3TilingId,
                     Layer3MetallicId, Layer3SmoothnessId, Layer3EmissionId, Layer3EmissionIntensityId);
 
                 if (_shaderProvider.NebulaNoiseTex != null)
@@ -1197,6 +1200,7 @@ namespace MasteryCamo.Client
             int colorId,
             int texId,
             int useTexId,
+            int texStrengthId,
             int tilingId,
             int metallicId,
             int smoothnessId,
@@ -1211,6 +1215,7 @@ namespace MasteryCamo.Client
             mat.SetFloat(smoothnessId, Mathf.Clamp01(cfg.Smoothness));
             mat.SetColor(emissionId, ParseColor(cfg.EmissionHex, Color.black));
             mat.SetFloat(emissionIntId, Mathf.Clamp(cfg.EmissionIntensity, 0f, 4f));
+            mat.SetFloat(texStrengthId, Mathf.Clamp01(cfg.TextureStrength));
 
             Texture2D layerTex = GetOrLoadLayerTexture(cfg.TexturePath);
             if (layerTex != null)

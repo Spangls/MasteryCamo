@@ -234,6 +234,16 @@ namespace MasteryCamo.Client
                 dirty = true;
             }
 
+            float texStrength = Mathf.Clamp01(layer.TextureStrength);
+            string texStrengthTip = UiLocale.T(
+                "Layer PNG Strength (0.00-1.00)\nBlends the layer PNG texture toward the solid layer color.\n0.00 = solid layer color only (hides PNG)\n0.30-0.50 = subtle faded pattern\n1.00 = full PNG contrast",
+                "Сила PNG слоя (0.00-1.00)\nСмешивает текстуру PNG с основным цветом слоя.\n0.00 = только цвет слоя (скрыть PNG)\n0.30-0.50 = приглушённый узор\n1.00 = полная контрастность PNG");
+            if (DrawFloatSlider(UiLocale.T("PNG Strength", "Сила PNG"), ref texStrength, 0f, 1f, 0.01f, texStrengthTip, captureHover, ref hoveredTooltip))
+            {
+                layer.TextureStrength = texStrength;
+                dirty = true;
+            }
+
             float emitInt = layer.EmissionIntensity;
             string emitTip = UiLocale.T(
                 "Layer Emission Intensity (0.00-3.00)\nSelf-illumination glow visible in dark rooms and night raids (uses Emit color below).\n0.00 = no glow\n0.50 = subtle neon accent\n2.00-3.00 = bright bloom glow",

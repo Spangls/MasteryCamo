@@ -24,6 +24,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _Layer1Color ("Layer 1 Color", Color) = (0.35, 0.12, 0.65, 1)
         _Layer1Tex ("Layer 1 Texture", 2D) = "white" {}
         _Layer1UseTex ("Layer 1 Use Texture", Float) = 0
+        _Layer1TexStrength ("Layer 1 Texture Strength", Range(0, 1)) = 1.0
         _Layer1Tiling ("Layer 1 Tiling", Vector) = (1, 1, 0, 0)
         _Layer1Metallic ("Layer 1 Metallic", Range(0, 1)) = 0.45
         _Layer1Smoothness ("Layer 1 Smoothness", Range(0, 1)) = 0.65
@@ -34,6 +35,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _Layer2Color ("Layer 2 Color", Color) = (0.16, 0.16, 0.20, 1)
         _Layer2Tex ("Layer 2 Texture", 2D) = "white" {}
         _Layer2UseTex ("Layer 2 Use Texture", Float) = 0
+        _Layer2TexStrength ("Layer 2 Texture Strength", Range(0, 1)) = 1.0
         _Layer2Tiling ("Layer 2 Tiling", Vector) = (1, 1, 0, 0)
         _Layer2Metallic ("Layer 2 Metallic", Range(0, 1)) = 0.65
         _Layer2Smoothness ("Layer 2 Smoothness", Range(0, 1)) = 0.55
@@ -44,6 +46,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _Layer3Color ("Layer 3 Color", Color) = (0.15, 0.85, 0.98, 1)
         _Layer3Tex ("Layer 3 Texture", 2D) = "white" {}
         _Layer3UseTex ("Layer 3 Use Texture", Float) = 0
+        _Layer3TexStrength ("Layer 3 Texture Strength", Range(0, 1)) = 1.0
         _Layer3Tiling ("Layer 3 Tiling", Vector) = (1, 1, 0, 0)
         _Layer3Metallic ("Layer 3 Metallic", Range(0, 1)) = 0.85
         _Layer3Smoothness ("Layer 3 Smoothness", Range(0, 1)) = 0.82
@@ -133,6 +136,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         fixed4 _Layer1Color;
         sampler2D _Layer1Tex;
         half _Layer1UseTex;
+        half _Layer1TexStrength;
         float4 _Layer1Tiling;
         half _Layer1Metallic;
         half _Layer1Smoothness;
@@ -142,6 +146,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         fixed4 _Layer2Color;
         sampler2D _Layer2Tex;
         half _Layer2UseTex;
+        half _Layer2TexStrength;
         float4 _Layer2Tiling;
         half _Layer2Metallic;
         half _Layer2Smoothness;
@@ -151,6 +156,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         fixed4 _Layer3Color;
         sampler2D _Layer3Tex;
         half _Layer3UseTex;
+        half _Layer3TexStrength;
         float4 _Layer3Tiling;
         half _Layer3Metallic;
         half _Layer3Smoothness;
@@ -374,12 +380,15 @@ Shader "MasteryCamo/UberWeaponCamo"
             fixed4 sample2 = (_Layer2UseTex > 0.5) ? SampleLayerTex(_Layer2Tex, IN.uv_MainTex, IN.localPos, triW, _Layer2Tiling.xy) : fixed4(1, 1, 1, 1);
             fixed4 sample3 = (_Layer3UseTex > 0.5) ? SampleLayerTex(_Layer3Tex, IN.uv_MainTex, IN.localPos, triW, _Layer3Tiling.xy) : fixed4(1, 1, 1, 1);
 
-            fixed3 col1 = _Layer1Color.rgb * sample1.rgb;
-            fixed3 col2 = _Layer2Color.rgb * sample2.rgb;
-            fixed3 col3 = _Layer3Color.rgb * sample3.rgb;
+            fixed3 col1 = _Layer1Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), sample1.rgb, _Layer1TexStrength);
+            fixed3 col2 = _Layer2Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), sample2.rgb, _Layer2TexStrength);
+            fixed3 col3 = _Layer3Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), sample3.rgb, _Layer3TexStrength);
 
             float paintSum = max(w1 + w2 + w3, 0.0001);
-            float texAlpha = (sample1.a * w1 + sample2.a * w2 + sample3.a * w3) / paintSum;
+            float a1 = lerp(1.0, sample1.a, _Layer1TexStrength);
+            float a2 = lerp(1.0, sample2.a, _Layer2TexStrength);
+            float a3 = lerp(1.0, sample3.a, _Layer3TexStrength);
+            float texAlpha = (a1 * w1 + a2 * w2 + a3 * w3) / paintSum;
             fixed3 paintAlbedo = (col1 * w1 + col2 * w2 + col3 * w3) / paintSum;
             float paintMetallic = (_Layer1Metallic * w1 + _Layer2Metallic * w2 + _Layer3Metallic * w3) / paintSum;
             float paintSmooth = (_Layer1Smoothness * w1 + _Layer2Smoothness * w2 + _Layer3Smoothness * w3) / paintSum;

@@ -201,7 +201,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 24;
+        private const int CurrentPresetSchemaVersion = 25;
 
         private void EnsureDefaultPresets()
         {
@@ -299,7 +299,7 @@ namespace MasteryCamo.Client
                     PreviewColorHex = "#D2D8E0",
                     PreviewAccentHex = "#FFFFFF",
                     ThumbnailPath = "textures/camos/platinum_primary.png",
-                    OriginalDetailStrength = 1.0f,
+                    OriginalDetailStrength = 0.0f,
                     OriginalGlossStrength = 0.18f,
                     StudioReflection = 0.78f,
                     ProjectionMode = 0,

@@ -34,6 +34,7 @@ namespace MasteryCamo.Client
         public string EmissionHex { get; set; } = "#000000";
         public float EmissionIntensity { get; set; }
         public float Tiling { get; set; } = 1.0f;
+        public float TextureStrength { get; set; } = 1.0f;
         public float ScrollSpeedX { get; set; }
         public float ScrollSpeedY { get; set; }
     }
