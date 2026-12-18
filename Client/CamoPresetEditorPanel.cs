@@ -43,11 +43,12 @@ namespace MasteryCamo.Client
                 case 4: return "4: Timascus";
                 case 5: return "5: HarmonicBreach";
                 case 6: return UiLocale.T("6: Gloss/Matte", "6: Глянец/Мат");
+                case 7: return UiLocale.T("7: Platinum Relief", "7: Рельефная платина");
                 default: return idx.ToString();
             }
         }
 
-        private const int MasteryModeCount = 7;
+        private const int MasteryModeCount = 8;
 
         private static readonly string[] MasteryColorNames =
         {
@@ -311,8 +312,8 @@ namespace MasteryCamo.Client
                 if (captureHover && Event.current.type == EventType.Repaint && _mouseInScrollView && modeRowRect.Contains(Event.current.mousePosition))
                 {
                     hoveredTooltip = UiLocale.T(
-                        "Mastery Shader Mode (click to cycle)\n0: Off = standard 3-layer camo\n1: DarkMatter = cosmic nebula + veins + stars\n2: Polyatomic = Voronoi crystal facets\n3: Metal = anisotropic metallic sheen\n4: Timascus = dual-depth parallax bands\n5: HarmonicBreach = converging animated mosaic\n6: Gloss/Matte = etched chrome/gloss (Mid + High) over matte base (Deep)",
-                        "Режим Mastery-шейдера (клик переключает)\n0: Выкл = обычный 3-слойный камо\n1: DarkMatter = космос + жилы + звёзды\n2: Polyatomic = кристаллы Вороного\n3: Metal = усиленный металлик-перелив\n4: Timascus = двухслойный параллакс\n5: HarmonicBreach = сходящаяся анимация плиток\n6: Глянец/Мат = травление/хром (Mid + High) по матовой базе (Deep)");
+                        "Mastery Shader Mode (click to cycle)\n0: Off = standard 3-layer camo\n1: DarkMatter = cosmic nebula + veins + stars\n2: Polyatomic = Voronoi crystal facets\n3: Metal = anisotropic metallic sheen\n4: Timascus = dual-depth parallax bands\n5: HarmonicBreach = converging animated mosaic\n6: Gloss/Matte = etched chrome/gloss (Mid + High) over matte base (Deep)\n7: Platinum Relief = light-responsive etched platinum metal (L1) + gloss-contour/pebbled-matte polymer (L2)",
+                        "Режим Mastery-шейдера (клик переключает)\n0: Выкл = обычный 3-слойный камо\n1: DarkMatter = космос + жилы + звёзды\n2: Polyatomic = кристаллы Вороного\n3: Metal = усиленный металлик-перелив\n4: Timascus = двухслойный параллакс\n5: HarmonicBreach = сходящаяся анимация плиток\n6: Глянец/Мат = травление/хром (Mid + High) по матовой базе (Deep)\n7: Рельефная платина = светозависимая платина с контурами (L1) + глянцевые линии/фактурный мат (L2)");
                 }
 
                 GUILayout.BeginHorizontal();

@@ -1377,7 +1377,8 @@ namespace MasteryCamo.Client
                         _logger.LogInfo($"Layer PNG format: '{Path.GetFileName(fullPath)}' format={tex.format}, graphicsFormat={tex.graphicsFormat}");
                     }
                     tex.wrapMode = TextureWrapMode.Repeat;
-                    tex.filterMode = FilterMode.Bilinear;
+                    tex.filterMode = FilterMode.Trilinear;
+                    tex.anisoLevel = 8;
                     _layerTextures[fullPath] = tex;
                     return tex;
                 }

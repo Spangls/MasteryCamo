@@ -54,7 +54,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _Layer3EmissionIntensity ("Layer 3 Emission Intensity", Range(0, 4)) = 0
 
         [Header(Mastery FX)]
-        _MasteryMode ("0=Standard 1=DarkMatter 2=Polyatomic 3=MasteryMetal 4=Timascus 5=HarmonicBreach 6=GlossMatte", Float) = 0
+        _MasteryMode ("0=Standard 1=DarkMatter 2=Polyatomic 3=MasteryMetal 4=Timascus 5=HarmonicBreach 6=GlossMatte 7=PlatinumRelief", Float) = 0
         _WeaponLengthAxis ("Weapon Length Axis (XYZ/HalfLen, W=Center/HalfLen)", Vector) = (0, 0, 2.5, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 0, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
@@ -110,6 +110,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             float2 uv_MainTex;
             float3 localPos;
             float3 localNormal;
+            float4 localTangent;
             float3 localViewDir;
             float3 worldRefl;
             INTERNAL_DATA
@@ -218,12 +219,19 @@ Shader "MasteryCamo/UberWeaponCamo"
             {
                 o.localPos = mul(_AttachmentToWeaponMatrix, float4(v.vertex.xyz, 1.0)).xyz;
                 o.localNormal = normalize(mul((float3x3)_AttachmentToWeaponMatrix, v.normal));
+                float3 rawTan = mul((float3x3)_AttachmentToWeaponMatrix, v.tangent.xyz);
+                float tanLenSq = dot(rawTan, rawTan);
+                float3 safeTan = (tanLenSq > 1e-6) ? (rawTan * rsqrt(tanLenSq)) : float3(1.0, 0.0, 0.0);
+                o.localTangent = float4(safeTan, v.tangent.w >= 0.0 ? 1.0 : -1.0);
                 o.localViewDir = normalize(mul((float3x3)_AttachmentToWeaponMatrix, objViewDir));
             }
             else
             {
                 o.localPos = v.vertex.xyz;
                 o.localNormal = normalize(v.normal);
+                float tanLenSq = dot(v.tangent.xyz, v.tangent.xyz);
+                float3 safeTan = (tanLenSq > 1e-6) ? (v.tangent.xyz * rsqrt(tanLenSq)) : float3(1.0, 0.0, 0.0);
+                o.localTangent = float4(safeTan, v.tangent.w >= 0.0 ? 1.0 : -1.0);
                 o.localViewDir = normalize(objViewDir);
             }
         }
@@ -243,6 +251,64 @@ Shader "MasteryCamo/UberWeaponCamo"
             if (steps > 0.5)
                 return float2(-uv.y, uv.x);
             return uv;
+        }
+
+        float2 RotateGrad90CCW(float2 g, half steps)
+        {
+            if (steps > 2.5)
+                return float2(-g.y, g.x);
+            if (steps > 1.5)
+                return float2(-g.x, -g.y);
+            if (steps > 0.5)
+                return float2(g.y, -g.x);
+            return g;
+        }
+
+        void SampleReliefMap(
+            sampler2D tex,
+            float2 uv,
+            float3 pos,
+            float3 triW,
+            float2 layerTiling,
+            out float patternMask,
+            out float3 gradLocal,
+            out float2 gradUV,
+            out float microHeight)
+        {
+            if (_ProjectionMode > 0.5)
+            {
+                float2 uvR = RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale + _GlobalTextureOffset.xy;
+                fixed4 s = tex2D(tex, uvR);
+                patternMask = s.r;
+                microHeight = s.a;
+                // PNG v increases downward while Unity uv.y increases upward, so negate B gradient.
+                float2 g = float2(s.g * 2.0 - 1.0, -(s.b * 2.0 - 1.0));
+                gradUV = RotateGrad90CCW(g, _GlobalTextureRotation);
+                gradLocal = float3(0.0, 0.0, 0.0);
+            }
+            else
+            {
+                float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
+                float2 uvX = RotateUV90CW(pos.zy * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                float2 uvY = RotateUV90CW(pos.xz * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                float2 uvZ = RotateUV90CW(pos.xy * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+
+                fixed4 sX = tex2D(tex, uvX);
+                fixed4 sY = tex2D(tex, uvY);
+                fixed4 sZ = tex2D(tex, uvZ);
+
+                patternMask = sX.r * triW.x + sY.r * triW.y + sZ.r * triW.z;
+                microHeight = sX.a * triW.x + sY.a * triW.y + sZ.a * triW.z;
+
+                float2 gX = RotateGrad90CCW(float2(sX.g * 2.0 - 1.0, -(sX.b * 2.0 - 1.0)), _GlobalTextureRotation);
+                float2 gY = RotateGrad90CCW(float2(sY.g * 2.0 - 1.0, -(sY.b * 2.0 - 1.0)), _GlobalTextureRotation);
+                float2 gZ = RotateGrad90CCW(float2(sZ.g * 2.0 - 1.0, -(sZ.b * 2.0 - 1.0)), _GlobalTextureRotation);
+
+                gradLocal = float3(0.0, gX.y, gX.x) * triW.x
+                          + float3(gY.x, 0.0, gY.y) * triW.y
+                          + float3(gZ.x, gZ.y, 0.0) * triW.z;
+                gradUV = float2(0.0, 0.0);
+            }
         }
 
         fixed4 SampleTriplanar(sampler2D tex, float3 pos, float3 triW, float2 scale, float2 offset)
@@ -404,6 +470,8 @@ Shader "MasteryCamo/UberWeaponCamo"
             float customSpecWeight = 0.0;
             float customMetalMask = 0.0;
             fixed3 customSpecColor = fixed3(0.0, 0.0, 0.0);
+            float2 procBumpTS = float2(0.0, 0.0);
+            float procBumpWeight = 0.0;
 
             if (_MasteryMode > 0.5 && masteryMask > 0.001)
             {
@@ -611,7 +679,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                     paintMetallic = lerp(paintMetallic, lerp(0.96, 0.38, borderMask), masteryMask);
                     paintSmooth = lerp(paintSmooth, lerp(lerp(0.95, 0.98, bevelShade), 0.94, borderMask), masteryMask);
                 }
-                else
+                else if (_MasteryMode < 6.5)
                 {
                     // Mode 6: Gloss/Matte Etched Mask (color-space invariant on 0..1 black/white masks)
                     // 0 = matte Deep base; 1 = etched pattern (Mid albedo + High chrome/gloss specular controlled by layer Metallic & Smoothness).
@@ -637,6 +705,84 @@ Shader "MasteryCamo/UberWeaponCamo"
                     customMetalMask = masteryMask * patternMask * patMetal;
                     customSpecColor = patSpec;
                 }
+                else
+                {
+                    // Mode 7: Platinum Relief (L1 = clean forged platinum with light-responsive patina; L2 = jet-black gloss contours + charcoal pebbled valleys)
+                    float useL1Tex = step(w2, w1);
+                    float hasTex = (useL1Tex > 0.5) ? step(0.5, _Layer1UseTex) : step(0.5, _Layer2UseTex);
+                    float rawMask = 0.5;
+                    float3 gradLocal = float3(0.0, 0.0, 0.0);
+                    float2 gradUV = float2(0.0, 0.0);
+                    float microHeight = 0.5;
+
+                    if (hasTex > 0.5)
+                    {
+                        if (useL1Tex > 0.5)
+                            SampleReliefMap(_Layer1Tex, IN.uv_MainTex, IN.localPos, triW, _Layer1Tiling.xy, rawMask, gradLocal, gradUV, microHeight);
+                        else
+                            SampleReliefMap(_Layer2Tex, IN.uv_MainTex, IN.localPos, triW, _Layer2Tiling.xy, rawMask, gradLocal, gradUV, microHeight);
+                    }
+
+                    // Data map alpha holds micro-relief height, not transparency; keep paint opaque where Mode 7 applies.
+                    texAlpha = lerp(texAlpha, 1.0, masteryMask);
+
+                    float3 N = localNormal;
+                    float3 Traw = IN.localTangent.xyz - N * dot(IN.localTangent.xyz, N);
+                    float tLenSq = dot(Traw, Traw);
+                    float3 fallbackAxis = (abs(N.y) < 0.9) ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0);
+                    float3 T = (tLenSq > 1e-5) ? (Traw * rsqrt(tLenSq)) : normalize(cross(fallbackAxis, N));
+                    float3 B = cross(N, T) * IN.localTangent.w;
+
+                    float2 bumpTS = (_ProjectionMode > 0.5)
+                        ? float2(-gradUV.x, -gradUV.y)
+                        : float2(-dot(gradLocal, T), -dot(gradLocal, B));
+
+                    float metalBranch = smoothstep(0.45, 0.55, paintMetallic);
+
+                    // Branch A: Metallic Platinum (L1, no stripes) - subtle forged patina in shadow/oblique views, gleaming platinum in bright light
+                    float patina = (rawMask - 0.5) * 2.0;
+                    float3 baseRefl = normalize(WorldReflectionVector(IN, origNormal));
+                    float skyWash = smoothstep(-0.08, 0.58, baseRefl.y);
+                    float keyHit = pow(saturate(dot(baseRefl, normalize(float3(0.45, 0.72, 0.52)))), 3.0);
+                    float grazeWash = pow(1.0 - ndotv, 2.2);
+                    float brightWash = saturate(skyWash * 0.52 + keyHit * 0.72 + grazeWash * 0.38);
+
+                    fixed3 platBase = _Layer1Color.rgb;
+                    fixed3 metalSpecCol = platBase * (1.0 + patina * 0.09 * (1.0 - brightWash * 0.78));
+                    metalSpecCol = lerp(metalSpecCol, _FresnelColor.rgb, saturate(fresnel * 0.25));
+                    float metalSmooth = clamp(paintSmooth + patina * 0.035, 0.72, 0.90);
+
+                    // Branch B: All-Black Relief Polymer (L2) - slightly lighter charcoal pebbled valleys vs deeper jet-black dielectric gloss contours
+                    float patternMask = smoothstep(0.14, 0.86, rawMask);
+                    float edgeGroove = 4.0 * patternMask * (1.0 - patternMask);
+
+                    fixed3 valleyDarkAlbedo = _MasteryColorDeep.rgb * lerp(0.94, 1.02, microHeight);
+                    fixed3 ribbonDarkAlbedo = _MasteryColorMid.rgb;
+                    fixed3 darkAlbedo = lerp(valleyDarkAlbedo, ribbonDarkAlbedo, patternMask) * (1.0 - edgeGroove * 0.16);
+
+                    float valleySmooth = lerp(0.24, 0.34, microHeight);
+                    float darkSmooth = lerp(valleySmooth, paintSmooth, patternMask);
+
+                    fixed3 valleyDarkSpec = unity_ColorSpaceDielectricSpec.rgb * lerp(0.14, 0.22, microHeight);
+                    fixed3 ribbonDarkSpec = lerp(unity_ColorSpaceDielectricSpec.rgb * 0.68, _MasteryColorHigh.rgb, saturate(paintMetallic));
+                    fixed3 darkSpecCol = lerp(valleyDarkSpec, ribbonDarkSpec, patternMask) * (1.0 - edgeGroove * 0.14);
+
+                    fixed3 mode7Albedo = lerp(darkAlbedo, metalSpecCol, metalBranch);
+                    float mode7Smooth = lerp(darkSmooth, metalSmooth, metalBranch);
+                    float mode7Metal = lerp(0.0, paintMetallic, metalBranch);
+                    fixed3 mode7Spec = lerp(darkSpecCol, metalSpecCol * detailAO, metalBranch);
+                    float mode7CustomMetal = lerp(0.0, paintMetallic, metalBranch);
+                    float2 mode7Bump = bumpTS * lerp(0.68, 0.14, metalBranch);
+
+                    paintAlbedo = lerp(paintAlbedo, mode7Albedo, masteryMask);
+                    paintMetallic = lerp(paintMetallic, mode7Metal, masteryMask);
+                    paintSmooth = lerp(paintSmooth, mode7Smooth, masteryMask);
+                    customSpecWeight = masteryMask;
+                    customMetalMask = masteryMask * mode7CustomMetal;
+                    customSpecColor = mode7Spec;
+                    procBumpTS = mode7Bump;
+                    procBumpWeight = masteryMask;
+                }
             }
 
             fixed3 finalPaintedAlbedo = paintAlbedo * detailAO;
@@ -653,7 +799,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
             float highMetalKeep = max(mode3MetalSignal, saturate((finalMetallic - 0.80) * 5.0) * effectivePaintWeight);
             float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), highMetalKeep);
-            o.Normal = normalize(float3(origNormal.xy * normalKeep, max(origNormal.z, 0.001)));
+            o.Normal = normalize(float3(origNormal.xy * normalKeep + procBumpTS * procBumpWeight * effectivePaintWeight, max(origNormal.z, 0.001)));
 
             float preSmoothSat = saturate(finalSmoothness);
             float preMetalSat = saturate(finalMetallic);

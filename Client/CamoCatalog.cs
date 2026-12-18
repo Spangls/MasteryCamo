@@ -201,7 +201,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 25;
+        private const int CurrentPresetSchemaVersion = 30;
 
         private void EnsureDefaultPresets()
         {
@@ -261,26 +261,26 @@ namespace MasteryCamo.Client
                     Id = "gold_mastery",
                     Name = "Gold",
                     Category = CamoCategory.Mastery,
-                    Description = "Mirror-polished 24k gold primary finish paired with opaque semi-matte black attachments.",
+                    Description = "Forged 24k gold metallic finish (Mode 7 forged platinum-style metal) paired with opaque semi-matte black attachments.",
                     PreviewColorHex = "#E6C052",
                     PreviewAccentHex = "#FFF3BE",
-                    OriginalDetailStrength = 0.18f,
-                    OriginalGlossStrength = 0.06f,
-                    StudioReflection = 0.55f,
+                    OriginalDetailStrength = 0.25f,
+                    OriginalGlossStrength = 0.14f,
+                    StudioReflection = 0.64f,
                     ProjectionMode = 0,
-                    TriplanarScale = 4.0f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#E6C052", Metallic = 0.99f, Smoothness = 0.94f },
+                    TriplanarScale = 4.40f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#E6C052", TexturePath = "textures/camos/platinum_mw4_primary.png", Tiling = 1.0f, Metallic = 0.97f, Smoothness = 0.85f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#1B1D22", Metallic = 0.25f, Smoothness = 0.85f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#1B1D22", Metallic = 0.25f, Smoothness = 0.85f },
                     Mastery = new MasteryEffectConfig
                     {
-                        Mode = 3,
-                        ApplyToLayer1 = false,
+                        Mode = 7,
+                        ApplyToLayer1 = true,
                         ApplyToLayer2 = false,
                         ApplyToLayer3 = false,
                         FresnelColorHex = "#FFF3BE",
                         FresnelPower = 2.6f,
-                        FresnelIntensity = 0.68f
+                        FresnelIntensity = 0.42f
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
@@ -326,6 +326,38 @@ namespace MasteryCamo.Client
                         AchievementId = "6a7b8c9d0000000000000002",
                         Hint = "Achievement 'Mastery: Platinum' (75 kills & 15 headshots)",
                         HintRu = "Ачивка «Мастерство: Платина» (75 убийств и 15 в голову)"
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "platinum_mw4",
+                    Name = "Platinum MW4",
+                    Category = CamoCategory.Mastery,
+                    Description = "MW-style forged warm silver platinum metal paired with jet-black gloss-contour and charcoal diamond-pebbled polymer attachments and mirror-polished platinum hardware.",
+                    PreviewColorHex = "#E0DDD5",
+                    PreviewAccentHex = "#101216",
+                    ThumbnailPath = "textures/camos/platinum_mw4_thumb.png",
+                    OriginalDetailStrength = 0.25f,
+                    OriginalGlossStrength = 0.14f,
+                    StudioReflection = 0.64f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.40f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#E0DDD5", TexturePath = "textures/camos/platinum_mw4_primary.png", Tiling = 1.0f, Metallic = 0.97f, Smoothness = 0.85f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_mw4_secondary.png", Tiling = 1.0f, Metallic = 0.0f, Smoothness = 0.70f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#E4E2DB", Metallic = 0.98f, Smoothness = 0.88f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 7,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        DeepColorHex = "#111317",
+                        MidColorHex = "#0B0C0F",
+                        HighColorHex = "#2A2E36",
+                        FresnelColorHex = "#F5F3EC",
+                        FresnelPower = 2.6f,
+                        FresnelIntensity = 0.36f
                     }
                 },
                 new CamoPreset
