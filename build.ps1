@@ -41,10 +41,7 @@ try {
 
     $sampleCamosDir = Join-Path $PSScriptRoot 'Assets/SampleCamos'
     if (Test-Path -LiteralPath $sampleCamosDir) {
-        $camoFiles = Get-ChildItem -LiteralPath $sampleCamosDir -File
-        if ($camoFiles.Count -gt 0) {
-            $camoFiles | Copy-Item -Destination $stageCamosTexDir -Force
-        }
+        Copy-Item -Path (Join-Path $sampleCamosDir '*') -Destination $stageCamosTexDir -Recurse -Force
     }
 
     $sampleStickersDir = Join-Path $PSScriptRoot 'Assets/SampleStickers'

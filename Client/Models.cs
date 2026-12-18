@@ -20,9 +20,55 @@ namespace MasteryCamo.Client
         Mastery,
         Unique,
         Event,
-        Military,
+        Spray,
+        Flora,
+        Digital,
+        Splinter,
+        Stripes,
+        Topo,
+        Tiger,
         Special,
         Solid
+    }
+
+    internal sealed class CamoCategoryConverter : JsonConverter
+    {
+        public override bool CanConvert(Type objectType)
+        {
+            return objectType == typeof(CamoCategory) || objectType == typeof(CamoCategory?);
+        }
+
+        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        {
+            if (reader.TokenType == JsonToken.Null)
+                return CamoCategory.Special;
+
+            if (reader.TokenType == JsonToken.Integer)
+            {
+                int val = Convert.ToInt32(reader.Value);
+                return Enum.IsDefined(typeof(CamoCategory), val) ? (CamoCategory)val : CamoCategory.Special;
+            }
+
+            if (reader.TokenType == JsonToken.String)
+            {
+                string raw = (reader.Value as string)?.Trim() ?? string.Empty;
+                if (string.Equals(raw, "Military", StringComparison.OrdinalIgnoreCase))
+                    return CamoCategory.Solid;
+                if (string.Equals(raw, "SprayPaint", StringComparison.OrdinalIgnoreCase))
+                    return CamoCategory.Spray;
+                if (string.Equals(raw, "Woodland", StringComparison.OrdinalIgnoreCase))
+                    return CamoCategory.Flora;
+                if (Enum.TryParse(raw, true, out CamoCategory parsed) && Enum.IsDefined(typeof(CamoCategory), parsed))
+                    return parsed;
+            }
+
+            return CamoCategory.Special;
+        }
+
+        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        {
+            writer.WriteValue(value != null ? value.ToString() : CamoCategory.Special.ToString());
+        }
     }
 
     public sealed class CamoLayerConfig
@@ -102,8 +148,8 @@ namespace MasteryCamo.Client
         public string Id { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
 
-        [JsonConverter(typeof(StringEnumConverter))]
-        public CamoCategory Category { get; set; } = CamoCategory.Military;
+        [JsonConverter(typeof(CamoCategoryConverter))]
+        public CamoCategory Category { get; set; } = CamoCategory.Special;
 
         public string Description { get; set; } = string.Empty;
         public string PreviewColorHex { get; set; } = "#444444";
@@ -115,6 +161,7 @@ namespace MasteryCamo.Client
         public float StudioReflection { get; set; }
         public int ProjectionMode { get; set; }
         public float TriplanarScale { get; set; } = 4.0f;
+        public int DefaultTextureRotationSteps { get; set; }
         public CamoLayerConfig Layer1 { get; set; } = new CamoLayerConfig();
         public CamoLayerConfig Layer2 { get; set; } = new CamoLayerConfig();
         public CamoLayerConfig Layer3 { get; set; } = new CamoLayerConfig();

@@ -201,7 +201,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 30;
+        private const int CurrentPresetSchemaVersion = 34;
 
         private void EnsureDefaultPresets()
         {
@@ -334,8 +334,8 @@ namespace MasteryCamo.Client
                     Id = "platinum_mw4",
                     Name = "Platinum MW4",
                     Category = CamoCategory.Mastery,
-                    Description = "MW-style forged warm silver platinum metal paired with jet-black gloss-contour and charcoal diamond-pebbled polymer attachments and mirror-polished platinum hardware.",
-                    PreviewColorHex = "#E0DDD5",
+                    Description = "MW-style forged silver platinum metal paired with jet-black gloss-contour and charcoal diamond-pebbled polymer attachments and mirror-polished platinum hardware.",
+                    PreviewColorHex = "#DCE0E6",
                     PreviewAccentHex = "#101216",
                     ThumbnailPath = "textures/camos/platinum_mw4_thumb.png",
                     OriginalDetailStrength = 0.25f,
@@ -343,9 +343,9 @@ namespace MasteryCamo.Client
                     StudioReflection = 0.64f,
                     ProjectionMode = 0,
                     TriplanarScale = 4.40f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#E0DDD5", TexturePath = "textures/camos/platinum_mw4_primary.png", Tiling = 1.0f, Metallic = 0.97f, Smoothness = 0.85f },
+                    Layer1 = new CamoLayerConfig { ColorHex = "#DCE0E6", TexturePath = "textures/camos/platinum_mw4_primary.png", Tiling = 1.0f, Metallic = 0.97f, Smoothness = 0.85f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_mw4_secondary.png", Tiling = 1.0f, Metallic = 0.0f, Smoothness = 0.70f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#E4E2DB", Metallic = 0.98f, Smoothness = 0.88f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#E0E4EA", Metallic = 0.98f, Smoothness = 0.88f },
                     Mastery = new MasteryEffectConfig
                     {
                         Mode = 7,
@@ -355,7 +355,7 @@ namespace MasteryCamo.Client
                         DeepColorHex = "#111317",
                         MidColorHex = "#0B0C0F",
                         HighColorHex = "#2A2E36",
-                        FresnelColorHex = "#F5F3EC",
+                        FresnelColorHex = "#F0F4FA",
                         FresnelPower = 2.6f,
                         FresnelIntensity = 0.36f
                     }
@@ -461,7 +461,8 @@ namespace MasteryCamo.Client
                     OriginalGlossStrength = 0.65f,
                     StudioReflection = 0.45f,
                     ProjectionMode = 0,
-                    TriplanarScale = 0.82f,
+                    TriplanarScale = 2.05f,
+                    DefaultTextureRotationSteps = 1,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_primary.png", Tiling = 1.0f, Metallic = 0.92f, Smoothness = 0.85f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/damascus_secondary.png", Tiling = 1.25f, Metallic = 1.0f, Smoothness = 0.96f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#141822", Metallic = 0.86f, Smoothness = 0.62f },
@@ -491,7 +492,8 @@ namespace MasteryCamo.Client
                     OriginalGlossStrength = 0.25f,
                     StudioReflection = 0.65f,
                     ProjectionMode = 0,
-                    TriplanarScale = 2.6f,
+                    TriplanarScale = 7.80f,
+                    DefaultTextureRotationSteps = 1,
                     Layer1 = new CamoLayerConfig { ColorHex = "#14161D", TexturePath = "textures/camos/harmonic_breach_map.png", Tiling = 1.0f, Metallic = 0.96f, Smoothness = 0.96f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#101218", Metallic = 0.14f, Smoothness = 0.86f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.88f, Smoothness = 0.84f },
@@ -516,7 +518,7 @@ namespace MasteryCamo.Client
                     PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "tactical_two_tone",
                     Name = "Tactical Two-Tone",
-                    Category = CamoCategory.Military,
+                    Category = CamoCategory.Solid,
                     Description = "Flat dark earth receiver paired with ranger olive furniture.",
                     PreviewColorHex = "#8C7A5B",
                     PreviewAccentHex = "#4E5A40",
@@ -558,6 +560,8 @@ namespace MasteryCamo.Client
                 CreateSolidTestPreset("bot_test_guard", "Tier G: Boss Guard (Violet)", "Test camo for Boss Guards / Followers.", "#7C3CE8", "#5929AD"),
                 CreateSolidTestPreset("bot_test_boss", "Tier B: Boss (Rose)", "Test camo for Bosses.", "#FF3D8A", "#BD2A64")
             };
+
+            defaults.AddRange(BotCamoPresets.CreateAll(CurrentPresetSchemaVersion));
 
             foreach (var preset in defaults)
             {
@@ -688,20 +692,25 @@ namespace MasteryCamo.Client
             if (string.Equals(folderName, "Colors", StringComparison.OrdinalIgnoreCase))
                 return CamoCategory.Solid;
 
-            if (baseName.IndexOf("red_digital", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                string.Equals(folderName, "Modern Premium", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(folderName, "Animal", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(folderName, "Robot", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(folderName, "ChampionOfLight", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(folderName, "EFT Arena", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(folderName, "Custom", StringComparison.OrdinalIgnoreCase) ||
-                folderName.IndexOf("Special", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                folderName.IndexOf("Rare", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return CamoCategory.Special;
-            }
+            string token = $"{folderName} {baseName}";
+            if (token.IndexOf("spray", StringComparison.OrdinalIgnoreCase) >= 0)
+                return CamoCategory.Spray;
+            if (token.IndexOf("flora", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                token.IndexOf("woodland", StringComparison.OrdinalIgnoreCase) >= 0)
+                return CamoCategory.Flora;
+            if (token.IndexOf("digital", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                baseName.IndexOf("red_digital", StringComparison.OrdinalIgnoreCase) < 0)
+                return CamoCategory.Digital;
+            if (token.IndexOf("splinter", StringComparison.OrdinalIgnoreCase) >= 0)
+                return CamoCategory.Splinter;
+            if (token.IndexOf("stripes", StringComparison.OrdinalIgnoreCase) >= 0)
+                return CamoCategory.Stripes;
+            if (token.IndexOf("topo", StringComparison.OrdinalIgnoreCase) >= 0)
+                return CamoCategory.Topo;
+            if (token.IndexOf("tiger", StringComparison.OrdinalIgnoreCase) >= 0)
+                return CamoCategory.Tiger;
 
-            return CamoCategory.Military;
+            return CamoCategory.Special;
         }
 
         private static string NormalizeRelPath(string raw)

@@ -95,6 +95,7 @@ Material:
     - _FresnelPower: 2.6
     - _GlobalTextureRotation: 0
     - _GlobalTextureScale: 1
+    - _InRaid: 0
     - _Layer1EmissionIntensity: 0
     - _Layer1Metallic: 0.45
     - _Layer1Smoothness: 0.65

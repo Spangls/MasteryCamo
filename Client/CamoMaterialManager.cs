@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BepInEx.Logging;
+using Comfort.Common;
 using EFT;
 using EFT.AssetsManager;
 using EFT.InventoryLogic;
@@ -137,6 +138,9 @@ namespace MasteryCamo.Client
         private static readonly int SparkleIntensityId = Shader.PropertyToID("_SparkleIntensity");
         private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
         private static readonly int StudioReflectionId = Shader.PropertyToID("_StudioReflection");
+        private static readonly int InRaidId = Shader.PropertyToID("_InRaid");
+        private static readonly int RaidSkyGlobalId = Shader.PropertyToID("_MasteryRaidSky");
+        private static readonly int RaidSunDirGlobalId = Shader.PropertyToID("_MasteryRaidSunDir");
         private static bool _loggedTextureFormat;
 
         private static readonly int StickerCountId = Shader.PropertyToID("_StickerCount");
@@ -195,6 +199,12 @@ namespace MasteryCamo.Client
         private Texture2D _whiteFallbackTex;
         private float _raidReactiveLevel;
         private float _previewReactiveLevel;
+        private float _raidLightTimer;
+        private float _smoothedRaidBright = 0.5f;
+        private float _smoothedDaySky;
+        private Color _smoothedRaidSkyColor = Color.white;
+        private Vector3 _smoothedSunDir = new Vector3(0.42f, 0.68f, 0.58f);
+        private bool _loggedRaidLightDiag;
 
         public float PreviewReactiveLevel => _previewReactiveLevel;
 
@@ -719,7 +729,125 @@ namespace MasteryCamo.Client
             PushReactiveLevel(targetIsPreview: false, _raidReactiveLevel);
         }
 
+        public void SyncRaidLightingState()
+        {
+            PushFloatToLiveWeapons(targetIsPreview: false, InRaidId, IsActiveRaid() ? 1.0f : 0.0f);
+            UpdateRaidLightingGlobals(immediate: true, deltaTime: 0f);
+        }
+
+        public void TickRaidLighting(float deltaTime)
+        {
+            if (!IsActiveRaid())
+            {
+                _loggedRaidLightDiag = false;
+                _raidLightTimer = 0f;
+                return;
+            }
+
+            if (_loggedRaidLightDiag)
+            {
+                _raidLightTimer -= deltaTime;
+                if (_raidLightTimer > 0f)
+                    return;
+            }
+
+            _raidLightTimer = 0.15f;
+            UpdateRaidLightingGlobals(immediate: !_loggedRaidLightDiag, deltaTime: 0.15f);
+        }
+
+        private void UpdateRaidLightingGlobals(bool immediate, float deltaTime)
+        {
+            if (!IsActiveRaid())
+            {
+                _loggedRaidLightDiag = false;
+                return;
+            }
+
+            try
+            {
+                bool isIndoor = Singleton<GameWorld>.Instantiated &&
+                                Singleton<GameWorld>.Instance?.MainPlayer != null &&
+                                Singleton<GameWorld>.Instance.MainPlayer.Environment == EnvironmentType.Indoor;
+
+                float targetBright = 0.42f;
+                float targetDaySky = 0.0f;
+                Color targetSkyColor = new Color(0.88f, 0.90f, 0.94f);
+                Vector3 targetSunDir = new Vector3(0.42f, 0.68f, 0.58f);
+
+                bool hasTod = TOD_Sky.Instantiated && TOD_Sky.Instance != null;
+                if (hasTod)
+                {
+                    TOD_Sky sky = TOD_Sky.Instance;
+                    float dayT = Mathf.Clamp01(sky.LerpValue);
+                    Color amb = sky.AmbientColor;
+                    Color sunCol = sky.LightColor;
+                    float lightInt = Mathf.Clamp01(sky.LightIntensity);
+                    Vector3 dir = sky.LightDirection;
+                    if (dir.sqrMagnitude > 0.001f)
+                    {
+                        targetSunDir = dir.normalized;
+                        if (targetSunDir.y < 0.22f)
+                            targetSunDir.y = 0.22f;
+                        targetSunDir.Normalize();
+                    }
+
+                    Color rawSky = Color.Lerp(amb, Color.Lerp(amb, sunCol, 0.35f), lightInt);
+                    float rawMax = Mathf.Max(rawSky.r, Mathf.Max(rawSky.g, rawSky.b));
+                    targetSkyColor = rawMax > 0.02f
+                        ? new Color(rawSky.r / rawMax, rawSky.g / rawMax, rawSky.b / rawMax, 1f)
+                        : Color.white;
+
+                    float outdoorBright = Mathf.Lerp(0.04f, 0.92f, Mathf.Pow(dayT, 0.72f)) * Mathf.Lerp(0.78f, 1.0f, lightInt);
+                    float indoorBright = Mathf.Lerp(0.24f, 0.44f, dayT);
+                    targetBright = isIndoor ? indoorBright : outdoorBright;
+                    targetDaySky = isIndoor ? 0.0f : Mathf.SmoothStep(0.15f, 0.65f, dayT);
+                }
+                else
+                {
+                    Color amb = RenderSettings.ambientSkyColor;
+                    float ambLum = amb.r * 0.299f + amb.g * 0.587f + amb.b * 0.114f;
+                    targetBright = Mathf.Clamp(Mathf.Max(ambLum * 1.4f, 0.38f), 0.22f, 0.65f);
+                    targetDaySky = 0.0f;
+                }
+
+                float blend = immediate ? 1f : Mathf.Clamp01(deltaTime * 4.0f);
+                _smoothedRaidBright = Mathf.Lerp(_smoothedRaidBright, targetBright, blend);
+                _smoothedDaySky = Mathf.Lerp(_smoothedDaySky, targetDaySky, blend);
+                _smoothedRaidSkyColor = Color.Lerp(_smoothedRaidSkyColor, targetSkyColor, blend);
+                _smoothedSunDir = Vector3.Slerp(_smoothedSunDir, targetSunDir, blend);
+                if (_smoothedSunDir.sqrMagnitude > 0.001f)
+                    _smoothedSunDir.Normalize();
+
+                Shader.SetGlobalVector(RaidSkyGlobalId, new Vector4(_smoothedRaidSkyColor.r, _smoothedRaidSkyColor.g, _smoothedRaidSkyColor.b, _smoothedRaidBright));
+                Shader.SetGlobalVector(RaidSunDirGlobalId, new Vector4(_smoothedSunDir.x, _smoothedSunDir.y, _smoothedSunDir.z, _smoothedDaySky));
+
+                if (!_loggedRaidLightDiag)
+                {
+                    _loggedRaidLightDiag = true;
+                    _logger.LogInfo($"Raid lighting sync: tod={hasTod}, indoor={isIndoor}, bright={_smoothedRaidBright:F2}, daySky={_smoothedDaySky:F2}, skyHue=({_smoothedRaidSkyColor.r:F2},{_smoothedRaidSkyColor.g:F2},{_smoothedRaidSkyColor.b:F2})");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!_loggedRaidLightDiag)
+                {
+                    _loggedRaidLightDiag = true;
+                    _logger.LogWarning($"Failed to update raid lighting globals: {ex.Message}");
+                }
+            }
+        }
+
+        private static bool IsActiveRaid()
+        {
+            return Singleton<AbstractGame>.Instantiated && Singleton<AbstractGame>.Instance.InRaid;
+        }
+
         private void PushReactiveLevel(bool targetIsPreview, float level)
+        {
+            PushFloatToLiveWeapons(targetIsPreview, ReactiveLevelId, level);
+        }
+
+        private void PushFloatToLiveWeapons(bool targetIsPreview, int propertyId, float value)
         {
             if (_shaderProvider == null || !_shaderProvider.IsAvailable)
                 return;
@@ -745,7 +873,7 @@ namespace MasteryCamo.Client
                     {
                         Material mat = backup.OwnedInstances[i];
                         if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
-                            mat.SetFloat(ReactiveLevelId, level);
+                            mat.SetFloat(propertyId, value);
                     }
                 }
             }
@@ -1090,10 +1218,16 @@ namespace MasteryCamo.Client
             mat.SetFloat(FallbackLayerId, (float)(int)fallbackLayer);
             mat.SetFloat(ProjectionModeId, preset != null ? preset.ProjectionMode : 0f);
             mat.SetFloat(StudioReflectionId, preset != null ? Mathf.Clamp(preset.StudioReflection, 0f, 2.0f) : 0f);
+            bool activeRaidMat = !isPreview && IsActiveRaid();
+            mat.SetFloat(InRaidId, activeRaidMat ? 1.0f : 0.0f);
+            if (activeRaidMat && !_loggedRaidLightDiag)
+                UpdateRaidLightingGlobals(immediate: true, deltaTime: 0f);
             mat.SetFloat(UseWeaponSpaceId, useWeaponSpace ? 1.0f : 0.0f);
             mat.SetFloat(TriplanarScaleId, preset != null && preset.TriplanarScale > 0.05f ? preset.TriplanarScale : 4.0f);
             mat.SetFloat(GlobalTextureScaleId, textureScale);
-            mat.SetFloat(GlobalTextureRotationId, assignment != null ? (assignment.TextureRotationSteps & 3) : 0f);
+            int presetRot = preset != null ? (preset.DefaultTextureRotationSteps & 3) : 0;
+            int userRot = assignment != null ? (assignment.TextureRotationSteps & 3) : 0;
+            mat.SetFloat(GlobalTextureRotationId, (presetRot + userRot) & 3);
             float offX = assignment != null ? assignment.TextureOffsetX : 0f;
             float offY = assignment != null ? assignment.TextureOffsetY : 0f;
             mat.SetVector(GlobalTextureOffsetId, new Vector4(offX, offY, 0f, 0f));

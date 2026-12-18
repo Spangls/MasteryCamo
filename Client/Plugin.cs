@@ -134,17 +134,17 @@ namespace MasteryCamo.Client
 
             var pctRange = new AcceptableValueRange<int>(0, 100);
             ChanceScav = Config.Bind("BotCamos", "ChanceScav", 5, new ConfigDescription("Tier 0 (Scav) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier1 = Config.Bind("BotCamos", "ChancePmcTier1", 5, new ConfigDescription("Tier 1 (PMC lvl 1-14) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier2 = Config.Bind("BotCamos", "ChancePmcTier2", 5, new ConfigDescription("Tier 2 (PMC lvl 15-24) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier3 = Config.Bind("BotCamos", "ChancePmcTier3", 5, new ConfigDescription("Tier 3 (PMC lvl 25-34) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier4 = Config.Bind("BotCamos", "ChancePmcTier4", 5, new ConfigDescription("Tier 4 (PMC lvl 35-44) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier5 = Config.Bind("BotCamos", "ChancePmcTier5", 5, new ConfigDescription("Tier 5 (PMC lvl 45-54) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier6 = Config.Bind("BotCamos", "ChancePmcTier6", 5, new ConfigDescription("Tier 6 (PMC lvl 55-64) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier7 = Config.Bind("BotCamos", "ChancePmcTier7", 5, new ConfigDescription("Tier 7 (PMC lvl 65-74) weapon camo spawn chance (%).", pctRange));
-            ChancePmcTier8 = Config.Bind("BotCamos", "ChancePmcTier8", 5, new ConfigDescription("Tier 8 (PMC lvl 75+) weapon camo spawn chance (%).", pctRange));
-            ChanceRaider = Config.Bind("BotCamos", "ChanceRaider", 5, new ConfigDescription("Tier R (Raider/Rogue/Cultist) weapon camo spawn chance (%).", pctRange));
-            ChanceGuard = Config.Bind("BotCamos", "ChanceGuard", 5, new ConfigDescription("Tier G (Boss Guard) weapon camo spawn chance (%).", pctRange));
-            ChanceBoss = Config.Bind("BotCamos", "ChanceBoss", 5, new ConfigDescription("Tier B (Boss) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier1 = Config.Bind("BotCamos", "ChancePmcTier1", 12, new ConfigDescription("Tier 1 (PMC lvl 1-14) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier2 = Config.Bind("BotCamos", "ChancePmcTier2", 12, new ConfigDescription("Tier 2 (PMC lvl 15-24) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier3 = Config.Bind("BotCamos", "ChancePmcTier3", 12, new ConfigDescription("Tier 3 (PMC lvl 25-34) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier4 = Config.Bind("BotCamos", "ChancePmcTier4", 12, new ConfigDescription("Tier 4 (PMC lvl 35-44) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier5 = Config.Bind("BotCamos", "ChancePmcTier5", 12, new ConfigDescription("Tier 5 (PMC lvl 45-54) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier6 = Config.Bind("BotCamos", "ChancePmcTier6", 12, new ConfigDescription("Tier 6 (PMC lvl 55-64) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier7 = Config.Bind("BotCamos", "ChancePmcTier7", 12, new ConfigDescription("Tier 7 (PMC lvl 65-74) weapon camo spawn chance (%).", pctRange));
+            ChancePmcTier8 = Config.Bind("BotCamos", "ChancePmcTier8", 12, new ConfigDescription("Tier 8 (PMC lvl 75+) weapon camo spawn chance (%).", pctRange));
+            ChanceRaider = Config.Bind("BotCamos", "ChanceRaider", 25, new ConfigDescription("Tier R (Raider/Rogue/Cultist) weapon camo spawn chance (%).", pctRange));
+            ChanceGuard = Config.Bind("BotCamos", "ChanceGuard", 25, new ConfigDescription("Tier G (Boss Guard) weapon camo spawn chance (%).", pctRange));
+            ChanceBoss = Config.Bind("BotCamos", "ChanceBoss", 75, new ConfigDescription("Tier B (Boss) weapon camo spawn chance (%).", pctRange));
 
             Store = new CamoStore(PluginDir, Logger);
             Store.Load();
@@ -202,6 +202,7 @@ namespace MasteryCamo.Client
 
         private void Update()
         {
+            Materials?.TickRaidLighting(Time.deltaTime);
             if (Session != null && Session.IsOpen)
                 Session.RenderHoverHighlight();
         }

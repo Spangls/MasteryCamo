@@ -91,7 +91,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **BotCamos**
   - `EnableBotCamos` (`true` by default): enables tiered weapon camo assignment on AI bots at spawn (`Player.Init`).
   - `PersistLootedBotCamos` (`true` by default): saves camos on bot weapons carried out of raid when extracting alive.
-  - `ChanceScav`, `ChancePmcTier1`..`ChancePmcTier8`, `ChanceRaider`, `ChanceGuard`, `ChanceBoss` (`5` by default, range `0-100%`): per-tier weapon camo spawn chance sliders for Scavs, PMC level brackets (`1-14` up to `75+`), Raiders/Rogues/Cultists, Boss Guards, and Bosses.
+  - `ChanceScav`, `ChancePmcTier1`..`ChancePmcTier8`, `ChanceRaider`, `ChanceGuard`, `ChanceBoss` (defaults: `Scav: 5%`, `PMC T1-T8: 12%`, `Raider/Guard: 25%`, `Boss: 75%`, range `0-100%`): per-tier weapon camo spawn chance sliders for Scavs, PMC level brackets (`1-14` up to `75+`), Raiders/Rogues/Cultists, Boss Guards, and Bosses.
 - **Debug**
   - `EnablePresetEditor` (`false` by default): enables the live Preset Editor tab inside the customization window.
   - `ShowEditorTooltips` (`false` by default): shows detailed parameter tooltips when hovering over controls in the live Preset Editor.

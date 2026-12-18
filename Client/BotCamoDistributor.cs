@@ -27,7 +27,7 @@ namespace MasteryCamo.Client
 
     public sealed class BotTierConfigFile
     {
-        public int SchemaVersion { get; set; } = 1;
+        public int SchemaVersion { get; set; } = 2;
         public bool PaintOptics { get; set; } = true;
         public bool PaintMuzzles { get; set; } = true;
         public bool PaintMagazines { get; set; } = true;
@@ -39,20 +39,46 @@ namespace MasteryCamo.Client
 
     public sealed class BotCamoDistributor
     {
-        private static readonly (BotCamoTier Tier, string Key, string DefaultPresetId)[] TierDefinitions =
+        private const int CurrentSchemaVersion = 2;
+
+        private static readonly (BotCamoTier Tier, string Key, string[] DefaultPresetIds)[] TierDefinitions =
         {
-            (BotCamoTier.Scav, "scav", "bot_test_scav"),
-            (BotCamoTier.PmcT1, "pmc_t1", "bot_test_pmc_t1"),
-            (BotCamoTier.PmcT2, "pmc_t2", "bot_test_pmc_t2"),
-            (BotCamoTier.PmcT3, "pmc_t3", "bot_test_pmc_t3"),
-            (BotCamoTier.PmcT4, "pmc_t4", "bot_test_pmc_t4"),
-            (BotCamoTier.PmcT5, "pmc_t5", "bot_test_pmc_t5"),
-            (BotCamoTier.PmcT6, "pmc_t6", "bot_test_pmc_t6"),
-            (BotCamoTier.PmcT7, "pmc_t7", "bot_test_pmc_t7"),
-            (BotCamoTier.PmcT8, "pmc_t8", "bot_test_pmc_t8"),
-            (BotCamoTier.Raider, "raider", "bot_test_raider"),
-            (BotCamoTier.Guard, "guard", "bot_test_guard"),
-            (BotCamoTier.Boss, "boss", "bot_test_boss")
+            (BotCamoTier.Scav, "scav", new[] { "spray_khaki", "spray_desert", "spray_winter", "spray_urban" }),
+            (BotCamoTier.PmcT1, "pmc_t1", new[] { "flora_classic", "flora_desert", "flora_winter", "flora_cobalt" }),
+            (BotCamoTier.PmcT2, "pmc_t2", new[] { "digital_woodland", "digital_desert", "digital_urban", "digital_arctic" }),
+            (BotCamoTier.PmcT3, "pmc_t3", new[] { "splinter_nordic", "splinter_sand", "splinter_hazard", "splinter_glacier" }),
+            (BotCamoTier.PmcT4, "pmc_t4", new[] { "stripes_field", "stripes_dune", "stripes_ash", "stripes_volt" }),
+            (BotCamoTier.PmcT5, "pmc_t5", new[] { "topo_woodland", "topo_desert", "topo_frost", "topo_azure" }),
+            (BotCamoTier.PmcT6, "pmc_t6", new[] { "tiger_jungle", "tiger_desert", "tiger_urban", "tiger_cobalt" }),
+            (BotCamoTier.PmcT7, "pmc_t7", new[] { "hex_graphite_gold", "hex_arctic_cyan", "reptile_viper", "reptile_ash" }),
+            (BotCamoTier.PmcT8, "pmc_t8", new[] { "dragon_ember", "dragon_cerulean", "hex_graphite_gold", "hex_arctic_cyan" }),
+            (BotCamoTier.Raider, "raider", new[] { "digital_urban", "topo_woodland", "topo_frost", "tiger_urban", "hex_graphite_gold", "obsidian_matte" }),
+            (BotCamoTier.Guard, "guard", new[] { "stripes_field", "stripes_ash", "topo_woodland", "topo_desert", "reptile_viper", "reptile_ash" }),
+            (BotCamoTier.Boss, "boss", new[] { "gold_mastery", "platinum_mw4", "damascus_mw19", "harmonic_breach", "polyatomic_prism" })
+        };
+
+        private static readonly (string RoleKey, string[] PresetIds)[] DefaultRoleOverrides =
+        {
+            ("bossBully", new[] { "gold_mastery" }),
+            ("bossKolontay", new[] { "platinum_mw4" }),
+            ("bossKojaniy", new[] { "damascus_mw19" }),
+            ("bossBoar", new[] { "harmonic_breach" }),
+            ("bossBoarSniper", new[] { "harmonic_breach" }),
+            ("bossTagilla", new[] { "solar_nova" }),
+            ("bossTagillaAgro", new[] { "solar_nova" }),
+            ("infectedTagilla", new[] { "solar_nova" }),
+            ("bossKilla", new[] { "dark_matter" }),
+            ("bossKillaAgro", new[] { "dark_matter" }),
+            ("bossGluhar", new[] { "splinter_nordic", "splinter_sand", "splinter_glacier" }),
+            ("bossPartisan", new[] { "flora_classic" }),
+            ("bossSanitar", new[] { "hex_arctic_cyan" }),
+            ("gifter", new[] { "spray_winter" }),
+            ("bossKnight", Array.Empty<string>()),
+            ("followerBigPipe", Array.Empty<string>()),
+            ("followerBirdEye", Array.Empty<string>()),
+            ("bossZryachiy", Array.Empty<string>()),
+            ("peacefullZryachiyEvent", Array.Empty<string>()),
+            ("ravangeZryachiyEvent", Array.Empty<string>())
         };
 
         private static readonly HashSet<WildSpawnType> BossRoles = new HashSet<WildSpawnType>
@@ -185,14 +211,32 @@ namespace MasteryCamo.Client
                 _config.RoleOverrides = new Dictionary<string, List<string>>(_config.RoleOverrides, StringComparer.OrdinalIgnoreCase);
             }
 
+            bool upgradingSchema = _config.SchemaVersion < CurrentSchemaVersion;
             for (int i = 0; i < TierDefinitions.Length; i++)
             {
                 var def = TierDefinitions[i];
-                if (!_config.Tiers.ContainsKey(def.Key))
+                if (!_config.Tiers.TryGetValue(def.Key, out var existingList) ||
+                    (upgradingSchema && IsOnlyLegacyTestPresets(existingList)))
                 {
-                    _config.Tiers[def.Key] = new List<string> { def.DefaultPresetId };
+                    _config.Tiers[def.Key] = new List<string>(def.DefaultPresetIds);
                     dirty = true;
                 }
+            }
+
+            if (upgradingSchema)
+            {
+                for (int i = 0; i < DefaultRoleOverrides.Length; i++)
+                {
+                    var ov = DefaultRoleOverrides[i];
+                    if (!_config.RoleOverrides.ContainsKey(ov.RoleKey))
+                    {
+                        _config.RoleOverrides[ov.RoleKey] = new List<string>(ov.PresetIds);
+                        dirty = true;
+                    }
+                }
+
+                _config.SchemaVersion = CurrentSchemaVersion;
+                dirty = true;
             }
 
             if (dirty)
@@ -326,10 +370,7 @@ namespace MasteryCamo.Client
         {
             List<string> raw = null;
             string roleKey = role.ToString();
-            if (_config.RoleOverrides != null &&
-                _config.RoleOverrides.TryGetValue(roleKey, out var roleList) &&
-                roleList != null &&
-                roleList.Count > 0)
+            if (_config.RoleOverrides != null && _config.RoleOverrides.TryGetValue(roleKey, out var roleList))
             {
                 raw = roleList;
             }
@@ -353,6 +394,21 @@ namespace MasteryCamo.Client
             }
 
             return resolved;
+        }
+
+        private static bool IsOnlyLegacyTestPresets(List<string> list)
+        {
+            if (list == null || list.Count == 0)
+                return true;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                string id = list[i];
+                if (string.IsNullOrEmpty(id) || !id.StartsWith("bot_test_", StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+
+            return true;
         }
 
         private static string GetTierKey(BotCamoTier tier)

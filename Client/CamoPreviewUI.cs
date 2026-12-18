@@ -465,7 +465,9 @@ namespace MasteryCamo.Client
         {
             DrawCategoryRow(CamoCategory.All, CamoCategory.Mastery, CamoCategory.Unique, CamoCategory.Event);
             GUILayout.Space(2f);
-            DrawCategoryRow(CamoCategory.Military, CamoCategory.Special, CamoCategory.Solid);
+            DrawCategoryRow(CamoCategory.Spray, CamoCategory.Flora, CamoCategory.Digital, CamoCategory.Splinter, CamoCategory.Stripes);
+            GUILayout.Space(2f);
+            DrawCategoryRow(CamoCategory.Topo, CamoCategory.Tiger, CamoCategory.Special, CamoCategory.Solid);
 
             GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
@@ -1270,7 +1272,13 @@ namespace MasteryCamo.Client
                 case CamoCategory.Mastery: return "Mastery";
                 case CamoCategory.Unique: return "Unique";
                 case CamoCategory.Event: return "Event";
-                case CamoCategory.Military: return "Military";
+                case CamoCategory.Spray: return "Spray";
+                case CamoCategory.Flora: return "Flora";
+                case CamoCategory.Digital: return "Digital";
+                case CamoCategory.Splinter: return "Splinter";
+                case CamoCategory.Stripes: return "Stripes";
+                case CamoCategory.Topo: return "Topo";
+                case CamoCategory.Tiger: return "Tiger";
                 case CamoCategory.Special: return "Special";
                 case CamoCategory.Solid: return "Solid";
                 default: return cat.ToString();

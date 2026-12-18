@@ -73,6 +73,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _SparkleIntensity ("Starfield Sparkle", Range(0, 2)) = 0.45
         _ReactiveLevel ("Killstreak Reactive Level", Range(0, 2)) = 0
         _StudioReflection ("Studio Softbox Reflection", Range(0, 2)) = 0
+        _InRaid ("Active Raid Lighting Calibration (0=Preview/Hideout 1=Raid)", Range(0, 1)) = 0
 
         [Header(Weapon Stickers)]
         _StickerCount ("Active Sticker Count (0-8)", Float) = 0
@@ -112,6 +113,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             float3 localNormal;
             float4 localTangent;
             float3 localViewDir;
+            float3 worldNormal;
             float3 worldRefl;
             INTERNAL_DATA
         };
@@ -183,6 +185,9 @@ Shader "MasteryCamo/UberWeaponCamo"
         half _SparkleIntensity;
         half _ReactiveLevel;
         half _StudioReflection;
+        half _InRaid;
+        float4 _MasteryRaidSky;
+        float4 _MasteryRaidSunDir;
 
         half _StickerCount;
         UNITY_DECLARE_TEX2D(_StickerTex0);
@@ -435,6 +440,11 @@ Shader "MasteryCamo/UberWeaponCamo"
             float origLum = dot(origTex.rgb, float3(0.299, 0.587, 0.114));
             float detailAO = lerp(1.0, saturate(pow(max(origLum, 0.001), 0.45) * 1.15), _OriginalDetailStrength);
 
+            float raidEnvBright = saturate(_MasteryRaidSky.a);
+            float daySkyFactor = saturate(_MasteryRaidSunDir.w) * _InRaid;
+            half3 raidSkyHue = lerp(half3(1.0, 1.0, 1.0), clamp(_MasteryRaidSky.rgb, half3(0.78, 0.78, 0.78), half3(1.18, 1.18, 1.18)), 0.35);
+            float raidCavityAO = lerp(1.0, saturate(pow(max(origLum, 0.001), 0.45) * 1.15), lerp(0.58, 0.76, daySkyFactor));
+
             float3 localNormal = normalize(IN.localNormal);
             float3 localView = normalize(IN.localViewDir);
             float3 triW = ComputeTriplanarWeights(localNormal);
@@ -472,6 +482,12 @@ Shader "MasteryCamo/UberWeaponCamo"
             fixed3 customSpecColor = fixed3(0.0, 0.0, 0.0);
             float2 procBumpTS = float2(0.0, 0.0);
             float procBumpWeight = 0.0;
+            float mode7L1Mask = 0.0;
+            float mode7L2Mask = 0.0;
+            float mode7Patina = 0.0;
+            float mode7PatternMask = 0.0;
+            float mode7EdgeGroove = 0.0;
+            fixed3 mode7DarkAlbedo = fixed3(0.0, 0.0, 0.0);
 
             if (_MasteryMode > 0.5 && masteryMask > 0.001)
             {
@@ -748,31 +764,38 @@ Shader "MasteryCamo/UberWeaponCamo"
                     float brightWash = saturate(skyWash * 0.52 + keyHit * 0.72 + grazeWash * 0.38);
 
                     fixed3 platBase = _Layer1Color.rgb;
-                    fixed3 metalSpecCol = platBase * (1.0 + patina * 0.09 * (1.0 - brightWash * 0.78));
+                    float patinaStrength = lerp(0.09, 0.20, _InRaid);
+                    float washSuppress = lerp(0.78, 0.45, _InRaid);
+                    fixed3 metalSpecCol = platBase * (1.0 + patina * patinaStrength * (1.0 - brightWash * washSuppress));
                     metalSpecCol = lerp(metalSpecCol, _FresnelColor.rgb, saturate(fresnel * 0.25));
-                    float metalSmooth = clamp(paintSmooth + patina * 0.035, 0.72, 0.90);
+                    // Slightly calibrate specular peak in raid while keeping full metallic response and sharp light highlights.
+                    metalSpecCol *= lerp(1.0, 0.85, _InRaid);
+                    float previewMetalSmooth = clamp(paintSmooth + patina * 0.035, 0.72, 0.90);
+                    float raidMetalSmooth = clamp(paintSmooth * 0.91 + patina * 0.06, 0.68, 0.82);
+                    float metalSmooth = lerp(previewMetalSmooth, raidMetalSmooth, _InRaid);
 
                     // Branch B: All-Black Relief Polymer (L2) - slightly lighter charcoal pebbled valleys vs deeper jet-black dielectric gloss contours
                     float patternMask = smoothstep(0.14, 0.86, rawMask);
                     float edgeGroove = 4.0 * patternMask * (1.0 - patternMask);
 
-                    fixed3 valleyDarkAlbedo = _MasteryColorDeep.rgb * lerp(0.94, 1.02, microHeight);
-                    fixed3 ribbonDarkAlbedo = _MasteryColorMid.rgb;
+                    fixed3 valleyDarkAlbedo = _MasteryColorDeep.rgb * lerp(0.94, 1.02, microHeight) * lerp(1.0, 1.55, _InRaid);
+                    fixed3 ribbonDarkAlbedo = _MasteryColorMid.rgb * lerp(1.0, 1.25, _InRaid);
                     fixed3 darkAlbedo = lerp(valleyDarkAlbedo, ribbonDarkAlbedo, patternMask) * (1.0 - edgeGroove * 0.16);
 
                     float valleySmooth = lerp(0.24, 0.34, microHeight);
-                    float darkSmooth = lerp(valleySmooth, paintSmooth, patternMask);
+                    float ribbonSmooth = lerp(paintSmooth, max(paintSmooth, 0.78), _InRaid);
+                    float darkSmooth = lerp(valleySmooth, ribbonSmooth, patternMask);
 
-                    fixed3 valleyDarkSpec = unity_ColorSpaceDielectricSpec.rgb * lerp(0.14, 0.22, microHeight);
-                    fixed3 ribbonDarkSpec = lerp(unity_ColorSpaceDielectricSpec.rgb * 0.68, _MasteryColorHigh.rgb, saturate(paintMetallic));
+                    fixed3 valleyDarkSpec = unity_ColorSpaceDielectricSpec.rgb * lerp(lerp(0.14, 0.22, microHeight), lerp(0.24, 0.38, microHeight), _InRaid);
+                    fixed3 ribbonDarkSpec = lerp(unity_ColorSpaceDielectricSpec.rgb * lerp(0.68, 1.05, _InRaid), _MasteryColorHigh.rgb, saturate(paintMetallic));
                     fixed3 darkSpecCol = lerp(valleyDarkSpec, ribbonDarkSpec, patternMask) * (1.0 - edgeGroove * 0.14);
 
                     fixed3 mode7Albedo = lerp(darkAlbedo, metalSpecCol, metalBranch);
                     float mode7Smooth = lerp(darkSmooth, metalSmooth, metalBranch);
                     float mode7Metal = lerp(0.0, paintMetallic, metalBranch);
-                    fixed3 mode7Spec = lerp(darkSpecCol, metalSpecCol * detailAO, metalBranch);
+                    fixed3 mode7Spec = lerp(darkSpecCol, metalSpecCol * lerp(detailAO, raidCavityAO, _InRaid * 0.75), metalBranch);
                     float mode7CustomMetal = lerp(0.0, paintMetallic, metalBranch);
-                    float2 mode7Bump = bumpTS * lerp(0.68, 0.14, metalBranch);
+                    float2 mode7Bump = bumpTS * lerp(lerp(0.68, 0.82, _InRaid), lerp(0.14, 0.26, _InRaid), metalBranch);
 
                     paintAlbedo = lerp(paintAlbedo, mode7Albedo, masteryMask);
                     paintMetallic = lerp(paintMetallic, mode7Metal, masteryMask);
@@ -782,10 +805,18 @@ Shader "MasteryCamo/UberWeaponCamo"
                     customSpecColor = mode7Spec;
                     procBumpTS = mode7Bump;
                     procBumpWeight = masteryMask;
+
+                    mode7L1Mask = masteryMask * metalBranch;
+                    mode7L2Mask = masteryMask * (1.0 - metalBranch);
+                    mode7Patina = patina;
+                    mode7PatternMask = patternMask;
+                    mode7EdgeGroove = edgeGroove;
+                    mode7DarkAlbedo = darkAlbedo;
                 }
             }
 
-            fixed3 finalPaintedAlbedo = paintAlbedo * detailAO;
+            float effectiveDetailAO = lerp(detailAO, max(detailAO, 0.88), mode7L2Mask * _InRaid);
+            fixed3 finalPaintedAlbedo = paintAlbedo * effectiveDetailAO;
             float preservedGloss = paintSmooth * (0.45 + origTex.a * 0.85);
             float metallicGlossOverride = saturate((paintMetallic - 0.75) * 4.0) * masteryMask;
             float effectiveGlossKeep = _OriginalGlossStrength * lerp(1.0, 0.10, metallicGlossOverride);
@@ -799,6 +830,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
             float highMetalKeep = max(mode3MetalSignal, saturate((finalMetallic - 0.80) * 5.0) * effectivePaintWeight);
             float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), highMetalKeep);
+            normalKeep = lerp(normalKeep, 1.0, mode7L1Mask * _InRaid * 0.75);
             o.Normal = normalize(float3(origNormal.xy * normalKeep + procBumpTS * procBumpWeight * effectivePaintWeight, max(origNormal.z, 0.001)));
 
             float preSmoothSat = saturate(finalSmoothness);
@@ -808,7 +840,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             fixed3 preBaseSpec = lerp(preDielectricSpec, finalAlbedo, preMetalSat);
             fixed3 preSpecColor = lerp(preBaseSpec, customSpecColor, customSpecWeight * effectivePaintWeight);
 
-            float envStrength = saturate(_StudioReflection * 0.22);
+            float envStrength = saturate(_StudioReflection * 0.22) * (1.0 - _InRaid);
             if (envStrength > 0.001)
             {
                 float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
@@ -838,6 +870,48 @@ Shader "MasteryCamo/UberWeaponCamo"
                 // Soft shoulder compression keeps 0.9/0.9 metals rich & saturated without blowing out to white.
                 fixed3 compressedEnv = rawEnv / (fixed3(1.0, 1.0, 1.0) + rawEnv * 1.60);
                 finalEmission = min(finalEmission + compressedEnv, fixed3(3.2, 3.2, 3.2));
+            }
+
+            float raidEnvWeight = saturate(_StudioReflection * 0.95) * _InRaid;
+            float raidReflector = smoothstep(0.35, 0.75, max(preMetalSat, customMetalMask * effectivePaintWeight));
+            if (raidEnvWeight * raidReflector * raidEnvBright > 0.001)
+            {
+                float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
+                float3 sunDir = (dot(_MasteryRaidSunDir.xyz, _MasteryRaidSunDir.xyz) > 0.01)
+                    ? normalize(_MasteryRaidSunDir.xyz)
+                    : normalize(float3(0.42, 0.68, 0.58));
+                float3 fillDir = normalize(float3(-sunDir.x, 0.45, -sunDir.z));
+
+                float skyT = smoothstep(-0.22, 0.55, envRefl.y);
+                float horizonBand = exp(-abs(envRefl.y - 0.05) * 6.5);
+                float upperBand = exp(-abs(envRefl.y - 0.38) * 4.5);
+                float keyLobe = pow(saturate(dot(envRefl, sunDir)), 8.0) * 0.85;
+                float fillLobe = pow(saturate(dot(envRefl, fillDir)), 6.0) * 0.35;
+                float grazeEdge = pow(1.0 - ndotv, 2.8) * 0.38;
+
+                float sharpLuma = lerp(0.06, 0.52, skyT) + horizonBand * 0.48 + upperBand * 0.22 + keyLobe + fillLobe + grazeEdge;
+                float blurLuma = lerp(0.18, 0.48, envRefl.y * 0.5 + 0.5) + grazeEdge * 0.40;
+                float envLuma = lerp(blurLuma, sharpLuma, preSmoothSat * preSmoothSat);
+                envLuma *= (1.0 + mode7Patina * 0.24 * mode7L1Mask);
+
+                float roughDamp = lerp(0.50, 1.0, preSmoothSat);
+                fixed3 rawRaidEnv = (raidSkyHue * envLuma) * preSpecColor * (roughDamp * raidEnvBright * raidEnvWeight * raidReflector);
+                fixed3 compRaidEnv = rawRaidEnv / (fixed3(1.0, 1.0, 1.0) + rawRaidEnv * 0.90);
+                finalEmission = min(finalEmission + compRaidEnv, fixed3(3.2, 3.2, 3.2));
+            }
+
+            float l2RaidWeight = mode7L2Mask * effectivePaintWeight * _InRaid * raidEnvBright;
+            if (l2RaidWeight > 0.001)
+            {
+                float3 wNorm = normalize(WorldNormalVector(IN, o.Normal));
+                float upFactor = saturate(wNorm.y * 0.5 + 0.5);
+                float shAmt = min(raidEnvBright, 0.65);
+                half3 shFill = raidSkyHue * (shAmt * lerp(0.35, 0.85, upFactor));
+                half3 shSky = raidSkyHue * shAmt;
+                float grazingL2 = pow(1.0 - ndotv, 2.6);
+                fixed3 l2AmbientLift = mode7DarkAlbedo * shFill * 0.40
+                                     + shSky * (mode7PatternMask * (0.012 + 0.042 * grazingL2) + mode7EdgeGroove * 0.006) * (1.0 - mode7EdgeGroove * 0.25);
+                finalEmission = min(finalEmission + l2AmbientLift * (mode7L2Mask * effectivePaintWeight * _InRaid), fixed3(3.2, 3.2, 3.2));
             }
 
             if (_StickerCount > 0.5)
@@ -910,7 +984,16 @@ Shader "MasteryCamo/UberWeaponCamo"
             o.Specular = specColor;
             o.Smoothness = smoothSat;
             o.Emission = finalEmission;
-            o.Occlusion = 1.0;
+
+            float mode7L1Weight = mode7L1Mask * effectivePaintWeight;
+            float generalRaidOcc = lerp(1.0, detailAO, 0.55) * lerp(1.0, lerp(0.62, 0.36, daySkyFactor), saturate((metalSat - 0.70) * 3.3));
+            float mode7L1OccMin = lerp(0.45, 0.24, daySkyFactor);
+            float mode7L1OccMax = lerp(0.68, 0.44, daySkyFactor);
+            float mode7L1RaidOcc = clamp(lerp(mode7L1OccMin, mode7L1OccMax, raidCavityAO) * (1.0 + mode7Patina * lerp(0.16, 0.24, daySkyFactor)), 0.20, 0.78);
+            float raidOcc = lerp(generalRaidOcc, mode7L1RaidOcc, mode7L1Weight);
+            raidOcc = lerp(raidOcc, 1.0, mode7L2Mask * effectivePaintWeight);
+            o.Occlusion = lerp(1.0, raidOcc, _InRaid);
+
             o.Alpha = 1.0;
         }
         ENDCG

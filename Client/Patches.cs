@@ -562,6 +562,7 @@ namespace MasteryCamo.Client
         private static void Postfix()
         {
             Plugin.Instance?.Killstreaks?.ResetRaid();
+            Plugin.Instance?.Materials?.SyncRaidLightingState();
         }
     }
 
