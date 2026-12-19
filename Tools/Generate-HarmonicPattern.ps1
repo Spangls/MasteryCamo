@@ -1,15 +1,22 @@
 param(
-    [int]$MapSize = 1024,
-    [int]$ThumbSize = 256,
+    [string]$SourcePath = (Join-Path $PSScriptRoot 'harmonic_break_source.png'),
+    [int]$TileRepeats = 4,
+    [int]$MapSize = 4096,
+    [int]$ThumbSize = 512,
     [string]$OutDir = (Join-Path $PSScriptRoot '..\Assets\SampleCamos')
 )
 
 $ErrorActionPreference = 'Stop'
+$resolvedSource = [System.IO.Path]::GetFullPath($SourcePath)
+if (-not (Test-Path -LiteralPath $resolvedSource)) {
+    throw "Source pattern not found: $resolvedSource"
+}
 $resolvedOutDir = [System.IO.Path]::GetFullPath($OutDir)
 New-Item -ItemType Directory -Force -Path $resolvedOutDir | Out-Null
 
 Add-Type -ReferencedAssemblies 'System.Drawing' -TypeDefinition @'
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -17,14 +24,6 @@ using System.Threading.Tasks;
 
 public static class HarmonicPatternGenerator
 {
-    private const int MegaBands = 4;
-    private const int BandHeight = 256;
-    private const int DiagHeight = 112;
-    private const int BlockHeight = 144; // BandHeight - DiagHeight
-    private const int Cols = 32;
-    private const int SubRows = 4;
-    private const int RibbonPitch = 32; // 1024 / 32 = 32 ribbons
-
     private static double Clamp01(double x) { return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x); }
     private static double Lerp(double a, double b, double t) { return a + (b - a) * t; }
 
@@ -61,313 +60,324 @@ public static class HarmonicPatternGenerator
         return (HashUint(segId, channelSeed, 71, 911) & 0x00FFFFFFu) / 16777215.0;
     }
 
-    private sealed class MosaicLayout
+    private static double SampleBilinearWrapped(double[] field, int w, int h, double sx, double sy)
     {
-        public readonly int[,,] BlockSegIds = new int[MegaBands, Cols, SubRows];
-        public readonly int[,] DiagCuts = new int[MegaBands, Cols];
-        public readonly int[,] DiagCut2 = new int[MegaBands, Cols];
-        public readonly int[,] DiagShifts = new int[MegaBands, Cols];
+        double fx = ((sx % w) + w) % w;
+        double fy = ((sy % h) + h) % h;
+        int x0 = (int)Math.Floor(fx);
+        int y0 = (int)Math.Floor(fy);
+        int x1 = (x0 + 1) % w;
+        int y1 = (y0 + 1) % h;
+        double tx = fx - x0;
+        double ty = fy - y0;
 
-        public MosaicLayout()
-        {
-            int nextId = 1000;
+        double v00 = field[y0 * w + x0];
+        double v10 = field[y0 * w + x1];
+        double v01 = field[y1 * w + x0];
+        double v11 = field[y1 * w + x1];
 
-            for (int band = 0; band < MegaBands; band++)
-            {
-                // Diagonal band parameters (32 seamless diagonal ribbons per mega-band)
-                for (int c = 0; c < Cols; c++)
-                {
-                    uint r0 = HashUint(band, c, 1, 401);
-                    uint r1 = HashUint(band, c, 2, 709);
-                    DiagCuts[band, c] = 36 + (int)(r0 % 38);
-                    DiagCut2[band, c] = ((r0 & 3) == 0) ? (DiagCuts[band, c] + 34) : 999;
-                    DiagShifts[band, c] = ((r1 % 5) == 0) ? 1 : 0;
-                }
-
-                // Interlocking polyomino grid (Cols x SubRows, wrapping around col 0..Cols-1)
-                int[,] grid = new int[Cols, SubRows];
-                for (int c = 0; c < Cols; c++)
-                {
-                    for (int r = 0; r < SubRows; r++)
-                    {
-                        if (grid[c, r] != 0)
-                            continue;
-
-                        uint roll = HashUint(band, c, r, 1337) % 10;
-                        int segId = nextId++;
-
-                        if (roll < 3 && TryPlaceDogleg(grid, c, r, segId, (roll & 1) == 0))
-                            continue;
-                        if (roll < 7 && TryPlaceElbow(grid, c, r, segId, (int)(roll % 4)))
-                            continue;
-                        if (TryPlaceBar(grid, c, r, segId, (roll & 1) == 0))
-                            continue;
-
-                        grid[c, r] = segId;
-                    }
-                }
-
-                // Merge any remaining 1x1 cells into a neighbor so all segments are elongated or multi-cornered
-                for (int c = 0; c < Cols; c++)
-                {
-                    for (int r = 0; r < SubRows; r++)
-                    {
-                        if (CountCells(grid, c, r) > 1)
-                            continue;
-
-                        int nc = (c + 1) % Cols;
-                        if (grid[nc, r] != grid[c, r])
-                            grid[c, r] = grid[nc, r];
-                        else if (r + 1 < SubRows && grid[c, r + 1] != grid[c, r])
-                            grid[c, r] = grid[c, r + 1];
-                        else if (r - 1 >= 0 && grid[c, r - 1] != grid[c, r])
-                            grid[c, r] = grid[c, r - 1];
-                    }
-                }
-
-                for (int c = 0; c < Cols; c++)
-                    for (int r = 0; r < SubRows; r++)
-                        BlockSegIds[band, c, r] = grid[c, r];
-            }
-        }
-
-        private static bool IsFree(int[,] grid, int c, int r)
-        {
-            if (r < 0 || r >= SubRows) return false;
-            int wc = ((c % Cols) + Cols) % Cols;
-            return grid[wc, r] == 0;
-        }
-
-        private static void SetCell(int[,] grid, int c, int r, int id)
-        {
-            int wc = ((c % Cols) + Cols) % Cols;
-            grid[wc, r] = id;
-        }
-
-        private static bool TryPlaceDogleg(int[,] grid, int c, int r, int id, bool stepDown)
-        {
-            // 4-cell Z / stepped 6-corner polygon
-            int dir = stepDown ? 1 : -1;
-            if (IsFree(grid, c, r) && IsFree(grid, c + 1, r) && IsFree(grid, c + 1, r + dir) && IsFree(grid, c + 2, r + dir))
-            {
-                SetCell(grid, c, r, id);
-                SetCell(grid, c + 1, r, id);
-                SetCell(grid, c + 1, r + dir, id);
-                SetCell(grid, c + 2, r + dir, id);
-                return true;
-            }
-            if (IsFree(grid, c, r) && IsFree(grid, c, r + 1) && IsFree(grid, c + 1, r + 1) && IsFree(grid, c + 1, r + 2))
-            {
-                SetCell(grid, c, r, id);
-                SetCell(grid, c, r + 1, id);
-                SetCell(grid, c + 1, r + 1, id);
-                SetCell(grid, c + 1, r + 2, id);
-                return true;
-            }
-            return false;
-        }
-
-        private static bool TryPlaceElbow(int[,] grid, int c, int r, int id, int variant)
-        {
-            // 3-cell or 4-cell L-shaped elbow
-            int dr = (variant % 2 == 0) ? 1 : -1;
-            int dc = (variant < 2) ? 1 : -1;
-            if (IsFree(grid, c, r) && IsFree(grid, c + dc, r) && IsFree(grid, c + dc, r + dr))
-            {
-                SetCell(grid, c, r, id);
-                SetCell(grid, c + dc, r, id);
-                SetCell(grid, c + dc, r + dr, id);
-                if (IsFree(grid, c + dc * 2, r + dr))
-                    SetCell(grid, c + dc * 2, r + dr, id);
-                return true;
-            }
-            if (IsFree(grid, c, r) && IsFree(grid, c, r + 1) && IsFree(grid, c + 1, r))
-            {
-                SetCell(grid, c, r, id);
-                SetCell(grid, c, r + 1, id);
-                SetCell(grid, c + 1, r, id);
-                return true;
-            }
-            return false;
-        }
-
-        private static bool TryPlaceBar(int[,] grid, int c, int r, int id, bool horizontal)
-        {
-            if (horizontal)
-            {
-                if (IsFree(grid, c, r) && IsFree(grid, c + 1, r))
-                {
-                    SetCell(grid, c, r, id);
-                    SetCell(grid, c + 1, r, id);
-                    if (IsFree(grid, c + 2, r))
-                        SetCell(grid, c + 2, r, id);
-                    return true;
-                }
-            }
-            else
-            {
-                if (IsFree(grid, c, r) && IsFree(grid, c, r + 1))
-                {
-                    SetCell(grid, c, r, id);
-                    SetCell(grid, c, r + 1, id);
-                    if (IsFree(grid, c, r + 2))
-                        SetCell(grid, c, r + 2, id);
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private static int CountCells(int[,] grid, int c, int r)
-        {
-            int target = grid[c, r];
-            int count = 0;
-            for (int dc = -2; dc <= 2; dc++)
-            {
-                int wc = ((c + dc) % Cols + Cols) % Cols;
-                for (int nr = Math.Max(0, r - 2); nr <= Math.Min(SubRows - 1, r + 2); nr++)
-                {
-                    if (grid[wc, nr] == target) count++;
-                }
-            }
-            return count;
-        }
-
-        public int SampleSegmentId(double px, double py)
-        {
-            double wx = ((px % 1024.0) + 1024.0) % 1024.0;
-            double wy = ((py % 1024.0) + 1024.0) % 1024.0;
-
-            int band = (int)(wy / BandHeight) % MegaBands;
-            double yLocal = wy - band * BandHeight;
-
-            if (yLocal < DiagHeight)
-            {
-                // Sleek 45-degree diagonal ribbons with staggered cuts & stepped elbows
-                double diagU = wx + yLocal;
-                int col = ((int)Math.Floor(diagU / RibbonPitch) % Cols + Cols) % Cols;
-                int slice = 0;
-                if (yLocal >= DiagCut2[band, col])
-                    slice = 2;
-                else if (yLocal >= DiagCuts[band, col])
-                    slice = 1;
-
-                // Optional stepped bend into adjacent column on lower slice to create angled L-doglegs
-                if (slice == 1 && DiagShifts[band, col] == 1 && yLocal > DiagCuts[band, col] + 18.0)
-                {
-                    col = (col + 1) % Cols;
-                }
-
-                return 50000 + band * 200 + col * 4 + slice;
-            }
-            else
-            {
-                // Interlocking L-shapes, 6-corner Z-doglegs, and elongated bars
-                double yBlock = yLocal - DiagHeight;
-                int subRow = Math.Min(SubRows - 1, Math.Max(0, (int)(yBlock * SubRows / BlockHeight)));
-                int col = ((int)(wx * Cols / 1024.0) % Cols + Cols) % Cols;
-                return BlockSegIds[band, col, subRow];
-            }
-        }
+        return Lerp(Lerp(v00, v10, tx), Lerp(v01, v11, tx), ty);
     }
 
-    public static void Generate(int mapSize, int thumbSize, string mapPath, string thumbPath)
+    public static void Generate(string sourcePath, int tileRepeats, int mapSize, int thumbSize, string mapPath, string thumbPath)
     {
-        var layout = new MosaicLayout();
+        var swTimer = Stopwatch.StartNew();
+        int sw, sh;
+        double[] normLum;
+
+        using (var srcBmp = new Bitmap(sourcePath))
+        {
+            sw = srcBmp.Width;
+            sh = srcBmp.Height;
+            var rect = new Rectangle(0, 0, sw, sh);
+            using (var argbBmp = new Bitmap(sw, sh, PixelFormat.Format32bppArgb))
+            {
+                using (var g = Graphics.FromImage(argbBmp))
+                    g.DrawImage(srcBmp, rect);
+
+                BitmapData data = argbBmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                byte[] raw = new byte[sw * sh * 4];
+                try
+                {
+                    Marshal.Copy(data.Scan0, raw, 0, raw.Length);
+                }
+                finally
+                {
+                    argbBmp.UnlockBits(data);
+                }
+
+                normLum = new double[sw * sh];
+                double peakLum = 0.0;
+                for (int i = 0; i < sw * sh; i++)
+                {
+                    double b = raw[i * 4 + 0] / 255.0;
+                    double gVal = raw[i * 4 + 1] / 255.0;
+                    double r = raw[i * 4 + 2] / 255.0;
+                    double lum = r * 0.299 + gVal * 0.587 + b * 0.114;
+                    normLum[i] = lum;
+                    if (lum > peakLum) peakLum = lum;
+                }
+
+                double invPeak = 1.0 / Math.Max(peakLum, 0.5);
+                for (int i = 0; i < sw * sh; i++)
+                    normLum[i] = Clamp01(normLum[i] * invPeak);
+            }
+        }
+
+        // Thin source 3px line to crisp ~2.1px anti-aliased hairline while keeping diagonal connectivity intact
+        byte[] borderTile = new byte[sw * sh];
+        Parallel.For(0, sh, y =>
+        {
+            int ym = (y - 1 + sh) % sh;
+            int yp = (y + 1) % sh;
+            int rowOff = y * sw;
+            for (int x = 0; x < sw; x++)
+            {
+                int xm = (x - 1 + sw) % sw;
+                int xp = (x + 1) % sw;
+                double c = normLum[rowOff + x];
+                double m4 = Math.Min(Math.Min(normLum[rowOff + xm], normLum[rowOff + xp]),
+                                     Math.Min(normLum[ym * sw + x], normLum[yp * sw + x]));
+                double thin = 0.55 * m4 + 0.45 * c;
+                borderTile[rowOff + x] = ToByte(SmoothStep(0.18, 0.85, thin));
+            }
+        });
+
+        // Tile mask into full mapSize x mapSize grid (1:1 native copy when sw*tileRepeats == mapSize)
+        int total = mapSize * mapSize;
+        byte[] tiledBorder = new byte[total];
+        byte[] tiledLum = new byte[total];
+        bool exactNative = (sw * tileRepeats == mapSize) && (sh * tileRepeats == mapSize);
+
+        if (exactNative)
+        {
+            Parallel.For(0, mapSize, y =>
+            {
+                int sy = y % sh;
+                int srcRow = sy * sw;
+                int dstRow = y * mapSize;
+                for (int tx = 0; tx < tileRepeats; tx++)
+                {
+                    int dstOff = dstRow + tx * sw;
+                    Buffer.BlockCopy(borderTile, srcRow, tiledBorder, dstOff, sw);
+                    for (int x = 0; x < sw; x++)
+                        tiledLum[dstOff + x] = ToByte(normLum[srcRow + x]);
+                }
+            });
+        }
+        else
+        {
+            double sFactorX = (double)(sw * tileRepeats) / mapSize;
+            double sFactorY = (double)(sh * tileRepeats) / mapSize;
+            Parallel.For(0, mapSize, y =>
+            {
+                double sy = (y + 0.5) * sFactorY - 0.5;
+                int dstRow = y * mapSize;
+                for (int x = 0; x < mapSize; x++)
+                {
+                    double sx = (x + 0.5) * sFactorX - 0.5;
+                    double l = SampleBilinearWrapped(normLum, sw, sh, sx, sy);
+                    tiledLum[dstRow + x] = ToByte(l);
+                    tiledBorder[dstRow + x] = ToByte(SmoothStep(0.28, 0.82, l));
+                }
+            });
+        }
+
+        // Fast flat-array toroidal 4-connected flood-fill across entire 4K tiled map
+        int[] segIds = new int[total];
+        int[] queue = new int[total];
+        int nextSegId = 1;
+        const byte InteriorThresh = 64; // <= ~0.25 normalized luminance
+
+        for (int i = 0; i < total; i++)
+        {
+            if (segIds[i] != 0 || tiledLum[i] > InteriorThresh)
+                continue;
+
+            int id = nextSegId++;
+            segIds[i] = id;
+            int qHead = 0;
+            int qTail = 0;
+            queue[qTail++] = i;
+
+            while (qHead < qTail)
+            {
+                int cur = queue[qHead++];
+                int cy = cur / mapSize;
+                int cx = cur - cy * mapSize;
+
+                int nx = cx + 1; if (nx == mapSize) nx = 0;
+                int nIdx = cy * mapSize + nx;
+                if (segIds[nIdx] == 0 && tiledLum[nIdx] <= InteriorThresh) { segIds[nIdx] = id; queue[qTail++] = nIdx; }
+
+                nx = cx - 1; if (nx < 0) nx = mapSize - 1;
+                nIdx = cy * mapSize + nx;
+                if (segIds[nIdx] == 0 && tiledLum[nIdx] <= InteriorThresh) { segIds[nIdx] = id; queue[qTail++] = nIdx; }
+
+                int ny = cy + 1; if (ny == mapSize) ny = 0;
+                nIdx = ny * mapSize + cx;
+                if (segIds[nIdx] == 0 && tiledLum[nIdx] <= InteriorThresh) { segIds[nIdx] = id; queue[qTail++] = nIdx; }
+
+                ny = cy - 1; if (ny < 0) ny = mapSize - 1;
+                nIdx = ny * mapSize + cx;
+                if (segIds[nIdx] == 0 && tiledLum[nIdx] <= InteriorThresh) { segIds[nIdx] = id; queue[qTail++] = nIdx; }
+            }
+        }
+        int polygonCount = nextSegId - 1;
+
+        // Multi-source toroidal BFS to fill wall pixels with nearest interior polygon segId
+        int qH = 0;
+        int qT = 0;
+        for (int i = 0; i < total; i++)
+        {
+            if (segIds[i] != 0)
+                queue[qT++] = i;
+        }
+        while (qH < qT)
+        {
+            int cur = queue[qH++];
+            int curId = segIds[cur];
+            int cy = cur / mapSize;
+            int cx = cur - cy * mapSize;
+
+            int nx = cx + 1; if (nx == mapSize) nx = 0;
+            int nIdx = cy * mapSize + nx;
+            if (segIds[nIdx] == 0) { segIds[nIdx] = curId; queue[qT++] = nIdx; }
+
+            nx = cx - 1; if (nx < 0) nx = mapSize - 1;
+            nIdx = cy * mapSize + nx;
+            if (segIds[nIdx] == 0) { segIds[nIdx] = curId; queue[qT++] = nIdx; }
+
+            int ny = cy + 1; if (ny == mapSize) ny = 0;
+            nIdx = ny * mapSize + cx;
+            if (segIds[nIdx] == 0) { segIds[nIdx] = curId; queue[qT++] = nIdx; }
+
+            ny = cy - 1; if (ny < 0) ny = mapSize - 1;
+            nIdx = ny * mapSize + cx;
+            if (segIds[nIdx] == 0) { segIds[nIdx] = curId; queue[qT++] = nIdx; }
+        }
+
+        // Capped (<= 12 steps) multi-source toroidal BFS from wall pixels for smooth bevel distance
+        byte[] distToWall = new byte[total];
+        for (int i = 0; i < total; i++) distToWall[i] = 255;
+        const byte WallThresh = 97; // > ~0.38 normalized luminance
+        const byte MaxDist = 12;
+
+        qH = 0;
+        qT = 0;
+        for (int i = 0; i < total; i++)
+        {
+            if (tiledLum[i] > WallThresh)
+            {
+                distToWall[i] = 0;
+                queue[qT++] = i;
+            }
+        }
+        while (qH < qT)
+        {
+            int cur = queue[qH++];
+            byte nextDist = (byte)(distToWall[cur] + 1);
+            if (nextDist > MaxDist)
+                continue;
+
+            int cy = cur / mapSize;
+            int cx = cur - cy * mapSize;
+
+            int nx = cx + 1; if (nx == mapSize) nx = 0;
+            int nIdx = cy * mapSize + nx;
+            if (distToWall[nIdx] == 255) { distToWall[nIdx] = nextDist; queue[qT++] = nIdx; }
+
+            nx = cx - 1; if (nx < 0) nx = mapSize - 1;
+            nIdx = cy * mapSize + nx;
+            if (distToWall[nIdx] == 255) { distToWall[nIdx] = nextDist; queue[qT++] = nIdx; }
+
+            int ny = cy + 1; if (ny == mapSize) ny = 0;
+            nIdx = ny * mapSize + cx;
+            if (distToWall[nIdx] == 255) { distToWall[nIdx] = nextDist; queue[qT++] = nIdx; }
+
+            ny = cy - 1; if (ny < 0) ny = mapSize - 1;
+            nIdx = ny * mapSize + cx;
+            if (distToWall[nIdx] == 255) { distToWall[nIdx] = nextDist; queue[qT++] = nIdx; }
+        }
+
+        // Write 4096x4096 BGRA data map (B=borderMask, G=segShade, R=segJitter, A=bevel)
         int mapStride = mapSize * 4;
         byte[] mapBytes = new byte[mapSize * mapStride];
-
-        // 8-direction border probe offsets for razor-crisp ~3px anti-aliased borders
-        double[] dirX = { 1, -1, 0, 0, 0.7071, -0.7071, 0.7071, -0.7071 };
-        double[] dirY = { 0, 0, 1, -1, 0.7071, 0.7071, -0.7071, -0.7071 };
 
         Parallel.For(0, mapSize, y =>
         {
             int rowOff = y * mapStride;
+            int idxBase = y * mapSize;
             for (int x = 0; x < mapSize; x++)
             {
-                double px = x + 0.5;
-                double py = y + 0.5;
-                int segId = layout.SampleSegmentId(px, py);
+                int pIdx = idxBase + x;
+                int segId = segIds[pIdx];
+                double dWall = distToWall[pIdx] == 255 ? MaxDist : distToWall[pIdx];
+                double bevel = Clamp01(0.42 + 0.58 * SmoothStep(0.6, 8.0, dWall) * (0.76 + 0.24 * Math.Sin((x + y) * 0.045)));
 
-                double segJitter = Hash01(segId, 11);
-                double segShade = Hash01(segId, 29);
-
-                // Compute smooth distance to nearest different segment (0 at edge, 1 inside)
-                double minDist = 3.2;
-                double[] radii = { 0.7, 1.3, 1.9, 2.5 };
-                for (int ri = 0; ri < radii.Length; ri++)
-                {
-                    double r = radii[ri];
-                    bool hit = false;
-                    for (int d = 0; d < 8; d++)
-                    {
-                        if (layout.SampleSegmentId(px + dirX[d] * r, py + dirY[d] * r) != segId)
-                        {
-                            hit = true;
-                            break;
-                        }
-                    }
-                    if (hit)
-                    {
-                        minDist = r;
-                        break;
-                    }
-                }
-
-                double borderMask = 1.0 - SmoothStep(1.1, 2.3, minDist);
-                double bevel = Clamp01(0.42 + 0.58 * SmoothStep(1.0, 3.2, minDist) * (0.7 + 0.3 * Math.Sin((px + py) * 0.045)));
-
-                int idx = rowOff + x * 4;
-                // BGRA in byte array: B=borderMask, G=segShade, R=segJitter, A=bevel
-                mapBytes[idx + 0] = ToByte(borderMask);
-                mapBytes[idx + 1] = ToByte(segShade);
-                mapBytes[idx + 2] = ToByte(segJitter);
-                mapBytes[idx + 3] = ToByte(bevel);
+                int o = rowOff + x * 4;
+                mapBytes[o + 0] = tiledBorder[pIdx];
+                mapBytes[o + 1] = ToByte(Hash01(segId, 29));
+                mapBytes[o + 2] = ToByte(Hash01(segId, 11));
+                mapBytes[o + 3] = ToByte(bevel);
             }
         });
 
         SavePng(mapSize, mapBytes, mapPath);
 
-        // Render visual 256x256 RGB preview directly from the data map (4x4 downsampled crisp mosaic)
+        // Render 512x512 thumbnail from top-left 2048x2048 (2x2 tiles) quadrant for readable UI preview
+        int thumbSrcSize = Math.Min(mapSize, Math.Max(thumbSize, mapSize / 2));
+        int step = Math.Max(1, thumbSrcSize / thumbSize);
         int thumbStride = thumbSize * 4;
         byte[] thumbBytes = new byte[thumbSize * thumbStride];
-        int step = mapSize / thumbSize;
 
         for (int ty = 0; ty < thumbSize; ty++)
         {
             for (int tx = 0; tx < thumbSize; tx++)
             {
-                int mx = tx * step;
-                int my = ty * step;
-                int mIdx = my * mapStride + mx * 4;
+                double borderSum = 0.0;
+                int samples = 0;
+                int baseX = tx * step;
+                int baseY = ty * step;
+                for (int sy = 0; sy < step; sy++)
+                {
+                    int row = (baseY + sy) * mapStride;
+                    for (int sx = 0; sx < step; sx++)
+                    {
+                        borderSum += mapBytes[row + (baseX + sx) * 4 + 0] / 255.0;
+                        samples++;
+                    }
+                }
+                double border = borderSum / Math.Max(1, samples);
 
-                double border = mapBytes[mIdx + 0] / 255.0;
-                double shade  = mapBytes[mIdx + 1] / 255.0;
+                int mIdx = (baseY + step / 2) * mapStride + (baseX + step / 2) * 4;
+                double shade = mapBytes[mIdx + 1] / 255.0;
                 double jitter = mapBytes[mIdx + 2] / 255.0;
-                double bevel  = mapBytes[mIdx + 3] / 255.0;
+                double bevel = mapBytes[mIdx + 3] / 255.0;
 
                 double diag = (double)(tx + (thumbSize - 1 - ty)) / (2.0 * thumbSize);
-                double active = SmoothStep(0.36, 0.58, diag + (jitter - 0.5) * 0.22);
+                double waveDist = Math.Abs(diag - 0.50);
+                double active = SmoothStep(0.155, 0.160, waveDist + (jitter - 0.5) * 0.18);
 
-                double darkMul = Lerp(0.78, 1.24, shade) * Lerp(0.88, 1.12, bevel);
-                double dr = 0.15 * darkMul;
-                double dg = 0.17 * darkMul;
-                double db = 0.21 * darkMul;
+                double darkMul = Lerp(0.65, 1.38, shade) * Lerp(0.86, 1.14, bevel);
+                double dr = 0.039 * darkMul;
+                double dg = 0.043 * darkMul;
+                double db = 0.059 * darkMul;
 
-                double tone = Clamp01(shade * 0.72 + bevel * 0.30);
-                double ar = Lerp(0.48, 1.00, tone);
-                double ag = Lerp(0.03, 0.26, tone);
-                double ab = Lerp(0.11, 0.44, tone);
+                double tMid = SmoothStep(0.06, 0.64, shade);
+                double tHigh = SmoothStep(0.50, 0.96, shade * 0.78 + bevel * 0.32);
+                double ar = Lerp(Lerp(0.282, 0.706, tMid), 0.949, tHigh);
+                double ag = Lerp(Lerp(0.008, 0.024, tMid), 0.094, tHigh);
+                double ab = Lerp(Lerp(0.031, 0.078, tMid), 0.149, tHigh);
 
                 double fr = Lerp(dr, ar, active);
                 double fg = Lerp(dg, ag, active);
                 double fb = Lerp(db, ab, active);
 
-                // Crisp pure-white interlocking borders
-                double cr = Lerp(fr, 1.0, border);
-                double cg = Lerp(fg, 1.0, border);
-                double cb = Lerp(fb, 1.0, border);
+                double sMul = Lerp(0.75, 1.15, bevel);
+                double cr = Lerp(fr, 0.573 * sMul, border);
+                double cg = Lerp(fg, 0.596 * sMul, border);
+                double cb = Lerp(fb, 0.643 * sMul, border);
 
                 int tIdx = ty * thumbStride + tx * 4;
                 thumbBytes[tIdx + 0] = ToByte(cb);
@@ -378,7 +388,10 @@ public static class HarmonicPatternGenerator
         }
 
         SavePng(thumbSize, thumbBytes, thumbPath);
-        Console.WriteLine(string.Format("Generated {0}x{0} Harmonic Breach data map and {1}x{1} preview.", mapSize, thumbSize));
+        swTimer.Stop();
+        Console.WriteLine(string.Format(
+            "Labeled {0} seamless polygons across {1}x{1} tiles ({2}x{2} map, {3}x{3} thumb) in {4:F1}s.",
+            polygonCount, tileRepeats, mapSize, thumbSize, swTimer.Elapsed.TotalSeconds));
     }
 
     private static void SavePng(int size, byte[] bgra, string path)
@@ -403,6 +416,6 @@ public static class HarmonicPatternGenerator
 
 $mapOut = Join-Path $resolvedOutDir 'harmonic_breach_map.png'
 $thumbOut = Join-Path $resolvedOutDir 'harmonic_breach_thumb.png'
-[HarmonicPatternGenerator]::Generate($MapSize, $ThumbSize, $mapOut, $thumbOut)
+[HarmonicPatternGenerator]::Generate($resolvedSource, $TileRepeats, $MapSize, $ThumbSize, $mapOut, $thumbOut)
 Write-Output "Saved: $mapOut"
 Write-Output "Saved: $thumbOut"

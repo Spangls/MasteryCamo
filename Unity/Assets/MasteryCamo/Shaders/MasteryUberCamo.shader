@@ -665,35 +665,35 @@ Shader "MasteryCamo/UberWeaponCamo"
                     float normDist = saturate(abs(dot(IN.localPos, _WeaponLengthAxis.xyz) - _WeaponLengthAxis.w));
                     float speed = max(abs(_ScrollParams.x), 0.05);
                     float cyc = frac(t * speed);
-                    float tileDist = saturate(normDist + (domHash.x - 0.5) * 0.22);
+                    float tileDist = saturate(normDist + (domHash.x - 0.5) * 0.28);
 
                     float leadFront = lerp(1.18, -0.22, saturate(cyc / 0.56));
-                    float turnedOn = smoothstep(leadFront - 0.06, leadFront + 0.04, tileDist);
+                    float turnedOn = smoothstep(leadFront - 0.018, leadFront + 0.015, tileDist);
                     float trailFront = lerp(1.22, -0.24, saturate((cyc - 0.38) / 0.60));
-                    float stillLit = 1.0 - smoothstep(trailFront - 0.08, trailFront + 0.05, tileDist);
+                    float stillLit = 1.0 - smoothstep(trailFront - 0.025, trailFront + 0.018, tileDist);
 
                     float active = saturate(turnedOn * stillLit);
-                    float leadFlash = smoothstep(0.16, 0.0, abs(tileDist - leadFront)) * stillLit;
+                    float leadFlash = smoothstep(0.12, 0.0, abs(tileDist - leadFront)) * stillLit;
 
-                    fixed3 darkFace = _MasteryColorDeep.rgb * lerp(0.76, 1.24, domHash.y) * lerp(0.88, 1.12, bevelShade);
+                    fixed3 darkFace = _MasteryColorDeep.rgb * lerp(0.65, 1.38, domHash.y) * lerp(0.86, 1.14, bevelShade);
 
-                    fixed3 crimsonDeep = _MasteryColorMid.rgb * 0.55;
-                    fixed3 roseRed = lerp(crimsonDeep, _MasteryColorMid.rgb, saturate(domHash.y * 1.4));
-                    roseRed = lerp(roseRed, _MasteryColorHigh.rgb, smoothstep(0.42, 0.95, domHash.y * 0.7 + bevelShade * 0.4));
-                    roseRed += _FresnelColor.rgb * (fresnel * (0.30 + 0.45 * active));
+                    fixed3 crimsonDeep = _MasteryColorMid.rgb * 0.40;
+                    fixed3 redTile = lerp(crimsonDeep, _MasteryColorMid.rgb, smoothstep(0.06, 0.64, domHash.y));
+                    redTile = lerp(redTile, _MasteryColorHigh.rgb, smoothstep(0.50, 0.96, domHash.y * 0.78 + bevelShade * 0.32));
+                    redTile += _FresnelColor.rgb * (fresnel * (0.10 + 0.16 * active));
 
-                    fixed3 faceCol = lerp(darkFace, roseRed, active);
-                    fixed3 borderCol = _VeinColor.rgb;
+                    fixed3 faceCol = lerp(darkFace, redTile, active);
+                    fixed3 borderCol = _VeinColor.rgb * lerp(0.75, 1.15, bevelShade);
                     fixed3 breachAlbedo = lerp(faceCol, borderCol, borderMask);
 
-                    fixed3 faceEmit = (active * 0.16 + leadFlash * 0.58) * reactiveBoost * lerp(_MasteryColorMid.rgb, _MasteryColorHigh.rgb, 0.55) * (1.0 - borderMask * 0.8);
-                    fixed3 borderEmit = borderMask * lerp(fixed3(0.24, 0.25, 0.28), fixed3(0.42, 0.38, 0.40), active);
+                    fixed3 faceEmit = (active * 0.10 + leadFlash * 0.34) * reactiveBoost * lerp(_MasteryColorMid.rgb, _MasteryColorHigh.rgb, 0.40) * (1.0 - borderMask * 0.90);
+                    fixed3 borderEmit = borderMask * lerp(fixed3(0.025, 0.027, 0.032), fixed3(0.06, 0.022, 0.025), active) * lerp(1.0, 0.55, _InRaid);
                     fixed3 breachEmit = faceEmit + borderEmit;
 
                     paintAlbedo = lerp(paintAlbedo, breachAlbedo, masteryMask);
                     paintEmission = lerp(paintEmission, breachEmit, masteryMask);
-                    paintMetallic = lerp(paintMetallic, lerp(0.96, 0.38, borderMask), masteryMask);
-                    paintSmooth = lerp(paintSmooth, lerp(lerp(0.95, 0.98, bevelShade), 0.94, borderMask), masteryMask);
+                    paintMetallic = lerp(paintMetallic, lerp(0.94, 0.90, borderMask), masteryMask);
+                    paintSmooth = lerp(paintSmooth, lerp(lerp(0.88, 0.95, bevelShade), 0.84, borderMask), masteryMask);
                 }
                 else if (_MasteryMode < 6.5)
                 {

@@ -201,7 +201,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 34;
+        private const int CurrentPresetSchemaVersion = 39;
 
         private void EnsureDefaultPresets()
         {
@@ -484,17 +484,17 @@ namespace MasteryCamo.Client
                     Id = "harmonic_breach",
                     Name = "Harmonic Breach",
                     Category = CamoCategory.Mastery,
-                    Description = "Black metallic interlocking tech mosaic with crisp white borders; crimson-to-rose glossy metallic waves converge from muzzle and stock to center, paired with glossy black plastic attachments.",
+                    Description = "Black metallic interlocking tech mosaic with fine silver-white panel seams; deep crimson-to-scarlet glossy metallic waves converge from muzzle and stock to center, paired with glossy black plastic attachments.",
                     PreviewColorHex = "#14161D",
-                    PreviewAccentHex = "#FF4270",
+                    PreviewAccentHex = "#D80E1E",
                     ThumbnailPath = "textures/camos/harmonic_breach_thumb.png",
                     OriginalDetailStrength = 0.45f,
                     OriginalGlossStrength = 0.25f,
                     StudioReflection = 0.65f,
                     ProjectionMode = 0,
-                    TriplanarScale = 7.80f,
+                    TriplanarScale = 2.0f,
                     DefaultTextureRotationSteps = 1,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#14161D", TexturePath = "textures/camos/harmonic_breach_map.png", Tiling = 1.0f, Metallic = 0.96f, Smoothness = 0.96f },
+                    Layer1 = new CamoLayerConfig { ColorHex = "#14161D", TexturePath = "textures/camos/harmonic_breach_map.png", Tiling = 4.5f, Metallic = 0.96f, Smoothness = 0.96f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#101218", Metallic = 0.14f, Smoothness = 0.86f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.88f, Smoothness = 0.84f },
                     Mastery = new MasteryEffectConfig
@@ -503,13 +503,13 @@ namespace MasteryCamo.Client
                         ApplyToLayer1 = true,
                         ApplyToLayer2 = false,
                         ApplyToLayer3 = false,
-                        DeepColorHex = "#0D0F15",
-                        MidColorHex = "#C8102C",
-                        HighColorHex = "#FF4270",
-                        VeinColorHex = "#FFFFFF",
-                        FresnelColorHex = "#FF7096",
+                        DeepColorHex = "#0A0B0F",
+                        MidColorHex = "#B40614",
+                        HighColorHex = "#F21826",
+                        VeinColorHex = "#9298A4",
+                        FresnelColorHex = "#FF222A",
                         FresnelPower = 2.6f,
-                        FresnelIntensity = 0.72f,
+                        FresnelIntensity = 0.42f,
                         ScrollAx = 0.145f
                     }
                 },
