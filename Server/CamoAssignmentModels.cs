@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using SPTarkov.Server.Core.Models.Utils;
 
 namespace MasteryCamo.Server;
@@ -53,6 +54,9 @@ public sealed class CamoStoreData
 {
     public int SchemaVersion { get; set; } = 1;
     public Dictionary<string, WeaponCamoAssignmentData> Weapons { get; set; } = new(StringComparer.Ordinal);
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool LoadFailed { get; set; }
 }
 
 public sealed class SetCamoAssignmentRequest : IRequestData

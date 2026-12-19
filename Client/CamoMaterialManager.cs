@@ -46,6 +46,7 @@ namespace MasteryCamo.Client
         private sealed class RendererBackup
         {
             public Renderer Renderer;
+            public int OwnerPoolId;
             public Material[] OriginalSharedMaterials;
             public List<Material> OwnedInstances;
         }
@@ -190,7 +191,7 @@ namespace MasteryCamo.Client
 
         private readonly Dictionary<string, string> _clonedToOriginalId = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<int, RendererBackup> _patchedRenderers = new Dictionary<int, RendererBackup>();
-        private readonly Dictionary<int, List<int>> _renderersByPoolId = new Dictionary<int, List<int>>();
+        private readonly Dictionary<int, HashSet<int>> _renderersByPoolId = new Dictionary<int, HashSet<int>>();
         private readonly Dictionary<int, string> _weaponRootByPoolId = new Dictionary<int, string>();
         private readonly Dictionary<string, Texture2D> _layerTextures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Texture2D> _zoneMasks = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
@@ -480,9 +481,16 @@ namespace MasteryCamo.Client
             if (firearms == null || modObject == null || firearms.WeaponPrefab == null)
                 return;
 
+            RestoreHierarchy(modObject);
+
             int rootPoolId = firearms.WeaponPrefab.GetInstanceID();
             if (!_weaponRootByPoolId.TryGetValue(rootPoolId, out string rootWeaponId))
                 return;
+
+            GameObject weaponRootObj = firearms.WeaponPrefab.gameObject;
+            Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
+            _restPosesByRootKey.TryGetValue(rootPoolId, out RestPoseCache restCache);
+            RefreshWeaponLengthAxis(weaponRootObj, spaceTransform, restCache);
 
             WeaponCamoAssignment assignment = _store.Get(rootWeaponId);
             if (assignment == null || !assignment.HasAnyEffect)
@@ -493,37 +501,24 @@ namespace MasteryCamo.Client
             if (preset == null && !hasStickers)
                 return;
 
-            string slotPath = BuildSlotPath(slot, out _);
-            PaintLayer layer = CamoLayerClassifier.ResolveModuleLayer(
-                assignment,
-                _templateLayers,
-                slotPath,
-                slot?.ID,
-                slot?.ContainedItem,
-                out _,
-                out bool isExplicitOverride);
-            if (layer == PaintLayer.None)
-                return;
+            Dictionary<Transform, ResolvedPartInfo> slotLookup = BuildSlotLookup(weaponRootObj);
+            string slotPath = BuildSlotPath(slot, out int slotDepth);
+            if (!slotLookup.ContainsKey(modObject.transform))
+                slotLookup[modObject.transform] = new ResolvedPartInfo(slot?.ContainedItem, slot?.ID, slotPath, slotDepth, 1);
 
-            RestoreHierarchy(modObject);
+            Weapon rootWeapon = _liveWeapons.TryGetValue(weaponRootObj.GetInstanceID(), out LiveWeaponEntry liveEntry)
+                ? liveEntry.Weapon
+                : FindRootWeapon(slot?.ParentItem);
 
-            GameObject weaponRootObj = firearms.WeaponPrefab.gameObject;
-            Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
+            bool hasRestAnchor = TryResolveRestSlotBone(firearms, slot, restCache, out Transform liveAnchorBone, out Matrix4x4 restAnchorToWeapon);
+            if (hasRestAnchor && restCache != null && liveAnchorBone != null)
+            {
+                Matrix4x4 childBaseToWeapon = restAnchorToWeapon * liveAnchorBone.worldToLocalMatrix;
+                var visitedModPools = new HashSet<int>();
+                foreach (AssetPoolObject childPool in modObject.GetComponentsInChildren<AssetPoolObject>(true))
+                    CollectRestSlotBones(childPool, visitedModPools, childBaseToWeapon, restCache.SlotBoneToWeapon);
+            }
 
-            _restPosesByRootKey.TryGetValue(rootPoolId, out RestPoseCache restCache);
-            ContainerCollectionView.SlotView slotView = (firearms.ContainerCollectionView != null && slot != null)
-                ? firearms.ContainerCollectionView.GetViewForSlot(slot)
-                : null;
-            Matrix4x4 restBoneToWeapon = Matrix4x4.identity;
-            bool hasRestSlotBone = slot != null &&
-                                   slotView != null &&
-                                   slotView.Bone != null &&
-                                   restCache != null &&
-                                   restCache.SlotBoneToWeapon.TryGetValue(slot.ID, out restBoneToWeapon);
-
-            AssetPoolObject modPool = modObject.GetComponent<AssetPoolObject>() ?? modObject.GetComponentInParent<AssetPoolObject>() ?? firearms.WeaponPrefab;
-            int ownerPoolId = modPool != null ? modPool.GetInstanceID() : rootPoolId;
-            string partTpl = slot?.ContainedItem?.StringTemplateId ?? string.Empty;
             float textureScale = NormalizeTextureScale(assignment.TextureScale);
 
             foreach (Renderer renderer in modObject.GetComponentsInChildren<Renderer>(true))
@@ -531,16 +526,48 @@ namespace MasteryCamo.Client
                 if (!CamoLayerClassifier.IsPaintableRenderer(renderer))
                     continue;
 
+                ResolvedPartInfo part = ResolvePartForTransform(renderer.transform, weaponRootObj.transform, slotLookup, rootWeapon);
+                PaintLayer layer = CamoLayerClassifier.ResolveModuleLayer(
+                    assignment,
+                    _templateLayers,
+                    part.SlotPath,
+                    part.SlotId,
+                    part.Item,
+                    out _,
+                    out bool isExplicitOverride);
+                if (layer == PaintLayer.None)
+                    continue;
+
                 Matrix4x4? overrideMatrix = null;
-                if (hasRestSlotBone)
+                if (hasRestAnchor && liveAnchorBone != null)
                 {
                     Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
                         ? smr.rootBone
                         : renderer.transform;
-                    overrideMatrix = restBoneToWeapon * (slotView.Bone.worldToLocalMatrix * srcTransform.localToWorldMatrix);
+                    overrideMatrix = restAnchorToWeapon * (liveAnchorBone.worldToLocalMatrix * srcTransform.localToWorldMatrix);
+                    if (restCache != null)
+                        restCache.RendererToWeapon[renderer.GetInstanceID()] = overrideMatrix.Value;
                 }
 
-                ApplyLayerToRenderer(renderer, ownerPoolId, partTpl, assignment, preset, layer, textureScale, spaceTransform, restCache, overrideMatrix, isPreview: false, isExplicitOverride: isExplicitOverride);
+                AssetPoolObject ownerPool = renderer.GetComponentInParent<AssetPoolObject>();
+                int ownerPoolId = ownerPool != null ? ownerPool.GetInstanceID() : rootPoolId;
+                string partTpl = part.Item != null
+                    ? part.Item.StringTemplateId
+                    : (rootWeapon != null ? rootWeapon.StringTemplateId : string.Empty);
+
+                ApplyLayerToRenderer(
+                    renderer,
+                    ownerPoolId,
+                    partTpl,
+                    assignment,
+                    preset,
+                    layer,
+                    textureScale,
+                    spaceTransform,
+                    restCache,
+                    overrideMatrix,
+                    isPreview: false,
+                    isExplicitOverride: isExplicitOverride);
             }
         }
 
@@ -554,6 +581,116 @@ namespace MasteryCamo.Client
                 RestoreHierarchy(slotView.ItemView.gameObject);
         }
 
+        public void OnAfterRemoveMod(Firearms firearms, Slot slot)
+        {
+            if (firearms?.WeaponPrefab == null)
+                return;
+
+            int rootPoolId = firearms.WeaponPrefab.GetInstanceID();
+            if (!_weaponRootByPoolId.ContainsKey(rootPoolId))
+                return;
+
+            GameObject weaponRootObj = firearms.WeaponPrefab.gameObject;
+            Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
+            _restPosesByRootKey.TryGetValue(rootPoolId, out RestPoseCache restCache);
+            RefreshWeaponLengthAxis(weaponRootObj, spaceTransform, restCache);
+        }
+
+        private static Weapon FindRootWeapon(Item item)
+        {
+            Item cur = item;
+            for (int hop = 0; hop < 12 && cur != null; hop++)
+            {
+                if (cur is Weapon weapon)
+                    return weapon;
+                cur = cur.Parent?.Container?.ParentItem;
+            }
+            return null;
+        }
+
+        private static bool TryResolveRestSlotBone(
+            Firearms firearms,
+            Slot slot,
+            RestPoseCache restCache,
+            out Transform liveAnchorBone,
+            out Matrix4x4 restAnchorToWeapon)
+        {
+            liveAnchorBone = null;
+            restAnchorToWeapon = Matrix4x4.identity;
+            if (firearms?.ContainerCollectionView == null || slot == null || restCache == null)
+                return false;
+
+            ContainerCollectionView.SlotView slotView = firearms.ContainerCollectionView.GetViewForSlot(slot);
+            string slotPath = BuildSlotPath(slot, out _);
+            if (!string.IsNullOrEmpty(slotPath) &&
+                slotPath != "root" &&
+                slotView?.Bone != null &&
+                restCache.SlotBoneToWeapon.TryGetValue(slotPath, out restAnchorToWeapon))
+            {
+                liveAnchorBone = slotView.Bone;
+                return true;
+            }
+
+            // Newly mounted sub-slot branch: derive its rest matrix from the nearest cached ancestor slot.
+            Item parentItem = slot.ParentItem;
+            for (int hop = 0; hop < 12 && parentItem != null && !(parentItem is Weapon); hop++)
+            {
+                if (!(parentItem.Parent?.Container is Slot ancestorSlot))
+                    break;
+
+                string ancestorPath = BuildSlotPath(ancestorSlot, out _);
+                ContainerCollectionView.SlotView ancestorView = firearms.ContainerCollectionView.GetViewForSlot(ancestorSlot);
+                if (!string.IsNullOrEmpty(ancestorPath) &&
+                    ancestorPath != "root" &&
+                    ancestorView?.Bone != null &&
+                    restCache.SlotBoneToWeapon.TryGetValue(ancestorPath, out Matrix4x4 ancestorRest))
+                {
+                    if (slotView?.Bone != null)
+                    {
+                        restAnchorToWeapon = ancestorRest * (ancestorView.Bone.worldToLocalMatrix * slotView.Bone.localToWorldMatrix);
+                        if (!string.IsNullOrEmpty(slotPath) && slotPath != "root")
+                            restCache.SlotBoneToWeapon[slotPath] = restAnchorToWeapon;
+                        liveAnchorBone = slotView.Bone;
+                        return true;
+                    }
+
+                    restAnchorToWeapon = ancestorRest;
+                    liveAnchorBone = ancestorView.Bone;
+                    return true;
+                }
+
+                parentItem = ancestorSlot.ParentItem;
+            }
+
+            return false;
+        }
+
+        private void RefreshWeaponLengthAxis(GameObject weaponRootObj, Transform spaceTransform, RestPoseCache restCache)
+        {
+            if (weaponRootObj == null || spaceTransform == null)
+                return;
+
+            Vector4 axis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
+            if (restCache != null)
+                restCache.WeaponLengthAxis = axis;
+
+            if (_shaderProvider == null || !_shaderProvider.IsAvailable)
+                return;
+
+            foreach (Renderer renderer in weaponRootObj.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!_patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup) || backup.OwnedInstances == null)
+                    continue;
+
+                for (int i = 0; i < backup.OwnedInstances.Count; i++)
+                {
+                    Material mat = backup.OwnedInstances[i];
+                    if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                        mat.SetVector(WeaponLengthAxisId, axis);
+                }
+            }
+        }
+
         public void OnPoolObjectReleased(AssetPoolObject poolObj)
         {
             if (poolObj == null)
@@ -565,11 +702,16 @@ namespace MasteryCamo.Client
             _restPosesByRootKey.Remove(poolId);
             _restPosesByRootKey.Remove(poolObj.gameObject.GetInstanceID());
 
-            if (_renderersByPoolId.TryGetValue(poolId, out List<int> rendererIds))
+            if (_renderersByPoolId.TryGetValue(poolId, out HashSet<int> rendererIds))
             {
                 _renderersByPoolId.Remove(poolId);
-                for (int i = 0; i < rendererIds.Count; i++)
-                    RestoreRendererById(rendererIds[i]);
+                var snapshot = new List<int>(rendererIds);
+                for (int i = 0; i < snapshot.Count; i++)
+                {
+                    int rid = snapshot[i];
+                    if (_patchedRenderers.TryGetValue(rid, out RendererBackup backup) && backup.OwnerPoolId == poolId)
+                        RestoreRendererById(rid);
+                }
             }
 
             RestoreHierarchy(poolObj.gameObject);
@@ -715,6 +857,80 @@ namespace MasteryCamo.Client
 
             if (updatedMaterials == 0 || missingPatchedWeapon)
                 RefreshActivePreview();
+        }
+
+        public bool UpdatePatternTransformLive(Weapon weapon)
+        {
+            if (weapon == null || _shaderProvider == null || !_shaderProvider.IsAvailable)
+                return false;
+
+            string targetRootId = ResolveOriginalWeaponId(weapon.Id);
+            WeaponCamoAssignment assignment = _store.Get(targetRootId);
+            if (assignment == null || !assignment.HasAnyEffect)
+                return false;
+
+            CamoPreset preset = _catalog.FindById(assignment.PresetId);
+            float textureScale = NormalizeTextureScale(assignment.TextureScale);
+            int presetRot = preset != null ? (preset.DefaultTextureRotationSteps & 3) : 0;
+            int userRot = assignment.TextureRotationSteps & 3;
+            float totalRot = (presetRot + userRot) & 3;
+            var offsetVec = new Vector4(assignment.TextureOffsetX, assignment.TextureOffsetY, 0f, 0f);
+
+            var staleIds = new List<int>();
+            int updatedMaterials = 0;
+            bool missingPatchedWeapon = false;
+
+            foreach (var kvp in _liveWeapons)
+            {
+                if (kvp.Value.RootObj == null)
+                {
+                    staleIds.Add(kvp.Key);
+                    continue;
+                }
+
+                if (!string.Equals(kvp.Value.RootWeaponId, targetRootId, StringComparison.Ordinal))
+                    continue;
+
+                int weaponUpdated = 0;
+                foreach (Renderer renderer in kvp.Value.RootObj.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!_patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup) || backup.OwnedInstances == null)
+                        continue;
+
+                    for (int i = 0; i < backup.OwnedInstances.Count; i++)
+                    {
+                        Material mat = backup.OwnedInstances[i];
+                        if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                        {
+                            mat.SetFloat(GlobalTextureScaleId, textureScale);
+                            mat.SetFloat(GlobalTextureRotationId, totalRot);
+                            mat.SetVector(GlobalTextureOffsetId, offsetVec);
+                            weaponUpdated++;
+                            updatedMaterials++;
+                        }
+                    }
+                }
+
+                if (weaponUpdated == 0)
+                    missingPatchedWeapon = true;
+            }
+
+            for (int i = 0; i < staleIds.Count; i++)
+                _liveWeapons.Remove(staleIds[i]);
+
+            return updatedMaterials > 0 && !missingPatchedWeapon;
+        }
+
+        public static bool SupportsReactivity(CamoPreset preset)
+        {
+            MasteryEffectConfig m = preset?.Mastery;
+            if (m == null)
+                return false;
+
+            if (m.Mode != 1 && m.Mode != 2 && m.Mode != 5)
+                return false;
+
+            return m.ApplyToLayer1 || m.ApplyToLayer2 || m.ApplyToLayer3;
         }
 
         public void SetPreviewReactiveLevel(float level)
@@ -989,7 +1205,10 @@ namespace MasteryCamo.Client
                 return null;
 
             if (_restPosesByRootKey.TryGetValue(cacheKey, out RestPoseCache existing))
+            {
+                existing.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
                 return existing;
+            }
 
             var cache = new RestPoseCache();
             Matrix4x4 worldToWeapon = spaceTransform.worldToLocalMatrix;
@@ -1050,13 +1269,13 @@ namespace MasteryCamo.Client
 
             foreach (var kvp in view.ContainerBones)
             {
-                string slotId = kvp.Key?.ID;
+                string slotPath = BuildSlotPath(kvp.Key, out _);
                 ContainerCollectionView.SlotView slotView = kvp.Value;
                 if (slotView == null)
                     continue;
 
-                if (!string.IsNullOrEmpty(slotId) && slotView.Bone != null && !slotBoneToWeapon.ContainsKey(slotId))
-                    slotBoneToWeapon[slotId] = worldToWeapon * slotView.Bone.localToWorldMatrix;
+                if (!string.IsNullOrEmpty(slotPath) && slotPath != "root" && slotView.Bone != null && !slotBoneToWeapon.ContainsKey(slotPath))
+                    slotBoneToWeapon[slotPath] = worldToWeapon * slotView.Bone.localToWorldMatrix;
 
                 if (slotView.ItemView != null)
                 {
@@ -1162,19 +1381,23 @@ namespace MasteryCamo.Client
             renderer.sharedMaterials = replaced;
 
             int rendererId = renderer.GetInstanceID();
+            if (_patchedRenderers.TryGetValue(rendererId, out RendererBackup prevBackup) && prevBackup.OwnerPoolId != ownerPoolId)
+                DetachRendererFromPool(prevBackup.OwnerPoolId, rendererId);
+
             _patchedRenderers[rendererId] = new RendererBackup
             {
                 Renderer = renderer,
+                OwnerPoolId = ownerPoolId,
                 OriginalSharedMaterials = originals,
                 OwnedInstances = owned
             };
 
-            if (!_renderersByPoolId.TryGetValue(ownerPoolId, out List<int> list))
+            if (!_renderersByPoolId.TryGetValue(ownerPoolId, out HashSet<int> set))
             {
-                list = new List<int>();
-                _renderersByPoolId[ownerPoolId] = list;
+                set = new HashSet<int>();
+                _renderersByPoolId[ownerPoolId] = set;
             }
-            list.Add(rendererId);
+            set.Add(rendererId);
         }
 
         private Material CreateUberMaterial(
@@ -1503,7 +1726,7 @@ namespace MasteryCamo.Client
             {
                 byte[] bytes = File.ReadAllBytes(fullPath);
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-                if (ImageConversion.LoadImage(tex, bytes, false))
+                if (ImageConversion.LoadImage(tex, bytes, true))
                 {
                     if (!_loggedTextureFormat)
                     {
@@ -1527,12 +1750,23 @@ namespace MasteryCamo.Client
             return null;
         }
 
+        private void DetachRendererFromPool(int poolId, int rendererId)
+        {
+            if (!_renderersByPoolId.TryGetValue(poolId, out HashSet<int> set))
+                return;
+
+            set.Remove(rendererId);
+            if (set.Count == 0)
+                _renderersByPoolId.Remove(poolId);
+        }
+
         private void RestoreRendererById(int rendererId)
         {
             if (!_patchedRenderers.TryGetValue(rendererId, out RendererBackup backup))
                 return;
 
             _patchedRenderers.Remove(rendererId);
+            DetachRendererFromPool(backup.OwnerPoolId, rendererId);
 
             if (backup.Renderer != null && backup.OriginalSharedMaterials != null)
                 backup.Renderer.sharedMaterials = backup.OriginalSharedMaterials;

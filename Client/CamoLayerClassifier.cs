@@ -44,7 +44,12 @@ namespace MasteryCamo.Client
         {
             "lens", "lense", "linza", "steklo", "mirror", "optic_front", "front_lens", "objective",
             "glass", "reticle", "collimator", "optic_glass", "glow", "laser_beam", "laser_ray", "laser_dot",
-            "led", "screen", "hologram", "sight_dot", "tritium"
+            "screen", "hologram", "sight_dot", "tritium"
+        };
+
+        private static readonly string[] ExcludedMaterialWordTokens =
+        {
+            "led"
         };
 
         public static bool IsPaintableRenderer(Renderer renderer)
@@ -66,7 +71,10 @@ namespace MasteryCamo.Client
             if (ContainsAnyToken(mat.shader.name, ExcludedShaderTokens))
                 return false;
 
-            return !ContainsAnyToken(mat.name, ExcludedMaterialTokens);
+            if (ContainsAnyToken(mat.name, ExcludedMaterialTokens))
+                return false;
+
+            return !ContainsSegmentToken(mat.name, ExcludedMaterialWordTokens);
         }
 
         public static PaintLayer ClassifySlot(string slotId, Item item, out AttachmentCategory category)
@@ -273,6 +281,33 @@ namespace MasteryCamo.Client
             {
                 if (value.IndexOf(tokens[i], StringComparison.OrdinalIgnoreCase) >= 0)
                     return true;
+            }
+            return false;
+        }
+
+        private static bool ContainsSegmentToken(string value, string[] tokens)
+        {
+            if (string.IsNullOrEmpty(value))
+                return false;
+
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string token = tokens[i];
+                int searchFrom = 0;
+                while (searchFrom <= value.Length - token.Length)
+                {
+                    int idx = value.IndexOf(token, searchFrom, StringComparison.OrdinalIgnoreCase);
+                    if (idx < 0)
+                        break;
+
+                    int end = idx + token.Length;
+                    bool leftOk = idx == 0 || !char.IsLetter(value[idx - 1]);
+                    bool rightOk = end == value.Length || !char.IsLetter(value[end]);
+                    if (leftOk && rightOk)
+                        return true;
+
+                    searchFrom = idx + 1;
+                }
             }
             return false;
         }

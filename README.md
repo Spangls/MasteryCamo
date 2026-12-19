@@ -67,7 +67,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 ### Adding Custom Camos & Stickers
 
 - **Custom Camo Textures:** Place `.png`, `.jpg`, or `.jpeg` files into `BepInEx/plugins/MasteryCamo/textures/camos/` (subfolders are loaded recursively and mapped to categories automatically).
-- **Custom JSON Presets:** Place `.json` camo preset files into `BepInEx/plugins/MasteryCamo/camos/`.
+- **Custom JSON Presets:** Place `.json` camo preset files into `BepInEx/plugins/MasteryCamo/camos/`. Preset Editor saves for built-in presets are stored separately in `BepInEx/plugins/MasteryCamo/camos/overrides/` so they persist across mod updates.
 - **Custom Stickers:** Place `.png` files into `BepInEx/plugins/MasteryCamo/textures/stickers/custom/` (you can open this folder from the Stickers tab and click refresh without restarting the game).
 
 ### Bot & Boss Camo Tiers

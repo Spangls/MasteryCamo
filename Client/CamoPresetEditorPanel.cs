@@ -102,7 +102,7 @@ namespace MasteryCamo.Client
                 _materials.RefreshActivePreview();
                 statusMessage = string.IsNullOrEmpty(savedPath)
                     ? UiLocale.T("Save failed.", "Ошибка сохранения.")
-                    : UiLocale.F("Saved: {0}", "Сохранено: {0}", System.IO.Path.GetFileName(savedPath));
+                    : UiLocale.F("Saved: {0}", "Сохранено: {0}", _catalog.GetDisplayRelativePath(savedPath));
             }
             if (GUILayout.Button(UiLocale.T("Copy JSON", "Копировать JSON"), GUILayout.Height(24f)))
             {
@@ -111,11 +111,11 @@ namespace MasteryCamo.Client
             }
             if (GUILayout.Button(UiLocale.T("Revert", "Отменить"), GUILayout.Width(72f), GUILayout.Height(24f)))
             {
-                if (_catalog.ReloadPresetFromDisk(preset.Id))
+                if (_catalog.ReloadPresetFromDisk(preset.Id, out string loadedPath))
                 {
                     _session.MarkIconDirty();
                     _materials.RefreshActivePreview();
-                    statusMessage = UiLocale.F("Reverted from camos\\{0}.json", "Откачено из camos\\{0}.json", preset.Id);
+                    statusMessage = UiLocale.F("Reverted from {0}", "Откачено из {0}", _catalog.GetDisplayRelativePath(loadedPath));
                 }
                 else
                 {
@@ -374,11 +374,17 @@ namespace MasteryCamo.Client
                     dirty = true;
                 }
 
-                float scroll = m.ScrollAx;
-                string scrollTip = UiLocale.T(
-                    "Scroll / Wave Speed (0.00-0.50)\nAnimation speed for drifting cosmic plasma (Mode 1/4) or converging wave sweeps (Mode 5).\n0.00 = frozen animation\n0.05-0.15 = smooth flow\n0.40-0.50 = fast pulse",
-                    "Скорость волны / анимации (0.00-0.50)\nСкорость течения космоса (режим 1/4) или сходящихся волн (режим 5).\n0.00 = анимация на паузе\n0.05-0.15 = плавное течение\n0.40-0.50 = быстрый перелив");
-                if (DrawFloatSlider(UiLocale.T("Wave speed", "Скорость волны"), ref scroll, 0f, 0.5f, 0.005f, scrollTip, captureHover, ref hoveredTooltip))
+                bool isHarmonic = m.Mode == 5;
+                float minScroll = isHarmonic ? 0.05f : 0f;
+                float scroll = Mathf.Max(m.ScrollAx, minScroll);
+                string scrollTip = isHarmonic
+                    ? UiLocale.T(
+                        "Wave Speed (0.05-0.50)\nAnimation speed for Harmonic Breach converging wave sweeps (Mode 5).\n0.05 = minimum slow sweep (continuous animation)\n0.10-0.18 = smooth pulse\n0.40-0.50 = fast pulse",
+                        "Скорость волны (0.05-0.50)\nСкорость сходящихся волн Harmonic Breach (режим 5).\n0.05 = минимальная медленная волна (постоянная анимация)\n0.10-0.18 = плавный импульс\n0.40-0.50 = быстрый перелив")
+                    : UiLocale.T(
+                        "Scroll / Wave Speed (0.00-0.50)\nAnimation speed for drifting cosmic plasma (Mode 1/4).\n0.00 = frozen animation\n0.05-0.15 = smooth flow\n0.40-0.50 = fast pulse",
+                        "Скорость волны / анимации (0.00-0.50)\nСкорость течения космоса (режим 1/4).\n0.00 = анимация на паузе\n0.05-0.15 = плавное течение\n0.40-0.50 = быстрый перелив");
+                if (DrawFloatSlider(UiLocale.T("Wave speed", "Скорость волны"), ref scroll, minScroll, 0.5f, 0.005f, scrollTip, captureHover, ref hoveredTooltip))
                 {
                     m.ScrollAx = scroll;
                     dirty = true;

@@ -12,10 +12,14 @@ namespace MasteryCamo.Client
     {
         private readonly string _pluginDir;
         private readonly string _camosDir;
+        private readonly string _overridesDir;
+        private readonly string _backupsDir;
         private readonly string _thumbCacheDir;
         private readonly ManualLogSource _logger;
         private readonly List<CamoPreset> _presets = new List<CamoPreset>();
         private readonly Dictionary<string, CamoPreset> _byId = new Dictionary<string, CamoPreset>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _builtInPresetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, CamoPreset> _builtInDefaults = new Dictionary<string, CamoPreset>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Texture2D> _thumbnails = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private int _lastThumbFrame = -1;
         private int _thumbBuildsThisFrame;
@@ -28,8 +32,39 @@ namespace MasteryCamo.Client
         {
             _pluginDir = pluginDir;
             _camosDir = Path.Combine(pluginDir, "camos");
+            _overridesDir = Path.Combine(_camosDir, "overrides");
+            _backupsDir = Path.Combine(_camosDir, "backups");
             _thumbCacheDir = Path.Combine(pluginDir, "cache", "thumbs", "camos");
             _logger = logger;
+        }
+
+        public bool IsBuiltInPreset(string presetId)
+        {
+            return !string.IsNullOrEmpty(presetId) && _builtInPresetIds.Contains(presetId);
+        }
+
+        public bool HasOverride(string presetId)
+        {
+            return !string.IsNullOrEmpty(presetId) && File.Exists(Path.Combine(_overridesDir, presetId + ".json"));
+        }
+
+        public string GetDisplayRelativePath(string fullPath)
+        {
+            if (string.IsNullOrWhiteSpace(fullPath))
+                return string.Empty;
+
+            try
+            {
+                string fullOverrides = Path.GetFullPath(_overridesDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                string normalized = Path.GetFullPath(fullPath);
+                if (normalized.StartsWith(fullOverrides, StringComparison.OrdinalIgnoreCase))
+                    return "camos/overrides/" + Path.GetFileName(normalized);
+                return "camos/" + Path.GetFileName(normalized);
+            }
+            catch
+            {
+                return Path.GetFileName(fullPath);
+            }
         }
 
         public void Reload()
@@ -49,7 +84,10 @@ namespace MasteryCamo.Client
                     {
                         var preset = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(file));
                         if (preset == null || string.IsNullOrWhiteSpace(preset.Id))
+                        {
+                            TryLoadBuiltInFallbackFromFile(file);
                             continue;
+                        }
 
                         if (string.IsNullOrWhiteSpace(preset.Name))
                             preset.Name = preset.Id;
@@ -59,6 +97,40 @@ namespace MasteryCamo.Client
                     catch (Exception ex)
                     {
                         _logger.LogWarning($"Failed to parse camo preset '{file}': {ex.Message}");
+                        TryLoadBuiltInFallbackFromFile(file);
+                    }
+                }
+
+                if (Directory.Exists(_overridesDir))
+                {
+                    foreach (string file in Directory.GetFiles(_overridesDir, "*.json").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            var ov = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(file));
+                            if (ov == null || string.IsNullOrWhiteSpace(ov.Id))
+                            {
+                                _logger.LogWarning($"Ignoring invalid camo preset override '{file}' (empty preset or missing Id).");
+                                continue;
+                            }
+
+                            if (_byId.TryGetValue(ov.Id, out CamoPreset basePreset))
+                            {
+                                if (string.IsNullOrWhiteSpace(ov.Name))
+                                    ov.Name = basePreset.Name;
+                                if (ov.Layer1 == null)
+                                    ov.Layer1 = basePreset.Layer1;
+                            }
+
+                            if (string.IsNullOrWhiteSpace(ov.Name))
+                                ov.Name = ov.Id;
+
+                            _byId[ov.Id] = ov;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning($"Failed to parse camo preset override '{file}' (keeping base preset): {ex.Message}");
+                        }
                     }
                 }
 
@@ -563,13 +635,60 @@ namespace MasteryCamo.Client
 
             defaults.AddRange(BotCamoPresets.CreateAll(CurrentPresetSchemaVersion));
 
+            _builtInPresetIds.Clear();
+            _builtInDefaults.Clear();
+
             foreach (var preset in defaults)
             {
+                _builtInPresetIds.Add(preset.Id);
+                _builtInDefaults[preset.Id] = ClonePreset(preset);
+
                 string path = Path.Combine(_camosDir, preset.Id + ".json");
-                if (File.Exists(path) && !NeedsPresetUpgrade(path))
-                    continue;
+                if (File.Exists(path))
+                {
+                    InspectBuiltInFile(path, out bool needsUpgrade, out bool isCorrupt);
+                    if (!needsUpgrade && !isCorrupt)
+                        continue;
+
+                    if (isCorrupt)
+                        TryBackupCorruptPreset(path, preset.Id);
+                }
 
                 File.WriteAllText(path, JsonConvert.SerializeObject(preset, Formatting.Indented));
+            }
+        }
+
+        private void TryLoadBuiltInFallbackFromFile(string file)
+        {
+            string stem = Path.GetFileNameWithoutExtension(file);
+            if (!string.IsNullOrEmpty(stem) && _builtInDefaults.TryGetValue(stem, out CamoPreset fallback))
+                _byId[fallback.Id] = ClonePreset(fallback);
+        }
+
+        private static CamoPreset ClonePreset(CamoPreset src)
+        {
+            string json = JsonConvert.SerializeObject(src);
+            return JsonConvert.DeserializeObject<CamoPreset>(json) ?? src;
+        }
+
+        private void TryBackupCorruptPreset(string filePath, string presetId)
+        {
+            try
+            {
+                Directory.CreateDirectory(_backupsDir);
+                string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+                string backupPath = Path.Combine(_backupsDir, $"{presetId}.corrupt-{stamp}.bak");
+                for (int i = 1; File.Exists(backupPath) && i < 100; i++)
+                    backupPath = Path.Combine(_backupsDir, $"{presetId}.corrupt-{stamp}-{i}.bak");
+
+                if (!File.Exists(backupPath))
+                    File.Copy(filePath, backupPath, false);
+
+                _logger.LogWarning($"Backed up corrupt built-in preset '{filePath}' to '{backupPath}' before restoring default.");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to back up corrupt preset '{filePath}': {ex.Message}");
             }
         }
 
@@ -594,16 +713,23 @@ namespace MasteryCamo.Client
             };
         }
 
-        private static bool NeedsPresetUpgrade(string path)
+        private static void InspectBuiltInFile(string path, out bool needsUpgrade, out bool isCorrupt)
         {
+            needsUpgrade = false;
+            isCorrupt = false;
             try
             {
                 var existing = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(path));
-                return existing == null || existing.PresetSchemaVersion < CurrentPresetSchemaVersion;
+                if (existing == null)
+                {
+                    isCorrupt = true;
+                    return;
+                }
+                needsUpgrade = existing.PresetSchemaVersion < CurrentPresetSchemaVersion;
             }
             catch
             {
-                return true;
+                isCorrupt = true;
             }
         }
 
@@ -799,12 +925,26 @@ namespace MasteryCamo.Client
             if (preset == null || string.IsNullOrWhiteSpace(preset.Id))
                 return string.Empty;
 
-            Directory.CreateDirectory(_camosDir);
+            string targetDir = _builtInPresetIds.Contains(preset.Id) ? _overridesDir : _camosDir;
+            Directory.CreateDirectory(targetDir);
             preset.PresetSchemaVersion = Math.Max(preset.PresetSchemaVersion, CurrentPresetSchemaVersion);
-            string path = Path.Combine(_camosDir, preset.Id + ".json");
+            string path = Path.Combine(targetDir, preset.Id + ".json");
             File.WriteAllText(path, JsonConvert.SerializeObject(preset, Formatting.Indented));
 
             _byId[preset.Id] = preset;
+            bool updatedInList = false;
+            for (int i = 0; i < _presets.Count; i++)
+            {
+                if (string.Equals(_presets[i].Id, preset.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    _presets[i] = preset;
+                    updatedInList = true;
+                    break;
+                }
+            }
+            if (!updatedInList)
+                _presets.Add(preset);
+
             if (_thumbnails.TryGetValue(preset.Id, out Texture2D oldThumb))
             {
                 if (oldThumb != null)
@@ -818,10 +958,17 @@ namespace MasteryCamo.Client
 
         public bool ReloadPresetFromDisk(string presetId)
         {
+            return ReloadPresetFromDisk(presetId, out _);
+        }
+
+        public bool ReloadPresetFromDisk(string presetId, out string loadedPath)
+        {
+            loadedPath = string.Empty;
             if (string.IsNullOrWhiteSpace(presetId))
                 return false;
 
-            string path = Path.Combine(_camosDir, presetId + ".json");
+            string overridePath = Path.Combine(_overridesDir, presetId + ".json");
+            string path = File.Exists(overridePath) ? overridePath : Path.Combine(_camosDir, presetId + ".json");
             if (!File.Exists(path))
                 return false;
 
@@ -852,6 +999,7 @@ namespace MasteryCamo.Client
                 }
 
                 ReloadGeneration++;
+                loadedPath = path;
                 return true;
             }
             catch (Exception ex)

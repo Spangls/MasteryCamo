@@ -259,6 +259,9 @@ namespace MasteryCamo.Client
     public sealed class CamoStoreFile
     {
         public int SchemaVersion { get; set; } = 1;
+        public string ProfileId { get; set; } = string.Empty;
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool LoadFailed { get; set; }
         public Dictionary<string, WeaponCamoAssignment> Weapons { get; set; } = new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
     }
 }

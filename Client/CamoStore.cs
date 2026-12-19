@@ -11,19 +11,41 @@ namespace MasteryCamo.Client
 {
     public sealed class CamoStore
     {
+        private sealed class CamoAckResponse
+        {
+            public bool Ok { get; set; }
+            public bool Changed { get; set; }
+        }
+
+        private sealed class PendingMutation
+        {
+            public string ProfileId;
+            public long Sequence;
+            public bool IsClear;
+            public string WeaponId;
+            public WeaponCamoAssignment AssignmentSnapshot;
+        }
+
         private const string RouteGet = "/masterycamo/assignments";
         private const string RouteSet = "/masterycamo/assignments/set";
         private const string RouteClear = "/masterycamo/assignments/clear";
         private const string RouteImport = "/masterycamo/assignments/import";
         private static readonly long SyncCooldownTicks = TimeSpan.FromSeconds(2).Ticks;
 
-        private readonly string _filePath;
-        private readonly string _legacyFilePath;
+        private readonly string _configDir;
+        private readonly string _profilesDir;
+        private readonly string _legacyConfigFilePath;
+        private readonly string _legacyMigratedFilePath;
+        private readonly string _legacyPluginFilePath;
         private readonly ManualLogSource _logger;
         private readonly object _pushLock = new object();
+        private readonly Dictionary<string, PendingMutation> _pendingMutations = new Dictionary<string, PendingMutation>(StringComparer.Ordinal);
         private Task _pendingPush = Task.CompletedTask;
+        private long _mutationSeq;
         private CamoStoreFile _data = new CamoStoreFile();
         private readonly Dictionary<string, WeaponCamoAssignment> _ephemeralWeapons = new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
+        private string _activeProfileId = string.Empty;
+        private bool _loadedFromUnmigratedLegacy;
         private long _lastSyncUtcTicks;
         private bool _loggedSyncWarning;
 
@@ -31,45 +53,178 @@ namespace MasteryCamo.Client
 
         public CamoStore(string pluginDir, ManualLogSource logger)
         {
-            _filePath = Path.Combine(BepInEx.Paths.ConfigPath, "MasteryCamo", "assignments.json");
-            _legacyFilePath = Path.Combine(pluginDir, "data", "assignments.json");
+            _configDir = Path.Combine(BepInEx.Paths.ConfigPath, "MasteryCamo");
+            _profilesDir = Path.Combine(_configDir, "profiles");
+            _legacyConfigFilePath = Path.Combine(_configDir, "assignments.json");
+            _legacyMigratedFilePath = Path.Combine(_configDir, "assignments.legacy.migrated.json");
+            _legacyPluginFilePath = Path.Combine(pluginDir, "data", "assignments.json");
             _logger = logger;
         }
 
         public void Load()
         {
-            if (TryReadStoreFile(_filePath, out CamoStoreFile loaded))
+            string sessionId = SanitizeProfileId(RequestHandler.SessionId);
+            if (!string.IsNullOrEmpty(sessionId))
             {
+                LoadForProfile(sessionId);
+                return;
+            }
+
+            _activeProfileId = string.Empty;
+            _loadedFromUnmigratedLegacy = false;
+            _data = new CamoStoreFile();
+        }
+
+        private void LoadForProfile(string profileId)
+        {
+            _activeProfileId = profileId;
+            _loadedFromUnmigratedLegacy = false;
+
+            string profilePath = GetProfileCachePath(profileId);
+            if (TryReadStoreFile(profilePath, out CamoStoreFile loaded, out bool corrupt))
+            {
+                loaded.ProfileId = profileId;
                 _data = loaded;
                 return;
             }
 
-            if (TryReadStoreFile(_legacyFilePath, out CamoStoreFile legacy))
+            if (corrupt)
             {
-                _data = legacy;
-                Save();
-                _logger.LogInfo($"Migrated camo assignments from '{_legacyFilePath}' to '{_filePath}'.");
+                _data = new CamoStoreFile { ProfileId = profileId };
                 return;
             }
 
-            _data = new CamoStoreFile();
+            if (!HasAnyProfileCacheFiles() && !File.Exists(_legacyMigratedFilePath))
+            {
+                if (TryReadLegacyStore(_legacyConfigFilePath, profileId, out CamoStoreFile legacy) ||
+                    TryReadLegacyStore(_legacyPluginFilePath, profileId, out legacy))
+                {
+                    legacy.ProfileId = profileId;
+                    _data = legacy;
+                    _loadedFromUnmigratedLegacy = true;
+                    _logger.LogInfo($"Loaded legacy camo assignments for one-time migration into profile '{profileId}'.");
+                    return;
+                }
+            }
+
+            _data = new CamoStoreFile { ProfileId = profileId };
+        }
+
+        private bool TryReadLegacyStore(string path, string profileId, out CamoStoreFile result)
+        {
+            result = null;
+            if (!TryReadStoreFile(path, out CamoStoreFile parsed, out _))
+                return false;
+
+            if (!string.IsNullOrEmpty(parsed.ProfileId) && !string.Equals(parsed.ProfileId, profileId, StringComparison.Ordinal))
+                return false;
+
+            result = parsed;
+            return true;
+        }
+
+        private bool HasAnyProfileCacheFiles()
+        {
+            try
+            {
+                return Directory.Exists(_profilesDir) && Directory.GetFiles(_profilesDir, "*.json").Length > 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private string GetProfileCachePath(string profileId) => Path.Combine(_profilesDir, profileId + ".json");
+
+        private static string SanitizeProfileId(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+                return string.Empty;
+
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char c = raw[i];
+                bool ok = (c >= 'a' && c <= 'z') ||
+                          (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9') ||
+                          c == '_' || c == '-';
+                if (!ok)
+                    return string.Empty;
+            }
+            return raw;
+        }
+
+        private bool EnsureActiveProfileMatchesSession()
+        {
+            string sessionId = SanitizeProfileId(RequestHandler.SessionId);
+            if (string.IsNullOrEmpty(sessionId))
+                return false;
+
+            if (!string.Equals(_activeProfileId, sessionId, StringComparison.Ordinal))
+            {
+                if (!string.IsNullOrEmpty(_activeProfileId))
+                    WaitForPendingPush(1500);
+
+                _ephemeralWeapons.Clear();
+                HasSyncedFromServer = false;
+                _lastSyncUtcTicks = 0;
+                LoadForProfile(sessionId);
+            }
+            return true;
         }
 
         public void Save()
         {
+            string profileId = !string.IsNullOrEmpty(_activeProfileId)
+                ? _activeProfileId
+                : SanitizeProfileId(RequestHandler.SessionId);
+            if (string.IsNullOrEmpty(profileId))
+                return;
+
+            string filePath = GetProfileCachePath(profileId);
+            string tmpPath = filePath + ".tmp";
             try
             {
-                string dir = Path.GetDirectoryName(_filePath);
-                if (!string.IsNullOrEmpty(dir))
-                    Directory.CreateDirectory(dir);
-
+                Directory.CreateDirectory(_profilesDir);
+                _data.ProfileId = profileId;
                 string json = JsonConvert.SerializeObject(_data, Formatting.Indented);
-                File.WriteAllText(_filePath, json);
+                File.WriteAllText(tmpPath, json);
+                ReplaceFileAtomic(tmpPath, filePath);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning($"Failed to save camo assignments to '{_filePath}': {ex.Message}");
+                _logger.LogWarning($"Failed to save camo assignments to '{filePath}': {ex.Message}");
+                try
+                {
+                    if (File.Exists(tmpPath))
+                        File.Delete(tmpPath);
+                }
+                catch
+                {
+                    // Ignore cleanup error.
+                }
             }
+        }
+
+        private static void ReplaceFileAtomic(string tmpPath, string targetPath)
+        {
+            if (File.Exists(targetPath))
+            {
+                try
+                {
+                    File.Replace(tmpPath, targetPath, null);
+                    return;
+                }
+                catch
+                {
+                    File.Copy(tmpPath, targetPath, true);
+                    File.Delete(tmpPath);
+                    return;
+                }
+            }
+
+            File.Move(tmpPath, targetPath);
         }
 
         public WeaponCamoAssignment Get(string weaponId)
@@ -124,11 +279,17 @@ namespace MasteryCamo.Client
             if (assignment == null || string.IsNullOrEmpty(assignment.WeaponId))
                 return;
 
+            EnsureActiveProfileMatchesSession();
             SetMemoryOnly(assignment);
             Save();
 
-            string payload = JsonConvert.SerializeObject(new { Assignment = assignment });
-            EnqueueServerPush(RouteSet, payload);
+            if (string.IsNullOrEmpty(_activeProfileId))
+                return;
+
+            WeaponCamoAssignment snapshot = CloneAssignment(assignment);
+            string payload = JsonConvert.SerializeObject(new { Assignment = snapshot });
+            long seq = RecordPendingMutation(_activeProfileId, assignment.WeaponId, isClear: false, snapshot);
+            EnqueueServerPush(_activeProfileId, assignment.WeaponId, seq, RouteSet, payload);
         }
 
         public bool Clear(string weaponId)
@@ -136,27 +297,34 @@ namespace MasteryCamo.Client
             if (string.IsNullOrEmpty(weaponId))
                 return false;
 
+            EnsureActiveProfileMatchesSession();
             bool removedEphemeral = _ephemeralWeapons.Remove(weaponId);
             if (!_data.Weapons.Remove(weaponId))
                 return removedEphemeral;
 
             Save();
 
-            string payload = JsonConvert.SerializeObject(new { WeaponId = weaponId });
-            EnqueueServerPush(RouteClear, payload);
+            if (!string.IsNullOrEmpty(_activeProfileId))
+            {
+                string payload = JsonConvert.SerializeObject(new { WeaponId = weaponId });
+                long seq = RecordPendingMutation(_activeProfileId, weaponId, isClear: true, null);
+                EnqueueServerPush(_activeProfileId, weaponId, seq, RouteClear, payload);
+            }
             return true;
         }
 
         public bool SyncFromServer(bool force = false)
         {
-            if (string.IsNullOrEmpty(RequestHandler.SessionId))
+            if (!EnsureActiveProfileMatchesSession())
                 return false;
 
+            string sessionId = _activeProfileId;
             long nowTicks = DateTime.UtcNow.Ticks;
             if (!force && HasSyncedFromServer && (nowTicks - _lastSyncUtcTicks) < SyncCooldownTicks)
                 return false;
 
-            WaitForPendingPush(1500);
+            WaitForPendingPush(2000);
+            RetryPendingMutationsSync(sessionId);
 
             try
             {
@@ -165,28 +333,56 @@ namespace MasteryCamo.Client
                     return false;
 
                 CamoStoreFile serverData = JsonConvert.DeserializeObject<CamoStoreFile>(response);
-                if (serverData == null)
+                if (serverData == null || serverData.LoadFailed)
+                {
+                    if (!_loggedSyncWarning)
+                    {
+                        _loggedSyncWarning = true;
+                        _logger.LogWarning("Server reported storage failure when loading camo assignments; keeping local cache.");
+                    }
                     return false;
+                }
 
-                // One-time migration of existing local assignments to an empty server profile store.
+                bool serverEmpty = serverData.Weapons == null || serverData.Weapons.Count == 0;
+                bool canImportLocal = _loadedFromUnmigratedLegacy || string.Equals(_data.ProfileId, sessionId, StringComparison.Ordinal);
+
+                // One-time import only from unmigrated legacy file or this profile's own local cache.
                 if (!HasSyncedFromServer &&
-                    (serverData.Weapons == null || serverData.Weapons.Count == 0) &&
+                    serverEmpty &&
                     _data.Weapons != null &&
-                    _data.Weapons.Count > 0)
+                    _data.Weapons.Count > 0 &&
+                    canImportLocal)
                 {
                     string importPayload = JsonConvert.SerializeObject(new { Weapons = _data.Weapons });
                     string importResponse = RequestHandler.PostJson(RouteImport, importPayload);
                     CamoStoreFile imported = !string.IsNullOrWhiteSpace(importResponse)
                         ? JsonConvert.DeserializeObject<CamoStoreFile>(importResponse)
                         : null;
-                    if (imported != null)
-                        serverData = imported;
+                    if (imported == null || imported.LoadFailed)
+                    {
+                        if (!_loggedSyncWarning)
+                        {
+                            _loggedSyncWarning = true;
+                            _logger.LogWarning("Failed to import local camo assignments into server profile; keeping local cache.");
+                        }
+                        return false;
+                    }
+
+                    serverData = imported;
+                    if (_loadedFromUnmigratedLegacy)
+                    {
+                        MarkLegacyFileMigrated();
+                        _loadedFromUnmigratedLegacy = false;
+                    }
                 }
 
                 serverData.Weapons = serverData.Weapons != null
                     ? new Dictionary<string, WeaponCamoAssignment>(serverData.Weapons, StringComparer.Ordinal)
                     : new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
 
+                ApplyPendingMutationsOverlay(sessionId, serverData.Weapons);
+
+                serverData.ProfileId = sessionId;
                 _data = serverData;
                 HasSyncedFromServer = true;
                 _lastSyncUtcTicks = DateTime.UtcNow.Ticks;
@@ -205,18 +401,36 @@ namespace MasteryCamo.Client
             }
         }
 
-        private bool TryReadStoreFile(string path, out CamoStoreFile result)
+        private void MarkLegacyFileMigrated()
         {
-            result = null;
             try
             {
-                if (string.IsNullOrEmpty(path) || !File.Exists(path))
-                    return false;
+                if (File.Exists(_legacyConfigFilePath) && !File.Exists(_legacyMigratedFilePath))
+                    File.Move(_legacyConfigFilePath, _legacyMigratedFilePath);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to archive migrated legacy file '{_legacyConfigFilePath}': {ex.Message}");
+            }
+        }
 
+        private bool TryReadStoreFile(string path, out CamoStoreFile result, out bool corrupt)
+        {
+            result = null;
+            corrupt = false;
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                return false;
+
+            try
+            {
                 string json = File.ReadAllText(path);
                 CamoStoreFile parsed = JsonConvert.DeserializeObject<CamoStoreFile>(json);
                 if (parsed == null)
+                {
+                    corrupt = true;
+                    TryBackupCorruptFile(path);
                     return false;
+                }
 
                 if (parsed.Weapons == null)
                     parsed.Weapons = new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
@@ -228,27 +442,172 @@ namespace MasteryCamo.Client
             }
             catch (Exception ex)
             {
+                corrupt = true;
                 _logger.LogWarning($"Failed to load camo assignments from '{path}': {ex.Message}");
+                TryBackupCorruptFile(path);
                 return false;
             }
         }
 
-        private void EnqueueServerPush(string route, string jsonPayload)
+        private void TryBackupCorruptFile(string filePath)
+        {
+            try
+            {
+                if (!File.Exists(filePath))
+                    return;
+
+                string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+                string backupPath = $"{filePath}.corrupt-{stamp}.bak";
+                for (int i = 1; File.Exists(backupPath) && i < 100; i++)
+                    backupPath = $"{filePath}.corrupt-{stamp}-{i}.bak";
+
+                if (!File.Exists(backupPath))
+                    File.Copy(filePath, backupPath, false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to back up corrupt file '{filePath}': {ex.Message}");
+            }
+        }
+
+        private static WeaponCamoAssignment CloneAssignment(WeaponCamoAssignment src)
+        {
+            string json = JsonConvert.SerializeObject(src);
+            return JsonConvert.DeserializeObject<WeaponCamoAssignment>(json) ?? src;
+        }
+
+        private long RecordPendingMutation(string profileId, string weaponId, bool isClear, WeaponCamoAssignment snapshot)
+        {
+            lock (_pushLock)
+            {
+                long seq = ++_mutationSeq;
+                _pendingMutations[weaponId] = new PendingMutation
+                {
+                    ProfileId = profileId,
+                    Sequence = seq,
+                    IsClear = isClear,
+                    WeaponId = weaponId,
+                    AssignmentSnapshot = snapshot
+                };
+                return seq;
+            }
+        }
+
+        private void ConfirmPendingMutation(string profileId, string weaponId, long seq)
+        {
+            lock (_pushLock)
+            {
+                if (_pendingMutations.TryGetValue(weaponId, out PendingMutation cur) &&
+                    cur.Sequence == seq &&
+                    string.Equals(cur.ProfileId, profileId, StringComparison.Ordinal))
+                {
+                    _pendingMutations.Remove(weaponId);
+                }
+            }
+        }
+
+        private void RetryPendingMutationsSync(string profileId)
+        {
+            List<PendingMutation> pending = null;
+            lock (_pushLock)
+            {
+                foreach (PendingMutation m in _pendingMutations.Values)
+                {
+                    if (string.Equals(m.ProfileId, profileId, StringComparison.Ordinal))
+                    {
+                        if (pending == null)
+                            pending = new List<PendingMutation>();
+                        pending.Add(m);
+                    }
+                }
+            }
+
+            if (pending == null)
+                return;
+
+            pending.Sort((a, b) => a.Sequence.CompareTo(b.Sequence));
+            for (int i = 0; i < pending.Count; i++)
+            {
+                PendingMutation m = pending[i];
+                string route = m.IsClear ? RouteClear : RouteSet;
+                string payload = m.IsClear
+                    ? JsonConvert.SerializeObject(new { WeaponId = m.WeaponId })
+                    : JsonConvert.SerializeObject(new { Assignment = m.AssignmentSnapshot });
+                try
+                {
+                    string response = RequestHandler.PostJson(route, payload);
+                    if (IsAckOk(response))
+                        ConfirmPendingMutation(m.ProfileId, m.WeaponId, m.Sequence);
+                }
+                catch (Exception ex)
+                {
+                    if (!_loggedSyncWarning)
+                    {
+                        _loggedSyncWarning = true;
+                        _logger.LogWarning($"Failed to retry camo mutation to '{route}': {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        private void ApplyPendingMutationsOverlay(string profileId, Dictionary<string, WeaponCamoAssignment> target)
+        {
+            lock (_pushLock)
+            {
+                foreach (PendingMutation m in _pendingMutations.Values)
+                {
+                    if (!string.Equals(m.ProfileId, profileId, StringComparison.Ordinal))
+                        continue;
+
+                    if (m.IsClear)
+                        target.Remove(m.WeaponId);
+                    else if (m.AssignmentSnapshot != null)
+                        target[m.WeaponId] = CloneAssignment(m.AssignmentSnapshot);
+                }
+            }
+        }
+
+        private static bool IsAckOk(string response)
+        {
+            if (string.IsNullOrWhiteSpace(response))
+                return false;
+
+            try
+            {
+                CamoAckResponse ack = JsonConvert.DeserializeObject<CamoAckResponse>(response);
+                return ack != null && ack.Ok;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private void EnqueueServerPush(string profileId, string weaponId, long seq, string route, string jsonPayload)
         {
             if (string.IsNullOrEmpty(RequestHandler.SessionId))
                 return;
 
             lock (_pushLock)
             {
-                _pendingPush = _pendingPush.ContinueWith(_ => PushPayloadAsync(route, jsonPayload)).Unwrap();
+                _pendingPush = _pendingPush.ContinueWith(_ => PushPayloadAsync(profileId, weaponId, seq, route, jsonPayload)).Unwrap();
             }
         }
 
-        private async Task PushPayloadAsync(string route, string jsonPayload)
+        private async Task PushPayloadAsync(string profileId, string weaponId, long seq, string route, string jsonPayload)
         {
             try
             {
-                await RequestHandler.PostJsonAsync(route, jsonPayload).ConfigureAwait(false);
+                string response = await RequestHandler.PostJsonAsync(route, jsonPayload).ConfigureAwait(false);
+                if (IsAckOk(response))
+                {
+                    ConfirmPendingMutation(profileId, weaponId, seq);
+                }
+                else if (!_loggedSyncWarning)
+                {
+                    _loggedSyncWarning = true;
+                    _logger.LogWarning($"Server rejected camo mutation on '{route}'; keeping pending retry.");
+                }
             }
             catch (Exception ex)
             {
@@ -260,7 +619,7 @@ namespace MasteryCamo.Client
             }
         }
 
-        private void WaitForPendingPush(int timeoutMs)
+        private bool WaitForPendingPush(int timeoutMs)
         {
             Task pushTask;
             lock (_pushLock)
@@ -269,15 +628,16 @@ namespace MasteryCamo.Client
             }
 
             if (pushTask == null || pushTask.IsCompleted)
-                return;
+                return true;
 
             try
             {
-                pushTask.Wait(timeoutMs);
+                return pushTask.Wait(timeoutMs);
             }
             catch
             {
                 // PushPayloadAsync handles logging.
+                return true;
             }
         }
 

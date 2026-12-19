@@ -19,6 +19,8 @@ namespace MasteryCamo.Client
         private PreviewLightingRig _lightingRig;
         private PreviewPartHighlighter _partHighlighter;
 
+        public event Action BeforeCloseOrSwitch;
+
         public Profile ActiveProfile { get; private set; }
         public float StudioLightIntensity => _lightingRig?.Intensity ?? (Plugin.Instance?.PreviewStudioLight?.Value ?? 1.0f);
 
@@ -42,6 +44,10 @@ namespace MasteryCamo.Client
         {
             if (uiContext == null || weapon == null)
                 return;
+
+            BeforeCloseOrSwitch?.Invoke();
+            if (IsOpen || _iconRefreshPending)
+                FlushIconRefresh();
 
             ActiveProfile = UiProfileRef(uiContext);
             StashWeapon = weapon;
@@ -159,6 +165,7 @@ namespace MasteryCamo.Client
 
         public void Close()
         {
+            BeforeCloseOrSwitch?.Invoke();
             _lightingRig?.Dispose();
             _lightingRig = null;
             _partHighlighter?.Dispose();

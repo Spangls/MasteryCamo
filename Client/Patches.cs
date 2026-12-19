@@ -281,6 +281,12 @@ namespace MasteryCamo.Client
         {
             Plugin.Instance?.Materials?.OnRemoveMod(__instance, slot);
         }
+
+        [PatchPostfix]
+        private static void Postfix(Firearms __instance, Slot slot)
+        {
+            Plugin.Instance?.Materials?.OnAfterRemoveMod(__instance, slot);
+        }
     }
 
     internal sealed class AssetPoolObjectReturnToPoolPatch : ModulePatch

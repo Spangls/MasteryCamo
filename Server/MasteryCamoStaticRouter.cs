@@ -25,17 +25,19 @@ public sealed class MasteryCamoStaticRouter : StaticRouter
                 "/masterycamo/assignments/set",
                 (_, info, sessionId, _, _) =>
                 {
-                    bool changed = info?.Assignment != null &&
-                                   assignmentService.SetAssignment(sessionId.ToString(), info.Assignment);
-                    return ValueTask.FromResult(httpResponseUtil.NoBody(new CamoAckResponse { Ok = true, Changed = changed }));
+                    bool changed = false;
+                    bool ok = info?.Assignment != null &&
+                              assignmentService.TrySetAssignment(sessionId.ToString(), info.Assignment, out changed);
+                    return ValueTask.FromResult(httpResponseUtil.NoBody(new CamoAckResponse { Ok = ok, Changed = ok && changed }));
                 }),
             new RouteAction<ClearCamoAssignmentRequest>(
                 "/masterycamo/assignments/clear",
                 (_, info, sessionId, _, _) =>
                 {
-                    bool changed = info != null &&
-                                   assignmentService.ClearAssignment(sessionId.ToString(), info.WeaponId);
-                    return ValueTask.FromResult(httpResponseUtil.NoBody(new CamoAckResponse { Ok = true, Changed = changed }));
+                    bool changed = false;
+                    bool ok = info != null &&
+                              assignmentService.TryClearAssignment(sessionId.ToString(), info.WeaponId, out changed);
+                    return ValueTask.FromResult(httpResponseUtil.NoBody(new CamoAckResponse { Ok = ok, Changed = ok && changed }));
                 }),
             new RouteAction<ImportCamoAssignmentsRequest>(
                 "/masterycamo/assignments/import",
