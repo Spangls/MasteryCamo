@@ -140,6 +140,31 @@ namespace MasteryCamo.Client
         public float VeinIntensity { get; set; } = 1.45f;
         public float VeinSharpness { get; set; } = 4.0f;
         public float SparkleIntensity { get; set; } = 0.45f;
+        public float GlitterDensity { get; set; } = 1.0f;
+        public float GlitterSize { get; set; } = 1.0f;
+        public float GlitterSpeed { get; set; } = 1.0f;
+        public float GlitterTwinkleIntensity { get; set; } = 0.45f;
+        public float GlitterTwinkleSpeed { get; set; } = 1.0f;
+        public float GlitterDeformation { get; set; } = 0.25f;
+        public float GlitterMaxDensity { get; set; } = 3.5f;
+        public float GlitterMaxSize { get; set; } = 1.3f;
+        public float GlitterMaxBrightness { get; set; } = 1.5f;
+        public float GlitterMaxStretch { get; set; } = 1.8f;
+        public bool GlitterHalosEnabled { get; set; } = true;
+        public float GlitterRedHaloStrength { get; set; } = 1.0f;
+        public float GlitterMagentaHaloStrength { get; set; } = 0.6f;
+        public float GlitterRedHaloRadius { get; set; } = 1.8f;
+        public float GlitterMagentaHaloRadius { get; set; } = 3.2f;
+        public string GlitterRedHaloColorHex { get; set; } = "#FF183C";
+        public string GlitterMagentaHaloColorHex { get; set; } = "#FF006E";
+        public bool StarsEnabled { get; set; } = true;
+        public float StarIntensity { get; set; } = 1.0f;
+        public float StarDensity { get; set; } = 1.0f;
+        public float StarSize { get; set; } = 1.0f;
+        public float StarParallax { get; set; } = 1.5f;
+        public float StarOcclusion { get; set; } = 1.0f;
+        public float StarTwinkle { get; set; } = 1.0f;
+        public float StarDriftSpeed { get; set; } = 0.0f;
     }
 
     public sealed class CamoPreset
@@ -162,6 +187,8 @@ namespace MasteryCamo.Client
         public int ProjectionMode { get; set; }
         public float TriplanarScale { get; set; } = 4.0f;
         public int DefaultTextureRotationSteps { get; set; }
+        public float DefaultTextureOffsetX { get; set; }
+        public float DefaultTextureOffsetY { get; set; }
         public CamoLayerConfig Layer1 { get; set; } = new CamoLayerConfig();
         public CamoLayerConfig Layer2 { get; set; } = new CamoLayerConfig();
         public CamoLayerConfig Layer3 { get; set; } = new CamoLayerConfig();

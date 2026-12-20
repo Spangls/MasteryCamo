@@ -46,6 +46,8 @@ Never mutate `Renderer.sharedMaterial` directly. Always instantiate tracked per-
   - Mode `4`: Dual-Depth Timascus Parallax
   - Mode `5`: Converging Self-Lit Tech Mosaic (`Harmonic Breach`, driven by `_WeaponLengthAxis`)
   - Mode `6`: Etched Gloss/Matte Mask (`Platinum` L2 pure-black matte vs gloss contours)
+  - Mode `7`: Relief Forged Metal & Polymer (`Platinum MW4`, `Gold`)
+  - Mode `8`: BO6 Dark Matter (curl-advected viscous fluid, 2D cobalt/purple/magenta swirls, stardust, and reactive fiery orange embers)
 - **Projected Stickers:** Up to 8 shader-projected slots (`_StickerTex0..7`, `_StickerMatrix0..7`, `_StickerDir0..7`) with optional opposite-side mirroring and single-pass surface compositing.
 - **Preview Tooling:**
   - **Dual-Panel IMGUI:** Top-left controls panel + right workspace tabs (`Camos`, `Parts`, `Stickers`, optional `Editor` with floating `ImGuiColorPickerPopup` HSV wheel and toggleable tooltips).

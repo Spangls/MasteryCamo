@@ -54,7 +54,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _Layer3EmissionIntensity ("Layer 3 Emission Intensity", Range(0, 4)) = 0
 
         [Header(Mastery FX)]
-        _MasteryMode ("0=Standard 1=DarkMatter 2=Polyatomic 3=MasteryMetal 4=Timascus 5=HarmonicBreach 6=GlossMatte 7=PlatinumRelief", Float) = 0
+        _MasteryMode ("0=Standard 1=DarkMatter 2=Polyatomic 3=MasteryMetal 4=Timascus 5=HarmonicBreach 6=GlossMatte 7=PlatinumRelief 8=DarkMatterBO6", Float) = 0
         _WeaponLengthAxis ("Weapon Length Axis (XYZ/HalfLen, W=Center/HalfLen)", Vector) = (0, 0, 2.5, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 0, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
@@ -71,6 +71,14 @@ Shader "MasteryCamo/UberWeaponCamo"
         _VeinIntensity ("Vein Emission Intensity", Range(0, 4)) = 1.45
         _VeinSharpness ("Vein Sharpness", Range(1, 10)) = 4.0
         _SparkleIntensity ("Starfield Sparkle", Range(0, 2)) = 0.45
+        _GlitterParamsA ("Glitter (Density, Size, Speed, Deform)", Vector) = (1.0, 1.0, 1.0, 0.25)
+        _GlitterParamsB ("Glitter Twinkle (Intensity, Speed, 0, 0)", Vector) = (0.45, 1.0, 0.0, 0.0)
+        _GlitterReactiveParams ("Glitter Reactive Max (Dens, Size, Bright, Stretch)", Vector) = (3.5, 1.3, 1.5, 1.8)
+        _GlitterHaloParams ("Glitter Halos (RedStr, MagStr, RedRad, MagRad)", Vector) = (1.0, 0.6, 1.8, 3.2)
+        _GlitterRedHaloColor ("Glitter Red Halo Color", Color) = (1.0, 0.094, 0.235, 1.0)
+        _GlitterMagentaHaloColor ("Glitter Magenta Halo Color", Color) = (1.0, 0.0, 0.431, 1.0)
+        _StarParamsA ("DM Stars (Intensity, Density, Size, Parallax)", Vector) = (1.0, 1.0, 1.0, 1.5)
+        _StarParamsB ("DM Stars Extra (Occlusion, Twinkle, DriftSpeed, 0)", Vector) = (1.0, 1.0, 0.0, 0.0)
         _ReactiveLevel ("Killstreak Reactive Level", Range(0, 2)) = 0
         _StudioReflection ("Studio Softbox Reflection", Range(0, 2)) = 0
         _InRaid ("Active Raid Lighting Calibration (0=Preview/Hideout 1=Raid)", Range(0, 1)) = 0
@@ -183,6 +191,14 @@ Shader "MasteryCamo/UberWeaponCamo"
         half _VeinIntensity;
         half _VeinSharpness;
         half _SparkleIntensity;
+        float4 _GlitterParamsA;
+        float4 _GlitterParamsB;
+        float4 _GlitterReactiveParams;
+        float4 _GlitterHaloParams;
+        fixed4 _GlitterRedHaloColor;
+        fixed4 _GlitterMagentaHaloColor;
+        float4 _StarParamsA;
+        float4 _StarParamsB;
         half _ReactiveLevel;
         half _StudioReflection;
         half _InRaid;
@@ -360,6 +376,351 @@ Shader "MasteryCamo/UberWeaponCamo"
             cellHash = Hash22(cid);
         }
 
+        float StarClusterNoise2D(float2 p)
+        {
+            float2 i = floor(p);
+            float2 f = frac(p);
+            float2 u = f * f * (3.0 - 2.0 * f);
+            float a = Hash22(i + float2(0.0, 0.0)).x;
+            float b = Hash22(i + float2(1.0, 0.0)).x;
+            float c = Hash22(i + float2(0.0, 1.0)).x;
+            float d = Hash22(i + float2(1.0, 1.0)).x;
+            return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+        }
+
+        void EvalDarkMatterStarsSubgrid(
+            float2 uv,
+            float pxUV,
+            float gridScale,
+            float baseProb,
+            float sizeScale,
+            float twinkleScale,
+            float time,
+            float seed,
+            out fixed3 coreColOut,
+            out float coreAlphaOut,
+            out fixed3 haloColOut)
+        {
+            coreColOut = fixed3(0.0, 0.0, 0.0);
+            coreAlphaOut = 0.0;
+            haloColOut = fixed3(0.0, 0.0, 0.0);
+
+            float2 seedOff = float2(seed * 17.31, seed * 9.73);
+            float2 s = uv * gridScale + seedOff;
+            float2 baseCell = floor(s - 0.5);
+            float2 local = s - baseCell;
+
+            float pxCell = max(pxUV * gridScale, 1e-5);
+            float rMin = pxCell * 0.78;
+            float aaEdge = pxCell * 0.65;
+
+            fixed3 cWhite = fixed3(1.000, 1.000, 1.000);
+            fixed3 cCool  = fixed3(0.894, 0.929, 1.000);
+            fixed3 cBlue  = fixed3(0.722, 0.835, 1.000);
+            fixed3 cLilac = fixed3(0.898, 0.808, 1.000);
+
+            [unroll]
+            for (int oy = 0; oy <= 1; oy++)
+            {
+                [unroll]
+                for (int ox = 0; ox <= 1; ox++)
+                {
+                    float2 cell = baseCell + float2((float)ox, (float)oy);
+                    float2 h12 = Hash22(cell + float2(seed * 13.7, seed * 29.3));
+                    float2 h34 = Hash22(cell + float2(41.9 + seed * 5.3, 19.1 + seed * 37.1));
+
+                    float2 cellUV = (cell + 0.5 - seedOff) / gridScale;
+                    float clusterMod = lerp(0.55, 1.55, StarClusterNoise2D(cellUV * 3.8 + float2(5.1, 2.7)));
+                    float spawnP = saturate(baseProb * clusterMod);
+                    float thresh = 1.0 - spawnP;
+                    float active = smoothstep(thresh - 0.03, thresh + 0.01, h34.x);
+
+                    if (active > 0.001)
+                    {
+                        float2 p = float2((float)ox, (float)oy) + 0.16 + h12 * 0.68 - local;
+                        float d = length(p);
+
+                        if (d < 0.65)
+                        {
+                            float2 h56 = Hash22(cell + float2(73.1 + seed * 11.3, 53.7 + seed * 23.9));
+                            float2 h78 = Hash22(cell + float2(97.3 + seed * 3.7, 61.9 + seed * 17.9));
+
+                            float cat = h34.y;
+                            float relSize, relBright, twAmp, twPeriod, haloMult, haloRadMult;
+                            if (cat < 0.80)
+                            {
+                                float u = cat / 0.80;
+                                relSize = lerp(0.50, 1.00, u);
+                                relBright = lerp(0.40, 0.80, h56.x);
+                                twAmp = lerp(0.05, 0.12, h78.x);
+                                twPeriod = lerp(2.0, 5.0, h56.y);
+                                haloMult = 0.0;
+                                haloRadMult = 1.0;
+                            }
+                            else if (cat < 0.98)
+                            {
+                                float u = (cat - 0.80) / 0.18;
+                                relSize = lerp(1.00, 1.60, u);
+                                relBright = lerp(0.80, 1.20, h56.x);
+                                twAmp = lerp(0.10, 0.20, h78.x);
+                                twPeriod = lerp(2.0, 6.0, h56.y);
+                                haloMult = lerp(0.10, 0.15, u);
+                                haloRadMult = lerp(1.5, 2.0, h56.x);
+                            }
+                            else
+                            {
+                                float u = (cat - 0.98) / 0.02;
+                                relSize = lerp(1.60, 2.40, u);
+                                relBright = lerp(1.20, 1.60, h56.x);
+                                twAmp = lerp(0.15, 0.25, h78.x);
+                                twPeriod = lerp(3.0, 7.0, h56.y);
+                                haloMult = lerp(0.14, 0.20, u);
+                                haloRadMult = lerp(2.0, 2.5, h56.x);
+                            }
+
+                            float r = min(0.28, 0.00185 * relSize * sizeScale * gridScale);
+                            float rEff = max(r, rMin);
+                            float subpx = r / rEff;
+                            float energyComp = subpx * subpx;
+
+                            float freq = 1.0 / twPeriod;
+                            float phase = (h56.y + h12.x) * 6.2831853;
+                            float twinkle = max(0.35, 1.0 + sin(time * freq * 6.2831853 + phase) * (twAmp * twinkleScale));
+
+                            fixed3 sCol;
+                            if (h78.y < 0.65)
+                                sCol = lerp(cWhite, cCool, smoothstep(0.50, 0.65, h78.y) * 0.35);
+                            else if (h78.y < 0.85)
+                                sCol = lerp(cCool, cWhite, ((h78.y - 0.65) / 0.20) * 0.25);
+                            else if (h78.y < 0.95)
+                                sCol = lerp(cBlue, cCool, ((h78.y - 0.85) / 0.10) * 0.35);
+                            else
+                                sCol = lerp(cLilac, cCool, ((h78.y - 0.95) / 0.05) * 0.30);
+
+                            float coreMask = 1.0 - smoothstep(0.0, rEff + aaEdge, d);
+                            coreMask = coreMask * coreMask * energyComp * active;
+                            float starLum = relBright * twinkle;
+                            float contribAlpha = saturate(coreMask * starLum);
+                            coreColOut = max(coreColOut, sCol * (coreMask * starLum));
+                            coreAlphaOut = max(coreAlphaOut, contribAlpha);
+
+                            if (haloMult > 0.001)
+                            {
+                                float hRad = min(0.64, max(r * haloRadMult, rEff * 1.4));
+                                float hFall = 1.0 - smoothstep(0.0, hRad + aaEdge, d);
+                                float haloMask = hFall * hFall * hFall * haloMult * energyComp * active * starLum;
+                                fixed3 hCol = lerp(sCol, cCool, 0.5);
+                                haloColOut = min(fixed3(0.45, 0.48, 0.55), haloColOut + hCol * haloMask);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        void EvalDarkMatterStarsPlane(
+            float2 uv,
+            float pxUV,
+            float density,
+            float sizeScale,
+            float twinkleScale,
+            float time,
+            out fixed3 coreColOut,
+            out float coreAlphaOut,
+            out fixed3 haloColOut)
+        {
+            float baseProb = 0.26 * density;
+            fixed3 cA, cB, hA, hB;
+            float aA, aB;
+
+            EvalDarkMatterStarsSubgrid(uv, pxUV, 26.0, baseProb, sizeScale, twinkleScale, time, 1.3, cA, aA, hA);
+            float2 uvB = float2(uv.x * 0.7986 - uv.y * 0.6018, uv.x * 0.6018 + uv.y * 0.7986) + float2(0.37, 0.61);
+            EvalDarkMatterStarsSubgrid(uvB, pxUV, 34.0, baseProb, sizeScale, twinkleScale, time, 5.7, cB, aB, hB);
+
+            coreColOut = max(cA, cB);
+            coreAlphaOut = max(aA, aB);
+            haloColOut = min(fixed3(0.50, 0.52, 0.60), hA + hB);
+        }
+
+        void EvalDarkMatterGlitter(
+            float2 uv,
+            float gridScale,
+            float density,
+            float time,
+            float seed,
+            float radiusBase,
+            float sizeScale,
+            float brightMult,
+            float stretchMult,
+            float flowAng,
+            float twinkleInt,
+            float twinkleSpeed,
+            float fluidTurbidity,
+            float redHaloRad,
+            float magHaloRad,
+            float haloRadMult,
+            float halosEnabled,
+            out float bodyOut,
+            out float coreOut,
+            out float glintOut,
+            out float innerGlowOut,
+            out float outerGlowOut,
+            out float hueOut,
+            out float depthOut)
+        {
+            float2 s = uv * gridScale + float2(seed * 13.37, seed * 7.19);
+            float2 iuv = floor(s);
+            float2 fuv = frac(s);
+
+            bodyOut = 0.0;
+            coreOut = 0.0;
+            glintOut = 0.0;
+            innerGlowOut = 0.0;
+            outerGlowOut = 0.0;
+            hueOut = 0.5;
+            depthOut = 0.5;
+
+            float thresh = 1.0 - density;
+            float stretchT = saturate((stretchMult - 1.0) / 0.8);
+            float twinkleScale = min(2.0, twinkleInt / 0.45);
+            float glintScale = min(1.5, twinkleInt / 0.45);
+
+            [unroll]
+            for (int oy = -1; oy <= 1; oy++)
+            {
+                [unroll]
+                for (int ox = -1; ox <= 1; ox++)
+                {
+                    float2 cell = iuv + float2((float)ox, (float)oy);
+                    float2 h12 = Hash22(cell + float2(seed * 17.1, seed * 31.7));
+                    float2 h34 = Hash22(cell + float2(11.7 + seed * 5.3, 29.3 + seed * 19.1));
+
+                    // Stable individual reactivity threshold with smooth fade-in (no layout regeneration).
+                    float active = smoothstep(thresh - 0.045, thresh + 0.025, h34.x);
+                    if (active > 0.001)
+                    {
+                        float2 h56 = Hash22(cell + float2(47.3 + seed * 11.9, 13.1 + seed * 23.7));
+                        float2 h78 = Hash22(cell + float2(71.9 + seed * 7.3, 53.7 + seed * 3.1));
+
+                        float2 floatOff = float2(
+                            sin(time * (0.45 + h56.x * 0.45) + h12.x * 6.283185),
+                            cos(time * (0.40 + h56.y * 0.45) + h12.y * 6.283185)) * 0.036;
+                        float2 p = float2((float)ox, (float)oy) + 0.16 + h12 * 0.68 + floatOff - fuv;
+
+                        if (length(p) < 1.25)
+                        {
+                            // Shape class: 35% compact angular, 50% elongated (2:1-3:1 at R=2), 15% slim streak (3:1-4:1 at R=2)
+                            float baseAspect = lerp(0.95, 1.22, h56.x);
+                            float targetMaxStretch;
+                            if (h78.x < 0.35)
+                                targetMaxStretch = lerp(1.0, 1.25, h78.x / 0.35);
+                            else if (h78.x < 0.85)
+                                targetMaxStretch = lerp(1.85, 2.95, (h78.x - 0.35) / 0.50);
+                            else
+                                targetMaxStretch = lerp(2.95, 4.05, (h78.x - 0.85) / 0.15);
+
+                            float pStretch = min(4.2, lerp(baseAspect, targetMaxStretch * (stretchMult / 1.8), max(0.0, stretchT)));
+                            if (h78.x < 0.35)
+                                pStretch = lerp(1.0, pStretch, 0.45);
+                            pStretch = max(1.0, pStretch);
+
+                            // Elongated strokes align smoothly along instantaneous flow; compact flakes rotate slowly.
+                            float flowAlign = saturate((pStretch - 1.2) / 1.0);
+                            float spinAng = h34.y * 6.283185 + time * (h78.x - 0.5) * 1.10;
+                            float alignedAng = flowAng + (h56.x - 0.5) * 0.35;
+                            float ang = lerp(spinAng, alignedAng, flowAlign);
+
+                            float sa, ca;
+                            sincos(ang, sa, ca);
+                            float sqrtS = sqrt(pStretch);
+                            float lx = p.x * ca + p.y * sa;
+                            float ly = -p.x * sa + p.y * ca;
+                            float2 rp = float2(lx / sqrtS, ly * sqrtS);
+                            float d = length(rp);
+
+                            // 70% small (0.5-0.9), 25% medium (0.9-1.3), 5% large (1.3-1.8)
+                            float sizeMult;
+                            if (h56.y < 0.70)
+                                sizeMult = lerp(0.50, 0.90, h56.y / 0.70);
+                            else if (h56.y < 0.95)
+                                sizeMult = lerp(0.90, 1.30, (h56.y - 0.70) / 0.25);
+                            else
+                                sizeMult = lerp(1.30, 1.80, (h56.y - 0.95) / 0.05);
+
+                            float rBase = max(0.012, radiusBase * sizeMult * sizeScale);
+                            float dNorm = d / rBase;
+
+                            float theta = atan2(rp.y, rp.x);
+                            float sides = 3.0 + floor(h78.y * 3.0);
+                            float facetAmp = lerp(0.13, 0.03, flowAlign);
+                            float facetMod = 1.0 + facetAmp * cos(theta * sides + h78.x * 6.283185);
+                            float dBodyNorm = dNorm / max(0.75, facetMod);
+
+                            // Individual smooth twinkling (0.8-2.5s period, 30-60% amplitude) + rare facet glint flashes.
+                            float omega = lerp(2.51, 7.85, h78.x) * twinkleSpeed;
+                            float baseWave = 0.5 + 0.5 * sin(time * omega + h12.x * 21.7 + h56.x * 11.3);
+                            float amp = lerp(0.30, 0.60, h78.y) * twinkleScale;
+                            float isDeepFader = step(0.72, h56.x);
+                            float minB = lerp(max(0.18, 1.0 - amp), max(0.04, 0.40 - amp * 0.6), isDeepFader);
+                            float twink = lerp(minB, 1.0, baseWave);
+
+                            float glintWave = saturate(0.5 + 0.5 * sin(time * (omega * 0.43 + 0.6) + h78.y * 19.3 + h12.y * 13.7));
+                            float glintFlash = pow(glintWave, 14.0) * step(0.30, h56.y) * glintScale;
+
+                            float zDepth = saturate(h34.y * 0.85 + 0.18 * sin(time * 0.68 + h12.y * 6.283185));
+                            float depthVis = lerp(1.0, 0.28, zDepth * fluidTurbidity);
+
+                            float baseBright = lerp(0.62, 1.15, h78.y) * brightMult;
+                            float pBright = active * (baseBright * twink + glintFlash * 0.85) * depthVis;
+
+                            float rawBody = 1.0 - smoothstep(0.45, 1.02, dBodyNorm);
+                            float bodyM = rawBody * pBright;
+                            float coreM = (1.0 - smoothstep(0.0, 0.55, dBodyNorm)) * pBright;
+                            float glintM = (1.0 - smoothstep(0.05, 0.48, dBodyNorm)) * active * depthVis * (glintFlash * 0.95 + baseBright * twink * 0.28);
+
+                            if (bodyM > bodyOut)
+                            {
+                                bodyOut = bodyM;
+                                hueOut = h56.x;
+                                depthOut = zDepth;
+                            }
+                            coreOut = max(coreOut, coreM);
+                            glintOut = max(glintOut, glintM);
+
+                            // Dual-tier halo echoing particle elongation softly, clamped safely inside 3x3 cells.
+                            if (halosEnabled > 0.5)
+                            {
+                                float hStretch = lerp(1.0, pStretch, 0.45);
+                                float hs = sqrt(hStretch);
+                                float dh = length(float2(lx / hs, ly * hs));
+
+                                float rInnerCell = min(rBase * redHaloRad * haloRadMult, 1.06);
+                                float rOuterCell = min(rBase * magHaloRad * haloRadMult, 1.13);
+                                float dInnerNorm = dh / max(0.01, rInnerCell);
+                                float dOuterNorm = dh / max(0.01, rOuterCell);
+
+                                float bodySuppress = 1.0 - saturate(rawBody * 0.85);
+                                float iGlow = (1.0 - smoothstep(0.22, 1.0, dInnerNorm)) * bodySuppress * pBright;
+                                float oGlow = (1.0 - smoothstep(0.28, 1.0, dOuterNorm)) * bodySuppress * pBright;
+                                innerGlowOut += iGlow * iGlow;
+                                outerGlowOut += oGlow * oGlow;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        fixed4 SampleDMFluid(sampler2D tex, float2 uv, float3 pos, float3 triW, float2 scale, float2 offset)
+        {
+            fixed4 res;
+            if (_ProjectionMode > 0.5)
+                res = tex2D(tex, RotateUV90CW(uv, _GlobalTextureRotation) * scale + _GlobalTextureOffset.xy + offset);
+            else
+                res = SampleTriplanar(tex, pos, triW, scale, offset);
+            return res;
+        }
+
         void ComputeLayerWeights(float2 uv, out float w1, out float w2, out float w3, out float stockW)
         {
             if (_UseZoneMask > 0.5)
@@ -436,6 +797,12 @@ Shader "MasteryCamo/UberWeaponCamo"
         {
             fixed4 origTex = tex2D(_MainTex, IN.uv_MainTex);
             float3 origNormal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_MainTex), _BumpScale);
+
+            // Compute screen-space derivatives outside varying branches for d3d11 safety.
+            float3 lpDdx = ddx(IN.localPos);
+            float3 lpDdy = ddy(IN.localPos);
+            float2 uvDdx = ddx(IN.uv_MainTex);
+            float2 uvDdy = ddy(IN.uv_MainTex);
 
             float origLum = dot(origTex.rgb, float3(0.299, 0.587, 0.114));
             float detailAO = lerp(1.0, saturate(pow(max(origLum, 0.001), 0.45) * 1.15), _OriginalDetailStrength);
@@ -663,7 +1030,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                     }
 
                     float normDist = saturate(abs(dot(IN.localPos, _WeaponLengthAxis.xyz) - _WeaponLengthAxis.w));
-                    float speed = max(abs(_ScrollParams.x), 0.05);
+                    float speed = abs(_ScrollParams.x);
                     float cyc = frac(t * speed);
                     float tileDist = saturate(normDist + (domHash.x - 0.5) * 0.28);
 
@@ -721,7 +1088,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                     customMetalMask = masteryMask * patternMask * patMetal;
                     customSpecColor = patSpec;
                 }
-                else
+                else if (_MasteryMode < 7.5)
                 {
                     // Mode 7: Platinum Relief (L1 = clean forged platinum with light-responsive patina; L2 = jet-black gloss contours + charcoal pebbled valleys)
                     float useL1Tex = step(w2, w1);
@@ -812,6 +1179,300 @@ Shader "MasteryCamo/UberWeaponCamo"
                     mode7PatternMask = patternMask;
                     mode7EdgeGroove = edgeGroove;
                     mode7DarkAlbedo = darkAlbedo;
+                }
+                else
+                {
+                    // Mode 8: BO6 Dark Matter - moving heightfield pinch/stretch + Valve/Treyarch dual-phase non-uniform flow advection,
+                    // 2D cobalt/purple/magenta swirls, crisp cosmic stardust, and dense small reactive fiery embers.
+                    float reactT = saturate(_ReactiveLevel * 0.5);
+                    float2 dmScale = (_ProjectionMode > 0.5) ? _Layer1Tiling.xy * _GlobalTextureScale : _Layer1Tiling.xy * _TriplanarScale * _GlobalTextureScale;
+                    float3 pPos = IN.localPos - viewOffset * 0.55;
+                    float3 pPosDeep = IN.localPos - viewOffset * 1.25;
+
+                    float2 sA = _ScrollParams.xy * t;
+                    float2 sB = _ScrollParams.zw * t;
+
+                    // Sample fluid map alpha holds chromaField, not transparency.
+                    texAlpha = lerp(texAlpha, 1.0, masteryMask);
+
+                    fixed4 b1, b2, fA0, fA1, fB;
+                    float2 hillGrad = float2(0.0, 0.0);
+                    float2 hillCurl = float2(0.0, 0.0);
+                    float phBlend = 1.0;
+
+                    if (_Layer1UseTex > 0.5)
+                    {
+                        // Two counter-drifting heightfield gradient samples => traveling, morphing hills & valleys
+                        b1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, dmScale * 0.82, float2(0.018, -0.012) * t);
+                        b2 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, dmScale * 1.24, float2(0.37, 0.61) + float2(-0.014, 0.016) * t);
+
+                        hillGrad = (b1.gb - 0.5) * 1.30 + (b2.gb - 0.5) * 0.96;
+                        hillCurl = float2(-hillGrad.y, hillGrad.x);
+
+                        // Moving lens warp: gradient pinches crests / stretches valleys; curl adds liquid swirl
+                        float2 lensWarp = hillGrad * 0.130 + hillCurl * 0.052;
+
+                        // Dual-phase non-uniform flow advection (Valve/Treyarch technique, zero wrap reset pop)
+                        float flowSpeed = 0.085;
+                        float ph0 = frac(t * flowSpeed);
+                        float ph1 = frac(t * flowSpeed + 0.5);
+                        phBlend = smoothstep(0.0, 1.0, abs(2.0 * ph0 - 1.0));
+
+                        float2 flowDir = float2(0.16, 0.10) + hillGrad * 0.11 + hillCurl * 0.085;
+                        float2 offA0 = lensWarp - flowDir * (ph0 - 0.5) + sA;
+                        float2 offA1 = lensWarp - flowDir * (ph1 - 0.5) + sA;
+
+                        fA0 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, dmScale, offA0);
+                        fA1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, dmScale, offA1);
+                        fB = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPosDeep, triW, dmScale * 1.28, float2(0.27, 0.53) - lensWarp * 0.55 + sB);
+                    }
+                    else
+                    {
+                        b1 = SampleTriplanar(_NoiseTex, pPos, triW, dmScale, sA);
+                        b2 = b1;
+                        hillGrad = (b1.rg - 0.5) * 0.35;
+                        hillCurl = float2(-hillGrad.y, hillGrad.x);
+                        fA0 = SampleTriplanar(_NoiseTex, pPos, triW, dmScale, sA + hillGrad);
+                        fA1 = fA0;
+                        fB = SampleTriplanar(_NoiseTex, pPosDeep, triW, dmScale * 1.28, sB - hillGrad);
+                    }
+
+                    // Phase-invariant variance compensation keeps dark voids and contrast steady across ph0/ph1 crossfades.
+                    // phBlend=1 when ph0 wraps (0/1), phBlend=0 when ph1 wraps, so lerp(fA0, fA1, phBlend) hides both resets.
+                    float phaseComp = rsqrt(max(0.42, 1.0 - 2.0 * phBlend * (1.0 - phBlend) * 0.90));
+                    float dA = lerp(fA0.r, fA1.r, phBlend);
+                    dA = saturate(0.5 + (dA - 0.5) * phaseComp);
+                    float cA = lerp(fA0.a, fA1.a, phBlend);
+
+                    // Non-linear tonal redistribution: expand Deep/Mid depth (+~30% rel.), tighten High peaks, keep dark detail.
+                    float rawLiquid = saturate(0.5 + (dA * 0.72 + fB.r * 0.28 - 0.5) * 1.18);
+                    float shaped = pow(rawLiquid, 1.40);
+
+                    float darkDetailMask = smoothstep(0.03, 0.24, shaped);
+                    float pocketMask = smoothstep(0.16, 0.42, shaped);
+                    float bodyMask = smoothstep(0.42, 0.79, shaped);
+                    float crestMask = smoothstep(0.80, 0.95, shaped);
+
+                    // 2D chromatic separation preserving user-tuned palette (_FresnelColor, _MasteryColorMid, _MasteryColorHigh).
+                    float chroma = saturate(cA * 0.78 + fB.a * 0.22);
+                    fixed3 blueCol = _FresnelColor.rgb;
+                    fixed3 deepDetail = lerp(_MasteryColorDeep.rgb, _MasteryColorDeep.rgb + _MasteryColorMid.rgb * 0.26, saturate(fB.r * 0.85 + rawLiquid * 0.35));
+                    fixed3 fluidDarkEdge = lerp(_MasteryColorDeep.rgb, _MasteryColorMid.rgb, 0.42);
+                    fluidDarkEdge = lerp(fluidDarkEdge, lerp(blueCol * 0.32, _MasteryColorMid.rgb * 0.85, chroma), 0.22);
+                    fixed3 fluidMid = lerp(lerp(_MasteryColorMid.rgb, blueCol * 0.72, 0.45), _MasteryColorMid.rgb, smoothstep(0.18, 0.65, chroma));
+                    fixed3 fluidHigh = lerp(lerp(blueCol, _MasteryColorHigh.rgb, 0.55), _MasteryColorHigh.rgb, smoothstep(0.15, 0.65, chroma));
+                    fixed3 creamCol = lerp(_MasteryColorHigh.rgb, lerp(fixed3(0.88, 0.86, 1.0), fixed3(1.0, 0.90, 1.0), chroma), 0.72);
+
+                    fixed3 dmCol = lerp(deepDetail, fluidDarkEdge, darkDetailMask);
+                    dmCol = lerp(dmCol, fluidMid, pocketMask);
+                    dmCol = lerp(dmCol, fluidHigh, bodyMask * (0.55 + 0.38 * chroma));
+                    dmCol = lerp(dmCol, creamCol, crestMask * 0.44);
+
+                    // Independent localized peak energy veins (+15-25% peak intensity, tight area, unchanged global emitScale).
+                    float veinField = saturate(dA * 0.76 + fB.r * 0.28);
+                    float energyVein = pow(smoothstep(0.87, 0.985, veinField), 1.35) * smoothstep(0.70, 0.88, shaped);
+                    dmCol += lerp(_MasteryColorHigh.rgb, creamCol, 0.68) * (energyVein * 0.48);
+
+                    // Base fluid keeps cool purple/blue/magenta hue at max reactivity, gaining slight saturation/contrast lift
+                    float lumLift = lerp(0.86, 1.0 + reactT * 0.18, pocketMask);
+                    dmCol *= lumLift;
+
+                    float dmRim = pow(1.0 - ndotv, max(_FresnelPower, 1.0)) * _FresnelIntensity;
+                    dmCol += lerp(blueCol, _MasteryColorHigh.rgb, chroma) * (dmRim * 0.32);
+                    dmCol *= lerp(0.55, 1.0, detailAO);
+
+                    // Dominant-axis planar UV keeps pinpoint stars & embers razor crisp without triplanar ghosting
+                    float3 absN = abs(localNormal);
+                    float2 dmUV;
+                    if (_ProjectionMode > 0.5)
+                        dmUV = RotateUV90CW(IN.uv_MainTex, _GlobalTextureRotation) * dmScale + _GlobalTextureOffset.xy;
+                    else if (absN.x >= absN.y && absN.x >= absN.z)
+                        dmUV = RotateUV90CW(pPos.zy * dmScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                    else if (absN.y >= absN.z)
+                        dmUV = RotateUV90CW(pPos.xz * dmScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                    else
+                        dmUV = RotateUV90CW(pPos.xy * dmScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+
+                    // Deep cosmic starfield (independent coordinates, parallax, zero fluid warp, zero reactivity)
+                    float starIntensity = max(_StarParamsA.x, 0.0);
+                    float starDensity = max(_StarParamsA.y, 0.0);
+                    if (starIntensity > 0.001 && starDensity > 0.001)
+                    {
+                        float starSize = clamp(_StarParamsA.z, 0.4, 2.5);
+                        float starParallax = max(_StarParamsA.w, 0.0);
+                        float starOccStr = max(_StarParamsB.x, 0.0);
+                        float starTwinkle = max(_StarParamsB.y, 0.0);
+                        float starDrift = max(_StarParamsB.z, 0.0);
+
+                        float3 starPos = IN.localPos - viewOffset * starParallax;
+                        float2 starDriftOff = float2(-0.62, 0.785) * (t * starDrift * 0.01);
+
+                        fixed3 stCoreCol = fixed3(0.0, 0.0, 0.0);
+                        float stCoreAlpha = 0.0;
+                        fixed3 stHaloCol = fixed3(0.0, 0.0, 0.0);
+
+                        if (_ProjectionMode > 0.5)
+                        {
+                            float2 sUV = RotateUV90CW(IN.uv_MainTex, _GlobalTextureRotation) * dmScale + _GlobalTextureOffset.xy + starDriftOff;
+                            float2 ddxS = RotateUV90CW(uvDdx, _GlobalTextureRotation) * dmScale;
+                            float2 ddyS = RotateUV90CW(uvDdy, _GlobalTextureRotation) * dmScale;
+                            float pxS = sqrt(0.5 * (dot(ddxS, ddxS) + dot(ddyS, ddyS)));
+                            EvalDarkMatterStarsPlane(sUV, pxS, starDensity, starSize, starTwinkle, t, stCoreCol, stCoreAlpha, stHaloCol);
+                        }
+                        else
+                        {
+                            float3 stW = pow(abs(localNormal), 6.0);
+                            stW /= max(stW.x + stW.y + stW.z, 0.0001);
+
+                            if (stW.x > 0.01)
+                            {
+                                float2 sUVx = RotateUV90CW(starPos.zy * dmScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + starDriftOff;
+                                float2 ddxX = RotateUV90CW(lpDdx.zy * dmScale, _GlobalTextureRotation);
+                                float2 ddyX = RotateUV90CW(lpDdy.zy * dmScale, _GlobalTextureRotation);
+                                float pxX = sqrt(0.5 * (dot(ddxX, ddxX) + dot(ddyX, ddyX)));
+                                fixed3 cX, hX;
+                                float aX;
+                                EvalDarkMatterStarsPlane(sUVx, pxX, starDensity, starSize, starTwinkle, t, cX, aX, hX);
+                                stCoreCol += cX * stW.x;
+                                stCoreAlpha += aX * stW.x;
+                                stHaloCol += hX * stW.x;
+                            }
+                            if (stW.y > 0.01)
+                            {
+                                float2 sUVy = RotateUV90CW(starPos.xz * dmScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + starDriftOff;
+                                float2 ddxY = RotateUV90CW(lpDdx.xz * dmScale, _GlobalTextureRotation);
+                                float2 ddyY = RotateUV90CW(lpDdy.xz * dmScale, _GlobalTextureRotation);
+                                float pxY = sqrt(0.5 * (dot(ddxY, ddxY) + dot(ddyY, ddyY)));
+                                fixed3 cY, hY;
+                                float aY;
+                                EvalDarkMatterStarsPlane(sUVy, pxY, starDensity, starSize, starTwinkle, t, cY, aY, hY);
+                                stCoreCol += cY * stW.y;
+                                stCoreAlpha += aY * stW.y;
+                                stHaloCol += hY * stW.y;
+                            }
+                            if (stW.z > 0.01)
+                            {
+                                float2 sUVz = RotateUV90CW(starPos.xy * dmScale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + starDriftOff;
+                                float2 ddxZ = RotateUV90CW(lpDdx.xy * dmScale, _GlobalTextureRotation);
+                                float2 ddyZ = RotateUV90CW(lpDdy.xy * dmScale, _GlobalTextureRotation);
+                                float pxZ = sqrt(0.5 * (dot(ddxZ, ddxZ) + dot(ddyZ, ddyZ)));
+                                fixed3 cZ, hZ;
+                                float aZ;
+                                EvalDarkMatterStarsPlane(sUVz, pxZ, starDensity, starSize, starTwinkle, t, cZ, aZ, hZ);
+                                stCoreCol += cZ * stW.z;
+                                stCoreAlpha += aZ * stW.z;
+                                stHaloCol += hZ * stW.z;
+                            }
+                        }
+
+                        float matterDensity = saturate(shaped * 0.85 + energyVein * 0.55);
+                        float matterOcclusion = smoothstep(0.16, 0.96, matterDensity);
+                        float veinOcclusion = saturate(energyVein * 1.15);
+                        float combinedOcc = saturate(max(matterOcclusion * 0.72, veinOcclusion * 0.90));
+                        float starVisibility = lerp(1.0, 1.0 - combinedOcc, saturate(starOccStr)) * lerp(0.70, 1.0, detailAO);
+
+                        fixed3 starVisCol = stCoreCol * (starVisibility * starIntensity);
+                        fixed3 starVisHalo = stHaloCol * (starVisibility * starIntensity);
+                        float starAlpha = saturate(stCoreAlpha * starVisibility * starIntensity);
+                        dmCol = lerp(dmCol, max(dmCol, starVisCol), saturate(starAlpha * 0.92));
+                        dmCol += starVisCol * 0.25 + starVisHalo * 0.55;
+                    }
+
+                    // Suspended reactive metallic glitters + dual-tier red/magenta halos (decoupled from Stars & _VeinColor)
+                    float gDensity = max(_GlitterParamsA.x, 0.0);
+                    float gSize = clamp(_GlitterParamsA.y, 0.2, 2.5);
+                    float gSpeed = max(_GlitterParamsA.z, 0.0);
+                    float gDeform = max(_GlitterParamsA.w, 0.0);
+                    float gTwinkInt = max(_GlitterParamsB.x, 0.0);
+                    float gTwinkSpd = max(_GlitterParamsB.y, 0.0);
+
+                    if (_SparkleIntensity > 0.001 && gDensity > 0.001)
+                    {
+                        float rCurve = pow(reactT, 1.65);
+                        float densMult = lerp(1.0, max(_GlitterReactiveParams.x, 1.0), rCurve);
+                        float sizeMultR = lerp(1.0, max(_GlitterReactiveParams.y, 0.5), reactT * reactT) * gSize;
+                        float brightMultR = lerp(1.0, max(_GlitterReactiveParams.z, 0.0), rCurve);
+                        float stretchMultR = lerp(1.0, max(_GlitterReactiveParams.w, 0.5), rCurve);
+
+                        float redHaloParam = max(_GlitterHaloParams.x, 0.0);
+                        float magHaloParam = max(_GlitterHaloParams.y, 0.0);
+                        float redHaloRad = max(_GlitterHaloParams.z, 1.0);
+                        float magHaloRad = max(_GlitterHaloParams.w, 1.0);
+                        float halosOn = (redHaloParam > 0.001 || magHaloParam > 0.001) ? 1.0 : 0.0;
+
+                        // Flow-following spatial clustering (reuses existing hillGrad, b1.r, b2.a)
+                        float flowMag = saturate(length(hillGrad) * 1.15);
+                        float streamBand = 1.0 - abs(b1.r * 2.0 - 1.0);
+                        float streamMask = saturate(flowMag * 0.55 + streamBand * 0.45 + (b2.a - 0.5) * 0.25);
+                        float clusterRaw = lerp(0.18, 1.48, smoothstep(0.24, 0.76, streamMask));
+                        float clusterW = lerp(1.0, clusterRaw, smoothstep(0.0, 0.75, reactT));
+
+                        // Instantaneous local flow direction (NOT multiplied by time)
+                        float2 localVel = _ScrollParams.xy + float2(0.06, 0.03) + hillGrad * 0.18 + hillCurl * 0.14;
+                        float flowAng = atan2(localVel.y, localVel.x);
+
+                        float gTurb = smoothstep(0.22, 0.85, dA * 0.75 + fB.r * 0.25);
+                        float bD1 = lerp(0.036, 0.27, rCurve);
+                        float bD2 = lerp(0.010, 0.24, rCurve);
+                        float bD3 = lerp(0.000, 0.21, smoothstep(0.12, 1.0, reactT));
+                        float gDens1 = saturate(bD1 * densMult * clusterW * gDensity);
+                        float gDens2 = saturate(bD2 * densMult * clusterW * gDensity);
+                        float gDens3 = saturate(bD3 * densMult * clusterW * gDensity);
+
+                        float2 gDef = (hillGrad * 0.045 + hillCurl * 0.032) * gDeform;
+                        float2 gFlowBase = (sA + float2(-0.022, 0.036) * t) * gSpeed;
+
+                        float redHaloStr = lerp(0.05, 1.00, rCurve) * redHaloParam;
+                        float magHaloStr = pow(reactT, 1.95) * magHaloParam;
+                        float haloRadMult = lerp(0.50, 1.00, pow(reactT, 0.78));
+
+                        float gb1, gc1, gg1, gi1, go1, ghu1, gdp1;
+                        float gb2, gc2, gg2, gi2, go2, ghu2, gdp2;
+                        float gb3, gc3, gg3, gi3, go3, ghu3, gdp3;
+                        EvalDarkMatterGlitter(dmUV + gDef + gFlowBase * 0.85, 56.0, gDens1, t, 4.3, 0.155, sizeMultR, brightMultR, stretchMultR, flowAng, gTwinkInt, gTwinkSpd, gTurb, redHaloRad, magHaloRad, haloRadMult, halosOn, gb1, gc1, gg1, gi1, go1, ghu1, gdp1);
+                        EvalDarkMatterGlitter(dmUV + float2(0.41, 0.23) + gDef * 1.10 + gFlowBase * 1.04, 39.0, gDens2, t, 6.7, 0.145, sizeMultR, brightMultR, stretchMultR, flowAng, gTwinkInt, gTwinkSpd, gTurb, redHaloRad, magHaloRad, haloRadMult, halosOn, gb2, gc2, gg2, gi2, go2, ghu2, gdp2);
+                        EvalDarkMatterGlitter(dmUV + float2(0.73, 0.61) + gDef * 1.25 + gFlowBase * 1.22, 24.0, gDens3, t, 9.2, 0.125, sizeMultR, brightMultR, stretchMultR, flowAng, gTwinkInt, gTwinkSpd, gTurb, redHaloRad, magHaloRad, haloRadMult, halosOn, gb3, gc3, gg3, gi3, go3, ghu3, gdp3);
+
+                        // Soft asymptotic halo accumulation prevents white blowout while merging dense clusters.
+                        if (halosOn > 0.5)
+                        {
+                            float rawInner = (gi1 * 0.75 + gi2 * 0.90 + gi3 * 1.05) * redHaloStr * _SparkleIntensity;
+                            float rawOuter = (go1 * 0.65 + go2 * 0.85 + go3 * 1.00) * magHaloStr * _SparkleIntensity;
+                            float innerMix = 1.0 - exp(-rawInner * 0.85);
+                            float outerMix = 1.0 - exp(-rawOuter * 0.78);
+
+                            dmCol = lerp(dmCol, _GlitterMagentaHaloColor.rgb, outerMix * 0.50);
+                            dmCol += _GlitterMagentaHaloColor.rgb * (outerMix * 0.16);
+                            dmCol = lerp(dmCol, _GlitterRedHaloColor.rgb, innerMix * 0.60);
+                            dmCol += _GlitterRedHaloColor.rgb * (innerMix * 0.22);
+                        }
+
+                        fixed3 coreCol = fixed3(1.0, 0.816, 0.267);  // #FFD044
+                        fixed3 bodyCol = fixed3(1.0, 0.455, 0.0);    // #FF7400
+                        fixed3 amberGold = fixed3(1.0, 0.682, 0.133); // #FFAE22
+                        fixed3 glintCol = fixed3(1.0, 0.961, 0.784); // #FFF5C8
+
+                        float totalBody = saturate((gb1 * 1.15 + gb2 * 1.22 + gb3 * 1.28) * _SparkleIntensity);
+                        float totalCore = saturate(max(gc1, max(gc2, gc3)) * _SparkleIntensity);
+                        float totalGlint = saturate(max(gg1, max(gg2, gg3)) * _SparkleIntensity);
+
+                        float wSum = max(0.001, gb1 + gb2 + gb3);
+                        float avgHue = saturate((gb1 * ghu1 + gb2 * ghu2 + gb3 * ghu3) / wSum);
+                        float avgDepth = saturate((gb1 * gdp1 + gb2 * gdp2 + gb3 * gdp3) / wSum);
+
+                        fixed3 metalBody = lerp(bodyCol, amberGold, avgHue);
+                        metalBody = lerp(metalBody, bodyCol * 0.85, avgDepth * gTurb * 0.42);
+
+                        dmCol = lerp(dmCol, metalBody, totalBody);
+                        dmCol = lerp(dmCol, coreCol, saturate(totalCore * 0.88));
+                        dmCol = lerp(dmCol, glintCol, saturate(totalGlint * 0.85));
+                    }
+
+                    float emitScale = lerp(0.95, 0.88, _InRaid) * max(_VeinIntensity, 0.1);
+                    paintAlbedo = lerp(paintAlbedo, dmCol * 0.28, masteryMask);
+                    paintEmission = lerp(paintEmission, dmCol * emitScale, masteryMask);
+                    paintMetallic = lerp(paintMetallic, 0.12, masteryMask);
+                    paintSmooth = lerp(paintSmooth, max(paintSmooth, 0.88), masteryMask);
                 }
             }
 

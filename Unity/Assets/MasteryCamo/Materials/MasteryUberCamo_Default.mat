@@ -127,6 +127,12 @@ Material:
     - _VeinSharpness: 4
     m_Colors:
     - _FresnelColor: {r: 0.11999995, g: 0.88, b: 1, a: 1}
+    - _GlitterHaloParams: {r: 1, g: 0.6, b: 1.8, a: 3.2}
+    - _GlitterMagentaHaloColor: {r: 1, g: 0, b: 0.431, a: 1}
+    - _GlitterParamsA: {r: 1, g: 1, b: 1, a: 0.25}
+    - _GlitterParamsB: {r: 0.45, g: 1, b: 0, a: 0}
+    - _GlitterReactiveParams: {r: 3.5, g: 1.3, b: 1.5, a: 1.8}
+    - _GlitterRedHaloColor: {r: 1, g: 0.094, b: 0.235, a: 1}
     - _GlobalTextureOffset: {r: 0, g: 0, b: 0, a: 0}
     - _Layer1Color: {r: 0.34999996, g: 0.11999995, b: 0.65, a: 1}
     - _Layer1Emission: {r: 0, g: 0, b: 0, a: 1}
@@ -142,6 +148,8 @@ Material:
     - _MasteryColorMid: {r: 0.35999998, g: 0.059999965, b: 0.72, a: 1}
     - _MasteryTargetMask: {r: 1, g: 0, b: 0, a: 0}
     - _ScrollParams: {r: 0.06, g: 0.04, b: -0.04, a: 0.07}
+    - _StarParamsA: {r: 1, g: 1, b: 1, a: 1.5}
+    - _StarParamsB: {r: 1, g: 1, b: 0, a: 0}
     - _StickerDir0: {r: 1, g: 0, b: 0, a: 0.92}
     - _StickerDir1: {r: 1, g: 0, b: 0, a: 0.92}
     - _StickerDir2: {r: 1, g: 0, b: 0, a: 0.92}

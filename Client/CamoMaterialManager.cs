@@ -137,6 +137,14 @@ namespace MasteryCamo.Client
         private static readonly int VeinIntensityId = Shader.PropertyToID("_VeinIntensity");
         private static readonly int VeinSharpnessId = Shader.PropertyToID("_VeinSharpness");
         private static readonly int SparkleIntensityId = Shader.PropertyToID("_SparkleIntensity");
+        private static readonly int GlitterParamsAId = Shader.PropertyToID("_GlitterParamsA");
+        private static readonly int GlitterParamsBId = Shader.PropertyToID("_GlitterParamsB");
+        private static readonly int GlitterReactiveParamsId = Shader.PropertyToID("_GlitterReactiveParams");
+        private static readonly int GlitterHaloParamsId = Shader.PropertyToID("_GlitterHaloParams");
+        private static readonly int GlitterRedHaloColorId = Shader.PropertyToID("_GlitterRedHaloColor");
+        private static readonly int GlitterMagentaHaloColorId = Shader.PropertyToID("_GlitterMagentaHaloColor");
+        private static readonly int StarParamsAId = Shader.PropertyToID("_StarParamsA");
+        private static readonly int StarParamsBId = Shader.PropertyToID("_StarParamsB");
         private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
         private static readonly int StudioReflectionId = Shader.PropertyToID("_StudioReflection");
         private static readonly int InRaidId = Shader.PropertyToID("_InRaid");
@@ -874,7 +882,9 @@ namespace MasteryCamo.Client
             int presetRot = preset != null ? (preset.DefaultTextureRotationSteps & 3) : 0;
             int userRot = assignment.TextureRotationSteps & 3;
             float totalRot = (presetRot + userRot) & 3;
-            var offsetVec = new Vector4(assignment.TextureOffsetX, assignment.TextureOffsetY, 0f, 0f);
+            float baseOffX = preset != null ? preset.DefaultTextureOffsetX : 0f;
+            float baseOffY = preset != null ? preset.DefaultTextureOffsetY : 0f;
+            var offsetVec = new Vector4(baseOffX + assignment.TextureOffsetX, baseOffY + assignment.TextureOffsetY, 0f, 0f);
 
             var staleIds = new List<int>();
             int updatedMaterials = 0;
@@ -927,7 +937,7 @@ namespace MasteryCamo.Client
             if (m == null)
                 return false;
 
-            if (m.Mode != 1 && m.Mode != 2 && m.Mode != 5)
+            if (m.Mode != 1 && m.Mode != 2 && m.Mode != 5 && m.Mode != 8)
                 return false;
 
             return m.ApplyToLayer1 || m.ApplyToLayer2 || m.ApplyToLayer3;
@@ -1451,8 +1461,8 @@ namespace MasteryCamo.Client
             int presetRot = preset != null ? (preset.DefaultTextureRotationSteps & 3) : 0;
             int userRot = assignment != null ? (assignment.TextureRotationSteps & 3) : 0;
             mat.SetFloat(GlobalTextureRotationId, (presetRot + userRot) & 3);
-            float offX = assignment != null ? assignment.TextureOffsetX : 0f;
-            float offY = assignment != null ? assignment.TextureOffsetY : 0f;
+            float offX = (preset != null ? preset.DefaultTextureOffsetX : 0f) + (assignment != null ? assignment.TextureOffsetX : 0f);
+            float offY = (preset != null ? preset.DefaultTextureOffsetY : 0f) + (assignment != null ? assignment.TextureOffsetY : 0f);
             mat.SetVector(GlobalTextureOffsetId, new Vector4(offX, offY, 0f, 0f));
             mat.SetMatrix(AttachmentToWeaponMatrixId, attachmentToWeapon);
             mat.SetVector(WeaponLengthAxisId, weaponLengthAxis);
@@ -1501,6 +1511,41 @@ namespace MasteryCamo.Client
                     mat.SetFloat(VeinIntensityId, Mathf.Clamp(mastery.VeinIntensity, 0f, 4.0f));
                     mat.SetFloat(VeinSharpnessId, Mathf.Clamp(mastery.VeinSharpness, 1f, 10.0f));
                     mat.SetFloat(SparkleIntensityId, Mathf.Clamp(mastery.SparkleIntensity, 0f, 2.0f));
+                    mat.SetVector(GlitterParamsAId, new Vector4(
+                        Mathf.Clamp(mastery.GlitterDensity, 0f, 2.5f),
+                        Mathf.Clamp(mastery.GlitterSize, 0.2f, 2.5f),
+                        Mathf.Clamp(mastery.GlitterSpeed, 0f, 3.0f),
+                        Mathf.Clamp(mastery.GlitterDeformation, 0f, 2.0f)));
+                    mat.SetVector(GlitterParamsBId, new Vector4(
+                        Mathf.Clamp(mastery.GlitterTwinkleIntensity, 0f, 1.5f),
+                        Mathf.Clamp(mastery.GlitterTwinkleSpeed, 0f, 3.0f),
+                        0f,
+                        0f));
+                    mat.SetVector(GlitterReactiveParamsId, new Vector4(
+                        Mathf.Clamp(mastery.GlitterMaxDensity, 1f, 8f),
+                        Mathf.Clamp(mastery.GlitterMaxSize, 0.5f, 3f),
+                        Mathf.Clamp(mastery.GlitterMaxBrightness, 0f, 4f),
+                        Mathf.Clamp(mastery.GlitterMaxStretch, 0.5f, 4f)));
+                    float redStr = mastery.GlitterHalosEnabled ? Mathf.Clamp(mastery.GlitterRedHaloStrength, 0f, 3f) : 0f;
+                    float magStr = mastery.GlitterHalosEnabled ? Mathf.Clamp(mastery.GlitterMagentaHaloStrength, 0f, 3f) : 0f;
+                    mat.SetVector(GlitterHaloParamsId, new Vector4(
+                        redStr,
+                        magStr,
+                        Mathf.Clamp(mastery.GlitterRedHaloRadius, 1f, 4f),
+                        Mathf.Clamp(mastery.GlitterMagentaHaloRadius, 1f, 6f)));
+                    mat.SetColor(GlitterRedHaloColorId, ParseColor(mastery.GlitterRedHaloColorHex, new Color(1f, 0.094f, 0.235f)));
+                    mat.SetColor(GlitterMagentaHaloColorId, ParseColor(mastery.GlitterMagentaHaloColorHex, new Color(1f, 0f, 0.431f)));
+                    float starInt = mastery.StarsEnabled ? Mathf.Clamp(mastery.StarIntensity, 0f, 2.5f) : 0f;
+                    mat.SetVector(StarParamsAId, new Vector4(
+                        starInt,
+                        Mathf.Clamp(mastery.StarDensity, 0f, 3.0f),
+                        Mathf.Clamp(mastery.StarSize, 0.4f, 2.5f),
+                        Mathf.Clamp(mastery.StarParallax, 0f, 4.0f)));
+                    mat.SetVector(StarParamsBId, new Vector4(
+                        Mathf.Clamp(mastery.StarOcclusion, 0f, 1.5f),
+                        Mathf.Clamp(mastery.StarTwinkle, 0f, 2.0f),
+                        Mathf.Clamp(mastery.StarDriftSpeed, 0f, 1.0f),
+                        0f));
                     mat.SetFloat(ReactiveLevelId, isPreview ? _previewReactiveLevel : _raidReactiveLevel);
                 }
                 else
