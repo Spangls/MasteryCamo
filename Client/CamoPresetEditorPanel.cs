@@ -15,6 +15,9 @@ namespace MasteryCamo.Client
         private const string FieldMasteryColor = "mastery_color";
         private const string FieldGlitterRedHalo = "glitter_red_halo";
         private const string FieldGlitterMagentaHalo = "glitter_magenta_halo";
+        private const string FieldNebulaColorA = "nebula_color_a";
+        private const string FieldNebulaColorB = "nebula_color_b";
+        private const string FieldNebulaColorC = "nebula_color_c";
 
         private readonly CamoCatalog _catalog;
         private readonly CamoMaterialManager _materials;
@@ -177,6 +180,15 @@ namespace MasteryCamo.Client
         private bool IsColorPickerOpenFor(string fieldKey)
         {
             return _colorPicker.IsOpen && string.Equals(_colorPicker.ActiveFieldKey, fieldKey, StringComparison.Ordinal);
+        }
+
+        private bool IsMode8ColorPickerOpen()
+        {
+            return IsColorPickerOpenFor(FieldGlitterRedHalo)
+                || IsColorPickerOpenFor(FieldGlitterMagentaHalo)
+                || IsColorPickerOpenFor(FieldNebulaColorA)
+                || IsColorPickerOpenFor(FieldNebulaColorB)
+                || IsColorPickerOpenFor(FieldNebulaColorC);
         }
 
         public CamoPresetEditorPanel(CamoCatalog catalog, CamoMaterialManager materials, PreviewSession session, Func<bool> isTooltipsEnabled)
@@ -593,7 +605,7 @@ namespace MasteryCamo.Client
                 {
                     DrawDarkMatterBo6Controls(m, captureHover, ref hoveredTooltip, ref dirty);
                 }
-                else if (IsColorPickerOpenFor(FieldGlitterRedHalo) || IsColorPickerOpenFor(FieldGlitterMagentaHalo))
+                else if (IsMode8ColorPickerOpen())
                 {
                     _colorPicker.Close();
                 }
@@ -887,6 +899,99 @@ namespace MasteryCamo.Client
                     dirty = true;
                 }
             }
+
+            GUILayout.Space(4f);
+            bool nebOn = GUILayout.Toggle(m.NebulaEnabled, UiLocale.T("Cosmic nebula", "Косм. туманность"));
+            if (nebOn != m.NebulaEnabled)
+            {
+                m.NebulaEnabled = nebOn;
+                dirty = true;
+            }
+
+            if (m.NebulaEnabled)
+            {
+                float nInt = Mathf.Clamp01(m.NebulaIntensity);
+                if (DrawFloatSlider(
+                    UiLocale.T("Tint strength", "Сила окраш."),
+                    ref nInt, 0f, 1f, 0.02f,
+                    UiLocale.T("Tint Strength (0.00-1.00)\nHow strongly the cosmic nebula color mask shifts the hue of fluid streams while preserving luminance and contrast.", "Сила окрашивания (0.00-1.00)\nНасколько сильно цветовая маска туманности меняет оттенок потоков материи с сохранением яркости и контраста."),
+                    captureHover, ref hoveredTooltip))
+                {
+                    m.NebulaIntensity = nInt;
+                    dirty = true;
+                }
+
+                float nDens = m.NebulaDensity;
+                if (DrawFloatSlider(
+                    UiLocale.T("Nebula dens.", "Плотн. туман."),
+                    ref nDens, 0f, 2f, 0.05f,
+                    UiLocale.T("Nebula Density (0.00-2.00)\nControls cloud coverage across the weapon (~40-60% at 1.00 while preserving dark space gaps).", "Плотность туманности (0.00-2.00)\nУправляет покрытием поверхности облаками (~40-60% при 1.00 с сохранением тёмных промежутков)."),
+                    captureHover, ref hoveredTooltip))
+                {
+                    m.NebulaDensity = nDens;
+                    dirty = true;
+                }
+
+                float nScale = m.NebulaScale;
+                if (DrawFloatSlider(
+                    UiLocale.T("Nebula scale", "Масшт. туман."),
+                    ref nScale, 0.25f, 3f, 0.05f,
+                    UiLocale.T("Nebula Scale (0.25-3.00)\nCloud size multiplier (1.00 = ~2-4x larger than fluid swirls).", "Масштаб туманности (0.25-3.00)\nРазмер облаков (1.00 = примерно в 2-4 раза крупнее потоков материи)."),
+                    captureHover, ref hoveredTooltip))
+                {
+                    m.NebulaScale = nScale;
+                    dirty = true;
+                }
+
+                float nSpeed = m.NebulaSpeed;
+                if (DrawFloatSlider(
+                    UiLocale.T("Nebula speed", "Скор. туман."),
+                    ref nSpeed, 0f, 1.5f, 0.02f,
+                    UiLocale.T("Nebula Speed (0.00-1.50)\nIndependent slow cloud drift speed (0.20 = ~15-25% of fluid speed).", "Скорость туманности (0.00-1.50)\nНезависимая скорость дрейфа облаков (0.20 = ~15-25% от скорости материи)."),
+                    captureHover, ref hoveredTooltip))
+                {
+                    m.NebulaSpeed = nSpeed;
+                    dirty = true;
+                }
+
+                float nPar = m.NebulaParallax;
+                if (DrawFloatSlider(
+                    UiLocale.T("Nebula paral.", "Парал. туман."),
+                    ref nPar, 0f, 3f, 0.05f,
+                    UiLocale.T("Nebula Parallax Multiplier (0.00-3.00)\nIntermediate depth between fluid (1.00) and stars (1.50).", "Параллакс туманности (0.00-3.00)\nПромежуточная глубина между материей и звёздами."),
+                    captureHover, ref hoveredTooltip))
+                {
+                    m.NebulaParallax = nPar;
+                    dirty = true;
+                }
+
+                string nebHexA = m.NebulaColorAHex ?? "#273BFF";
+                if (DrawColorRow(FieldNebulaColorA, UiLocale.T("Nebula 1:", "Туман. 1:"), UiLocale.T("Nebula Blue", "Туманность: синий"), ref nebHexA))
+                {
+                    m.NebulaColorAHex = nebHexA;
+                    dirty = true;
+                }
+
+                string nebHexB = m.NebulaColorBHex ?? "#7955FF";
+                if (DrawColorRow(FieldNebulaColorB, UiLocale.T("Nebula 2:", "Туман. 2:"), UiLocale.T("Nebula Lavender", "Туманность: лавандовый"), ref nebHexB))
+                {
+                    m.NebulaColorBHex = nebHexB;
+                    dirty = true;
+                }
+
+                string nebHexC = m.NebulaColorCHex ?? "#ED42C4";
+                if (DrawColorRow(FieldNebulaColorC, UiLocale.T("Nebula 3:", "Туман. 3:"), UiLocale.T("Nebula Rose", "Туманность: розовый"), ref nebHexC))
+                {
+                    m.NebulaColorCHex = nebHexC;
+                    dirty = true;
+                }
+            }
+            else if (IsColorPickerOpenFor(FieldNebulaColorA)
+                || IsColorPickerOpenFor(FieldNebulaColorB)
+                || IsColorPickerOpenFor(FieldNebulaColorC))
+            {
+                _colorPicker.Close();
+            }
         }
 
         private bool DrawTexturePicker(CamoLayerConfig layer, ref bool dirty)
@@ -1001,6 +1106,18 @@ namespace MasteryCamo.Client
             else if (string.Equals(key, FieldGlitterMagentaHalo, StringComparison.Ordinal) && preset.Mastery != null)
             {
                 preset.Mastery.GlitterMagentaHaloColorHex = changedHex;
+            }
+            else if (string.Equals(key, FieldNebulaColorA, StringComparison.Ordinal) && preset.Mastery != null)
+            {
+                preset.Mastery.NebulaColorAHex = changedHex;
+            }
+            else if (string.Equals(key, FieldNebulaColorB, StringComparison.Ordinal) && preset.Mastery != null)
+            {
+                preset.Mastery.NebulaColorBHex = changedHex;
+            }
+            else if (string.Equals(key, FieldNebulaColorC, StringComparison.Ordinal) && preset.Mastery != null)
+            {
+                preset.Mastery.NebulaColorCHex = changedHex;
             }
             else
             {

@@ -165,6 +165,15 @@ namespace MasteryCamo.Client
         public float StarOcclusion { get; set; } = 1.0f;
         public float StarTwinkle { get; set; } = 1.0f;
         public float StarDriftSpeed { get; set; } = 0.0f;
+        public bool NebulaEnabled { get; set; } = true;
+        public float NebulaIntensity { get; set; } = 0.60f;
+        public float NebulaDensity { get; set; } = 1.0f;
+        public float NebulaScale { get; set; } = 1.0f;
+        public float NebulaSpeed { get; set; } = 0.24f;
+        public float NebulaParallax { get; set; } = 1.10f;
+        public string NebulaColorAHex { get; set; } = "#273BFF";
+        public string NebulaColorBHex { get; set; } = "#7955FF";
+        public string NebulaColorCHex { get; set; } = "#ED42C4";
     }
 
     public sealed class CamoPreset

@@ -273,7 +273,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 41;
+        private const int CurrentPresetSchemaVersion = 45;
 
         private void EnsureDefaultPresets()
         {
@@ -295,7 +295,7 @@ namespace MasteryCamo.Client
                     OriginalGlossStrength = 0.28f,
                     StudioReflection = 0.44f,
                     ProjectionMode = 0,
-                    TriplanarScale = 4.85f,
+                    TriplanarScale = 3.85f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/dark_matter_fluid.png", Tiling = 1.0f, Metallic = 0.12f, Smoothness = 0.88f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#121418", Metallic = 0.20f, Smoothness = 0.52f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.82f, Smoothness = 0.68f },
@@ -306,20 +306,46 @@ namespace MasteryCamo.Client
                         ApplyToLayer2 = false,
                         ApplyToLayer3 = false,
                         DeepColorHex = "#060218",
-                        MidColorHex = "#6214F0",
-                        HighColorHex = "#D83BFF",
-                        FresnelColorHex = "#223CFF",
+                        MidColorHex = "#3B0EB0",
+                        HighColorHex = "#9966FF",
+                        FresnelColorHex = "#8060FF",
                         FresnelPower = 3.6f,
                         FresnelIntensity = 0.22f,
-                        ScrollAx = 0.011f,
+                        ScrollAx = 0.09f,
                         ScrollAy = 0.006f,
                         ScrollBx = -0.013f,
                         ScrollBy = 0.015f,
-                        ParallaxDepth = 0.044f,
-                        VeinColorHex = "#FF5C05",
+                        ParallaxDepth = 0.088f,
+                        VeinColorHex = "#E4C5FF",
                         VeinIntensity = 1.0f,
                         VeinSharpness = 3.0f,
-                        SparkleIntensity = 1.0f
+                        SparkleIntensity = 1.0f,
+                        GlitterTwinkleIntensity = 0.44f,
+                        GlitterDeformation = 0.24f,
+                        GlitterMaxSize = 1.15f,
+                        GlitterMaxBrightness = 1.40f,
+                        GlitterMaxStretch = 1.50f,
+                        GlitterRedHaloStrength = 1.50f,
+                        GlitterMagentaHaloStrength = 0.45f,
+                        GlitterRedHaloRadius = 2.30f,
+                        GlitterRedHaloColorHex = "#FF1025",
+                        StarsEnabled = true,
+                        StarIntensity = 1.0f,
+                        StarDensity = 1.0f,
+                        StarSize = 1.0f,
+                        StarParallax = 1.5f,
+                        StarOcclusion = 1.0f,
+                        StarTwinkle = 1.0f,
+                        StarDriftSpeed = 0.0f,
+                        NebulaEnabled = true,
+                        NebulaIntensity = 0.60f,
+                        NebulaDensity = 1.0f,
+                        NebulaScale = 1.0f,
+                        NebulaSpeed = 0.24f,
+                        NebulaParallax = 1.10f,
+                        NebulaColorAHex = "#273BFF",
+                        NebulaColorBHex = "#7955FF",
+                        NebulaColorCHex = "#ED42C4"
                     },
                     UnlockRequirement = new UnlockRequirement
                     {

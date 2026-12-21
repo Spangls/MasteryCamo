@@ -145,9 +145,15 @@ namespace MasteryCamo.Client
         private static readonly int GlitterMagentaHaloColorId = Shader.PropertyToID("_GlitterMagentaHaloColor");
         private static readonly int StarParamsAId = Shader.PropertyToID("_StarParamsA");
         private static readonly int StarParamsBId = Shader.PropertyToID("_StarParamsB");
+        private static readonly int NebulaParamsId = Shader.PropertyToID("_NebulaParams");
+        private static readonly int NebulaDensityId = Shader.PropertyToID("_NebulaDensity");
+        private static readonly int NebulaColorAId = Shader.PropertyToID("_NebulaColorA");
+        private static readonly int NebulaColorBId = Shader.PropertyToID("_NebulaColorB");
+        private static readonly int NebulaColorCId = Shader.PropertyToID("_NebulaColorC");
         private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
         private static readonly int StudioReflectionId = Shader.PropertyToID("_StudioReflection");
         private static readonly int InRaidId = Shader.PropertyToID("_InRaid");
+        private static readonly int PreviewLiftId = Shader.PropertyToID("_PreviewLift");
         private static readonly int RaidSkyGlobalId = Shader.PropertyToID("_MasteryRaidSky");
         private static readonly int RaidSunDirGlobalId = Shader.PropertyToID("_MasteryRaidSunDir");
         private static bool _loggedTextureFormat;
@@ -1068,6 +1074,20 @@ namespace MasteryCamo.Client
             return Singleton<AbstractGame>.Instantiated && Singleton<AbstractGame>.Instance.InRaid;
         }
 
+        private static bool IsHideoutObject(GameObject obj)
+        {
+            if (obj == null || IsActiveRaid())
+                return false;
+
+            string sceneName = obj.scene.name;
+            if (!string.IsNullOrEmpty(sceneName) &&
+                (sceneName.IndexOf("hideout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                 sceneName.IndexOf("bunker", StringComparison.OrdinalIgnoreCase) >= 0))
+                return true;
+
+            return obj.GetComponentInParent<Player>() != null;
+        }
+
         private void PushReactiveLevel(bool targetIsPreview, float level)
         {
             PushFloatToLiveWeapons(targetIsPreview, ReactiveLevelId, level);
@@ -1361,7 +1381,8 @@ namespace MasteryCamo.Client
                 {
                     PaintLayer shaderFallback = preset != null ? effectiveLayer : PaintLayer.None;
                     Vector4 weaponLengthAxis = restCache != null ? restCache.WeaponLengthAxis : new Vector4(0f, 0f, 2.5f, 0f);
-                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon, weaponLengthAxis, isPreview);
+                    float previewLift = isPreview ? 1.0f : (IsHideoutObject(renderer.gameObject) ? 0.75f : 0.0f);
+                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon, weaponLengthAxis, isPreview, previewLift);
                 }
                 else if (preset != null)
                 {
@@ -1420,7 +1441,8 @@ namespace MasteryCamo.Client
             bool useWeaponSpace,
             Matrix4x4 attachmentToWeapon,
             Vector4 weaponLengthAxis,
-            bool isPreview)
+            bool isPreview,
+            float previewLift = 0f)
         {
             var mat = new Material(_shaderProvider.UberShader) { name = src.name + "_MasteryUber" };
 
@@ -1453,6 +1475,7 @@ namespace MasteryCamo.Client
             mat.SetFloat(StudioReflectionId, preset != null ? Mathf.Clamp(preset.StudioReflection, 0f, 2.0f) : 0f);
             bool activeRaidMat = !isPreview && IsActiveRaid();
             mat.SetFloat(InRaidId, activeRaidMat ? 1.0f : 0.0f);
+            mat.SetFloat(PreviewLiftId, Mathf.Clamp01(previewLift));
             if (activeRaidMat && !_loggedRaidLightDiag)
                 UpdateRaidLightingGlobals(immediate: true, deltaTime: 0f);
             mat.SetFloat(UseWeaponSpaceId, useWeaponSpace ? 1.0f : 0.0f);
@@ -1546,6 +1569,16 @@ namespace MasteryCamo.Client
                         Mathf.Clamp(mastery.StarTwinkle, 0f, 2.0f),
                         Mathf.Clamp(mastery.StarDriftSpeed, 0f, 1.0f),
                         0f));
+                    float nebInt = mastery.NebulaEnabled ? Mathf.Clamp01(mastery.NebulaIntensity) : 0f;
+                    mat.SetVector(NebulaParamsId, new Vector4(
+                        nebInt,
+                        Mathf.Clamp(mastery.NebulaScale, 0.25f, 3.0f),
+                        Mathf.Clamp(mastery.NebulaSpeed, 0f, 1.5f),
+                        Mathf.Clamp(mastery.NebulaParallax, 0f, 3.0f)));
+                    mat.SetFloat(NebulaDensityId, Mathf.Clamp(mastery.NebulaDensity, 0f, 2.0f));
+                    mat.SetColor(NebulaColorAId, ParseColor(mastery.NebulaColorAHex, new Color(0.153f, 0.231f, 1.0f)));
+                    mat.SetColor(NebulaColorBId, ParseColor(mastery.NebulaColorBHex, new Color(0.475f, 0.333f, 1.0f)));
+                    mat.SetColor(NebulaColorCId, ParseColor(mastery.NebulaColorCHex, new Color(0.929f, 0.259f, 0.769f)));
                     mat.SetFloat(ReactiveLevelId, isPreview ? _previewReactiveLevel : _raidReactiveLevel);
                 }
                 else

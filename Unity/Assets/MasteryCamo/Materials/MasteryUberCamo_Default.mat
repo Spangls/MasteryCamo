@@ -112,9 +112,11 @@ Material:
     - _Layer3TexStrength: 1
     - _Layer3UseTex: 0
     - _MasteryMode: 0
+    - _NebulaDensity: 1
     - _OriginalDetailStrength: 0.55
     - _OriginalGlossStrength: 0.65
     - _ParallaxDepth: 0.035
+    - _PreviewLift: 0
     - _ProjectionMode: 0
     - _ReactiveLevel: 0
     - _SparkleIntensity: 0.45
@@ -147,6 +149,10 @@ Material:
     - _MasteryColorHigh: {r: 0.92, g: 0.17999998, b: 0.97999996, a: 1}
     - _MasteryColorMid: {r: 0.35999998, g: 0.059999965, b: 0.72, a: 1}
     - _MasteryTargetMask: {r: 1, g: 0, b: 0, a: 0}
+    - _NebulaColorA: {r: 0.153, g: 0.231, b: 1, a: 1}
+    - _NebulaColorB: {r: 0.475, g: 0.333, b: 1, a: 1}
+    - _NebulaColorC: {r: 0.929, g: 0.259, b: 0.769, a: 1}
+    - _NebulaParams: {r: 0.6, g: 1, b: 0.24, a: 1.1}
     - _ScrollParams: {r: 0.06, g: 0.04, b: -0.04, a: 0.07}
     - _StarParamsA: {r: 1, g: 1, b: 1, a: 1.5}
     - _StarParamsB: {r: 1, g: 1, b: 0, a: 0}
