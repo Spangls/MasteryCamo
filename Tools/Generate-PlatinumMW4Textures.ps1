@@ -1,5 +1,5 @@
 param(
-    [int]$Size = 4096,
+    [int]$Size = 2048,
     [string]$Variant = 'J',
     [switch]$PreviewOnly,
     [switch]$SecondaryOnly,

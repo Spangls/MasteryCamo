@@ -1,5 +1,7 @@
 param(
-    [string]$SptRoot = ''
+    [string]$SptRoot = '',
+    [switch]$Package,
+    [string]$Version = '1.0.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,7 +34,15 @@ try {
     & ./Tests/CheckClientHooks.ps1 -GameRoot $SptRoot -PluginDll (Join-Path $PSScriptRoot 'Client/bin/Release/MasteryCamo.Client.dll')
     if ($LASTEXITCODE -ne 0) { throw 'Hook verification failed' }
 
-    $stageDir = Join-Path $PSScriptRoot 'dist/BepInEx/plugins/MasteryCamo'
+    $distRoot = Join-Path $PSScriptRoot 'dist'
+    $stageDir = Join-Path $distRoot 'BepInEx/plugins/MasteryCamo'
+    $stageServerDir = Join-Path $distRoot 'SPT_Runtime/user/mods/MasteryCamo'
+    foreach ($cleanDir in @((Join-Path $distRoot 'BepInEx'), (Join-Path $distRoot 'SPT_Runtime'))) {
+        if (Test-Path -LiteralPath $cleanDir) {
+            Remove-Item -LiteralPath $cleanDir -Recurse -Force
+        }
+    }
+
     $stageCamosTexDir = Join-Path $stageDir 'textures/camos'
     $stageStickersTexDir = Join-Path $stageDir 'textures/stickers'
     $stageCustomStickersDir = Join-Path $stageStickersTexDir 'custom'
@@ -59,13 +69,40 @@ try {
         Copy-Item -LiteralPath $shaderBundle -Destination $stageBundlesDir -Force
     }
 
-    $stageServerDir = Join-Path $PSScriptRoot 'dist/SPT_Runtime/user/mods/MasteryCamo'
     $stageServerDbDir = Join-Path $stageServerDir 'db'
     New-Item -ItemType Directory -Force -Path $stageServerDir, $stageServerDbDir | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Server/bin/Release/net10.0/MasteryCamo.Server.dll') -Destination $stageServerDir -Force
     Copy-Item -Path (Join-Path $PSScriptRoot 'Server/db/*') -Destination $stageServerDbDir -Recurse -Force
 
     Write-Output "Built and staged MasteryCamo.Client.dll to $stageDir and MasteryCamo.Server.dll to $stageServerDir"
+
+    if ($Package) {
+        $7zExe = (Get-Command '7z' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
+        if (-not $7zExe -and (Test-Path -LiteralPath 'C:\Program Files\7-Zip\7z.exe')) { $7zExe = 'C:\Program Files\7-Zip\7z.exe' }
+        if (-not $7zExe -and (Test-Path -LiteralPath 'C:\Program Files (x86)\7-Zip\7z.exe')) { $7zExe = 'C:\Program Files (x86)\7-Zip\7z.exe' }
+
+        $out7z = Join-Path $distRoot "MasteryCamo-$Version.7z"
+        $outZip = Join-Path $distRoot "MasteryCamo-$Version.zip"
+        foreach ($oldPkg in @($out7z, $outZip)) {
+            if (Test-Path -LiteralPath $oldPkg) { Remove-Item -LiteralPath $oldPkg -Force }
+        }
+
+        Push-Location $distRoot
+        try {
+            if ($7zExe) {
+                & $7zExe a -t7z -mx=9 $out7z 'BepInEx' 'SPT_Runtime'
+                if ($LASTEXITCODE -ne 0) { throw '7-Zip packaging failed' }
+                $pkgInfo = Get-Item -LiteralPath $out7z
+            } else {
+                Compress-Archive -Path 'BepInEx', 'SPT_Runtime' -DestinationPath $outZip -CompressionLevel Optimal -Force
+                $pkgInfo = Get-Item -LiteralPath $outZip
+            }
+            $sizeMb = [Math]::Round($pkgInfo.Length / 1MB, 2)
+            Write-Output "Packaged release archive: $($pkgInfo.FullName) ($sizeMb MB)"
+        } finally {
+            Pop-Location
+        }
+    }
 } finally {
     Pop-Location
 }

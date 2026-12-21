@@ -2,17 +2,18 @@
 
 ## 1. Overview & Scope
 
-`MasteryCamo` is a client + server mod for **SPT 4.x** (`~4.1.0`, EFT `0.16.9`) providing multi-layer weapon camouflage finishes, animated shader Mastery camos, killstreak reactivity, projected stickers, selective per-module layer rules, and native EFT Mastery achievements without mutating vanilla `.bundle` files or item `upd` schemas.
+`MasteryCamo` (`v1.0.0`) is a client + server mod for **SPT 4.x** (`~4.1.0`, EFT `0.16.9`) providing multi-layer weapon camouflage finishes, animated shader Mastery camos, killstreak reactivity, projected stickers, selective per-module layer rules, tiered bot spawns, and native EFT Mastery achievements without mutating vanilla `.bundle` files or item `upd` schemas.
 
 ## 2. Data Model, Persistence & Insurance
 
 - **Weapon-Root Binding (`Item.Id`):** Camos, category toggles, global texture transforms (`TextureScale`, `TextureRotationSteps`, `TextureOffsetX/Y`), per-slot `ModuleOverrides`, and up to 8 `Stickers` are bound to the weapon instance ID (`WeaponId`).
-- **Server-Backed Per-Profile Storage:** `MasteryCamo.Server` persists assignments per profile in `<SPT_Runtime>\user\MasteryCamo\<profileId>.json` (outside mod folders for clean upgrades) over `/masterycamo/assignments` routes, with a local client fallback and legacy migration in `BepInEx\config\MasteryCamo\assignments.json`.
+- **Server-Backed Per-Profile Storage:** `MasteryCamo.Server` persists assignments per profile in `<SPT_Runtime>\user\MasteryCamo\<profileId>.json` (resolved relative to the server mod folder, outside mod binaries for clean upgrades) over `/masterycamo/assignments` routes, with local client fallback and legacy migration in `BepInEx\config\MasteryCamo\assignments.json`.
 - **Ephemeral Bot Raid Storage & Extraction Promotion:** `BotCamoDistributor` loads `BepInEx\config\MasteryCamo\bot_tiers.json` (12 default tiers + optional `WildSpawnType` `RoleOverrides`, resolving preset IDs, relative PNG paths, or bare PNG filenames) and assigns temporary in-memory camos to AI weapons via `CamoStore.SetEphemeral`. `CamoStore` checks permanent assignments first and ephemeral raid entries second; on valid extraction (`Player.OnGameSessionEnd` with `Survived`/`Runner`/`Transit`, with `GameWorld.Dispose` fallback), `PromoteExtractedWeapons` persists equipped looted bot weapons, then `GameWorld.Dispose` clears ephemeral state.
 - **Insurance ID Remapping:** `MailInsuranceRemapPatch` wraps `MailSendService.ProcessItemsBeforeAddingToMail` on the server to track `oldId -> newId` across `ItemExtensions.ReplaceIDs`, preserving camo/sticker assignments on returned insured weapons.
 - **Global Per-Template Layer Rules:** `TemplateLayerStore` persists user-defined module layer defaults by EFT template ID (`StringTemplateId`) in `BepInEx\config\MasteryCamo\template_layers.json`, editable via `Shift+LMB` in the **Parts** tab.
-- **Catalogs & On-Disk Thumbnail Cache:**
-  - `CamoCatalog` manages built-in and custom `camos/*.json` presets (`CurrentPresetSchemaVersion`) plus recursive `textures/camos/` image discovery (including external packs), using `ThumbnailCache` on-disk caching with orphan pruning and per-frame budget throttling.
+- **Catalogs & Source-Keyed Thumbnail Cache:**
+  - `CamoCatalog` manages built-in presets, `camos/*.json`, `camos/overrides/*.json` (`CurrentPresetSchemaVersion = 57`), and recursive `textures/camos/` discovery (including the bundled 34-texture `BotPack/`).
+  - `ThumbnailCache` saves `96x96` `.mcthumb` caches keyed by preset ID + FNV-1a hash of the source texture filename, pruning stale/orphaned entries on reload and throttling per-frame builds/reads.
   - `StickerCatalog` loads `textures/stickers/` (supporting `custom/` live reload and optional `stickers_presets.json` unlock rules).
 
 ## 3. Layer Precedence & Zone Masking
@@ -37,19 +38,19 @@ Never mutate `Renderer.sharedMaterial` directly. Always instantiate tracked per-
 
 ## 5. Uber-Shader & Preview Rendering (`Unity 2022.3.43f1`)
 
-- **Shader (`MasteryUberCamo.shader`):** Gamma-aligned (`m_ActiveColorSpace: 0`) Built-in RP Deferred-compatible `StandardSpecular` Surface Shader bundled in `Assets/Bundles/masterycamo_shaders.bundle`, loaded via `AssetBundle.LoadFromMemory` so `Reload` can swap updated shader bundles live without locking files.
+- **Shader (`MasteryUberCamo.shader`):** Gamma-aligned (`m_ActiveColorSpace: 0`) Built-in RP Deferred-compatible `StandardSpecular` Surface Shader bundled in `Assets/Bundles/masterycamo_shaders.bundle`, loaded via `AssetBundle.LoadFromMemory` for live hot-reload.
 - **Weapon-Space Triplanar & Details:** Samples in weapon-root local space (with rest-pose matrix normalization for `Patrol` animations and reloads), preserving `_BumpMap` normals/wear, global scale/90-deg rotation/XY offset, and Gamma-calibrated procedural studio reflections (`WorldReflectionVector`) with smoothness-scaled dielectric `F0` suppression.
 - **Mastery Modes:**
-  - Mode `1`: Animated Dual-Depth Cosmic Nebula + Plasma Veins + Sparkles (`Dark Matter`, `Solar Nova`)
+  - Mode `1`: Animated Dual-Depth Cosmic Nebula + Plasma Veins + Sparkles
   - Mode `2`: Iridescent Crystal Facets (`Polyatomic`)
-  - Mode `3`: Mastery Brushed/Mirror Metal (`Gold`, `Damascus (MW19)`)
+  - Mode `3`: Mastery Brushed/Mirror Metal (`Damascus (MW19)`)
   - Mode `4`: Dual-Depth Timascus Parallax
   - Mode `5`: Converging Self-Lit Tech Mosaic (`Harmonic Breach`, driven by `_WeaponLengthAxis`)
-  - Mode `6`: Etched Gloss/Matte Mask (`Platinum` L2 pure-black matte vs gloss contours)
-  - Mode `7`: Relief Forged Metal & Polymer (`Platinum MW4`, `Gold`)
-  - Mode `8`: BO6 Dark Matter (curl-advected viscous fluid, 2D cobalt/purple/magenta swirls, stardust, and reactive fiery orange embers)
+  - Mode `6`: Etched Gloss/Matte Mask
+  - Mode `7`: Relief Forged Metal & Polymer (`Platinum`, `Gold`)
+  - Mode `8`: Chaotic Curl-Advected Fluid (`Dark Matter` default ramp; `UseCustomPalette = true` for `Solar Nova` & future JSON-only Mastery camos) with luminance-preserving nebula tint mask, flowing stars, reactive metallic glitters with dual-tier halos, baked flowing L2 relief (`dark_matter_obsidian_l2.png`), and optional reactive L2 crevice embers (`_L2EmberStrength`, `_L2EmberColor`)
 - **Projected Stickers:** Up to 8 shader-projected slots (`_StickerTex0..7`, `_StickerMatrix0..7`, `_StickerDir0..7`) with optional opposite-side mirroring and single-pass surface compositing.
 - **Preview Tooling:**
-  - **Dual-Panel IMGUI:** Top-left controls panel + right workspace tabs (`Camos`, `Parts`, `Stickers`, optional `Editor` with floating `ImGuiColorPickerPopup` HSV wheel and toggleable tooltips).
+  - **Dual-Panel IMGUI:** Top-left controls panel (debug `Dump` / `Shot (F10)` / `3x Burst` buttons gated behind `Debug -> EnablePresetEditor`) + right workspace tabs (`Camos`, `Parts`, `Stickers`, optional mode-aware `Editor` with floating `ImGuiColorPickerPopup` HSV wheel and toggleable tooltips).
   - **`PreviewLightingRig`:** Isolated 6-lamp close-range `Point` light ring anchored to `_rotatorParent` with matching `cullingMask` (`Preview -> StudioLight`, defaulting to `0.0`).
   - **`PreviewPartHighlighter`:** Translucent mesh overlay (`Graphics.DrawMesh`) + `OnPostRender` 3D oriented bounding wireframe (`GL.LINES`) with real-time pick-mode cursor raycasting.

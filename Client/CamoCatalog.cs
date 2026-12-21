@@ -145,7 +145,7 @@ namespace MasteryCamo.Client
                 {
                     string texPath = ResolvePresetTexturePath(preset);
                     if (!string.IsNullOrEmpty(texPath))
-                        validCacheFiles.Add(Path.GetFullPath(Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id))));
+                        validCacheFiles.Add(Path.GetFullPath(Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id, texPath))));
                 }
 
                 int pruned = ThumbnailCache.PruneOrphans(_thumbCacheDir, validCacheFiles, _logger);
@@ -246,7 +246,7 @@ namespace MasteryCamo.Client
                 _thumbCacheReadsThisFrame = 0;
             }
 
-            string cachePath = Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id));
+            string cachePath = Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(preset.Id, texPath));
             bool fresh = ThumbnailCache.IsCacheFresh(texPath, cachePath);
 
             if (fresh)

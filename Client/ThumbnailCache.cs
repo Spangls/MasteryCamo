@@ -27,6 +27,28 @@ namespace MasteryCamo.Client
             return (string.IsNullOrEmpty(clean) ? "unnamed" : clean) + ".mcthumb";
         }
 
+        public static string MakeSafeCacheFileName(string id, string sourcePath)
+        {
+            if (string.IsNullOrWhiteSpace(sourcePath))
+                return MakeSafeCacheFileName(id);
+
+            string baseName = MakeSafeCacheFileName(id);
+            const string ext = ".mcthumb";
+            string stem = baseName.EndsWith(ext, StringComparison.OrdinalIgnoreCase)
+                ? baseName.Substring(0, baseName.Length - ext.Length)
+                : baseName;
+
+            string key = Path.GetFileName(sourcePath).Trim().ToLowerInvariant();
+            uint hash = 2166136261u;
+            for (int i = 0; i < key.Length; i++)
+            {
+                hash ^= key[i];
+                hash *= 16777619u;
+            }
+
+            return $"{stem}_{hash:x8}{ext}";
+        }
+
         public static bool IsCacheFresh(string sourcePath, string cachePath)
         {
             if (string.IsNullOrEmpty(sourcePath) || string.IsNullOrEmpty(cachePath))

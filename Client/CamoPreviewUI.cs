@@ -1300,6 +1300,10 @@ namespace MasteryCamo.Client
 
         private void DrawLeftToolButtons(Weapon weapon)
         {
+            bool editorEnabled = Plugin.Instance != null &&
+                                 Plugin.Instance.EnablePresetEditor != null &&
+                                 Plugin.Instance.EnablePresetEditor.Value;
+
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(UiLocale.T("Reload presets/masks", "Перезагрузить"), GUILayout.Height(22f)))
             {
@@ -1317,12 +1321,15 @@ namespace MasteryCamo.Client
                 _debugStatus = UiLocale.F("Reloaded: {0} presets, {1} stickers.", "Обновлено: {0} пресетов, {1} наклеек.", _catalog.Presets.Count, stCount);
             }
 
-            if (GUILayout.Button(UiLocale.T("Dump (_MainTex)", "Дамп (_MainTex)"), GUILayout.Height(22f)))
+            if (editorEnabled && GUILayout.Button(UiLocale.T("Dump (_MainTex)", "Дамп (_MainTex)"), GUILayout.Height(22f)))
             {
                 _debugStatus = TextureDumper.DumpWeaponTextures(
                     _pluginDir, _session.PreviewRootObject, weapon, _materials, _logger);
             }
             GUILayout.EndHorizontal();
+
+            if (!editorEnabled)
+                return;
 
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(UiLocale.T("Shot (F10)", "Снимок (F10)"), GUILayout.Height(22f)))
