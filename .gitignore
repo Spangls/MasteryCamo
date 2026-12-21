@@ -15,6 +15,7 @@ Directory.Build.user.props
 
 # Runtime / dumped data
 dumps/
+captures/
 data/
 cache/
 

@@ -1323,6 +1323,22 @@ namespace MasteryCamo.Client
                     _pluginDir, _session.PreviewRootObject, weapon, _materials, _logger);
             }
             GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(UiLocale.T("Shot (F10)", "Снимок (F10)"), GUILayout.Height(22f)))
+            {
+                _debugStatus = Plugin.Instance != null
+                    ? Plugin.Instance.RequestCapture("editor", 1)
+                    : string.Empty;
+            }
+
+            if (GUILayout.Button(UiLocale.T("3x Burst", "Серия 3x"), GUILayout.Height(22f)))
+            {
+                _debugStatus = Plugin.Instance != null
+                    ? Plugin.Instance.RequestCapture("editor", 3, 1.5f)
+                    : string.Empty;
+            }
+            GUILayout.EndHorizontal();
         }
 
         private void DrawStatusBar()

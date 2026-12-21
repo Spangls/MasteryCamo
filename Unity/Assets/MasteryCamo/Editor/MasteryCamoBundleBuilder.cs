@@ -33,8 +33,9 @@ namespace MasteryCamo.Editor
                 EnsureDirectory(Path.GetDirectoryName(MaterialAssetPath));
                 EnsureDirectory(Path.GetDirectoryName(NebulaTexAssetPath));
 
-                GenerateSeamlessTextures();
-                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                bool texturesGenerated = GenerateSeamlessTextures();
+                if (texturesGenerated)
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
                 ConfigureLinearRepeatTexture(NebulaTexAssetPath);
                 ConfigureLinearRepeatTexture(VeinTexAssetPath);
@@ -85,7 +86,7 @@ namespace MasteryCamo.Editor
                 AssetBundleManifest manifest = BuildPipeline.BuildAssetBundles(
                     outputDir,
                     new[] { build },
-                    BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.ForceRebuildAssetBundle,
+                    BuildAssetBundleOptions.ChunkBasedCompression,
                     BuildTarget.StandaloneWindows64);
 
                 if (manifest == null)
@@ -109,11 +110,23 @@ namespace MasteryCamo.Editor
             }
         }
 
-        private static void GenerateSeamlessTextures()
+        private static bool GenerateSeamlessTextures()
         {
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            GenerateNebulaNoisePng(Path.Combine(projectRoot, NebulaTexAssetPath));
-            GenerateVoronoiVeinsPng(Path.Combine(projectRoot, VeinTexAssetPath));
+            string nebulaPath = Path.Combine(projectRoot, NebulaTexAssetPath);
+            string veinPath = Path.Combine(projectRoot, VeinTexAssetPath);
+            bool generated = false;
+            if (!File.Exists(nebulaPath))
+            {
+                GenerateNebulaNoisePng(nebulaPath);
+                generated = true;
+            }
+            if (!File.Exists(veinPath))
+            {
+                GenerateVoronoiVeinsPng(veinPath);
+                generated = true;
+            }
+            return generated;
         }
 
         private static void GenerateNebulaNoisePng(string fullPath)

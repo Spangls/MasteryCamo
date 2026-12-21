@@ -1,3 +1,4 @@
+using System.Collections;
 using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
@@ -33,6 +34,7 @@ namespace MasteryCamo.Client
         public ConfigEntry<bool> UnlockAll { get; private set; }
         public ConfigEntry<bool> EnablePresetEditor { get; private set; }
         public ConfigEntry<bool> ShowEditorTooltips { get; private set; }
+        public ConfigEntry<KeyboardShortcut> CaptureScreenshotKey { get; private set; }
         public ConfigEntry<bool> EnableKillstreakReactivity { get; private set; }
         public ConfigEntry<int> KillsForMaxReactivity { get; private set; }
         public ConfigEntry<float> MaxReactiveLevel { get; private set; }
@@ -53,6 +55,7 @@ namespace MasteryCamo.Client
 
         private CamoPreviewUI _previewUi;
         private Texture2D _iconTexture;
+        private bool _captureInProgress;
 
         internal void LogInfo(string message) => Logger.LogInfo(message);
         internal void LogWarning(string message) => Logger.LogWarning(message);
@@ -101,6 +104,12 @@ namespace MasteryCamo.Client
                 "ShowEditorTooltips",
                 false,
                 "Show detailed parameter tooltips when hovering over controls in the live Camo Preset Editor tab.");
+
+            CaptureScreenshotKey = Config.Bind(
+                "Debug",
+                "CaptureScreenshotKey",
+                new KeyboardShortcut(KeyCode.F10),
+                "Hotkey to save a lossless PNG capture into plugins/MasteryCamo/captures/ (active when EnablePresetEditor is enabled).");
 
             EnableKillstreakReactivity = Config.Bind(
                 "Reactivity",
@@ -205,6 +214,69 @@ namespace MasteryCamo.Client
             Materials?.TickRaidLighting(Time.deltaTime);
             if (Session != null && Session.IsOpen)
                 Session.RenderHoverHighlight();
+
+            if (EnablePresetEditor != null && EnablePresetEditor.Value &&
+                CaptureScreenshotKey != null && CaptureScreenshotKey.Value.IsDown())
+            {
+                string tag = (Session != null && Session.IsOpen) ? "editor" : "game";
+                RequestCapture(tag, burstCount: 1);
+            }
+        }
+
+        public string RequestCapture(string tag = "shot", int burstCount = 1, float intervalSec = 1.5f)
+        {
+            if (_captureInProgress)
+                return UiLocale.T("Capture already in progress...", "Снимок уже выполняется...");
+
+            int count = Mathf.Clamp(burstCount, 1, 5);
+            StartCoroutine(CaptureRoutine(string.IsNullOrWhiteSpace(tag) ? "shot" : tag, count, Mathf.Max(0.25f, intervalSec)));
+            return count > 1
+                ? UiLocale.F("Capturing {0} frames to captures\\...", "Снимаю серию из {0} кадров в captures\\...", count)
+                : UiLocale.T("Saved screenshot to captures\\", "Снимок сохранён в captures\\");
+        }
+
+        private IEnumerator CaptureRoutine(string tag, int burstCount, float intervalSec)
+        {
+            _captureInProgress = true;
+            try
+            {
+                string dir = Path.Combine(PluginDir, "captures");
+                Directory.CreateDirectory(dir);
+                string stamp = System.DateTime.Now.ToString("yyyyMMdd_HHmmss");
+
+                for (int i = 0; i < burstCount; i++)
+                {
+                    if (i > 0)
+                        yield return new WaitForSecondsRealtime(intervalSec);
+
+                    yield return new WaitForEndOfFrame();
+
+                    int w = Screen.width;
+                    int h = Screen.height;
+                    if (w <= 0 || h <= 0)
+                        continue;
+
+                    var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                    try
+                    {
+                        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                        tex.Apply(false, false);
+                        byte[] png = tex.EncodeToPNG();
+                        string suffix = burstCount > 1 ? $"_{i + 1}" : string.Empty;
+                        string filePath = Path.Combine(dir, $"cap_{stamp}_{tag}{suffix}.png");
+                        File.WriteAllBytes(filePath, png);
+                        Logger.LogInfo($"Saved capture: {filePath}");
+                    }
+                    finally
+                    {
+                        Destroy(tex);
+                    }
+                }
+            }
+            finally
+            {
+                _captureInProgress = false;
+            }
         }
 
         private void OnGUI()

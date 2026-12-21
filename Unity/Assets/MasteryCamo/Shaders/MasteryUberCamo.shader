@@ -115,7 +115,8 @@ Shader "MasteryCamo/UberWeaponCamo"
         LOD 300
 
         CGPROGRAM
-        #pragma surface surf StandardSpecular fullforwardshadows vertex:vert
+        #pragma surface surf StandardSpecular vertex:vert nolightmap nodynlightmap nometa nofog
+        #pragma skip_variants POINT_COOKIE DIRECTIONAL_COOKIE LIGHTMAP_ON DIRLIGHTMAP_COMBINED DYNAMICLIGHTMAP_ON FOG_LINEAR FOG_EXP FOG_EXP2
         #pragma target 4.0
         #include "UnityCG.cginc"
         #include "UnityStandardUtils.cginc"
@@ -1290,13 +1291,13 @@ Shader "MasteryCamo/UberWeaponCamo"
                     float reactT = saturate(_ReactiveLevel * 0.5);
                     float2 dmScale = (_ProjectionMode > 0.5) ? _Layer1Tiling.xy * _GlobalTextureScale : _Layer1Tiling.xy * _TriplanarScale * _GlobalTextureScale;
                     float3 pPos = IN.localPos - viewOffset * 0.55;
-                    float3 pPosDeep = IN.localPos - viewOffset * 1.25;
+                    float3 pPosDeep = IN.localPos - viewOffset * 1.45;
 
                     float2 sA = _ScrollParams.xy * t;
                     float2 sB = _ScrollParams.zw * t;
-                    float2 fluidScale = dmScale * 0.62;
-                    float2 sAFluid = sA * 0.72;
-                    float2 sBFluid = sB * 0.72;
+                    float2 fluidScale = dmScale * 0.46;
+                    float2 sAFluid = sA * 0.65;
+                    float2 sBFluid = sB * 0.65;
 
                     // Sample fluid map alpha holds chromaField, not transparency.
                     texAlpha = lerp(texAlpha, 1.0, masteryMask);
@@ -1309,17 +1310,17 @@ Shader "MasteryCamo/UberWeaponCamo"
                     if (_Layer1UseTex > 0.5)
                     {
                         // Two counter-drifting heightfield gradient samples => traveling, morphing hills & valleys
-                        b1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 0.82, float2(0.018, -0.012) * t);
-                        b2 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 1.20, float2(0.37, 0.61) + float2(-0.014, 0.016) * t);
+                        b1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 0.72, float2(0.018, -0.012) * t);
+                        b2 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 1.05, float2(0.37, 0.61) + float2(-0.014, 0.016) * t);
 
-                        hillGrad = (b1.gb - 0.5) * 1.30 + (b2.gb - 0.5) * 0.96;
+                        hillGrad = (b1.gb - 0.5) * 1.10 + (b2.gb - 0.5) * 0.78;
                         hillCurl = float2(-hillGrad.y, hillGrad.x);
 
-                        // Moving lens warp: gradient pinches crests / stretches valleys; curl adds liquid swirl
-                        float2 lensWarp = hillGrad * 0.105 + hillCurl * 0.048;
+                        // Gentle lens warp: smooth silky plasma waves without bubbly marble pinch.
+                        float2 lensWarp = hillGrad * 0.058 + hillCurl * 0.044;
 
                         // Dual-phase non-uniform flow advection (Valve/Treyarch technique, zero wrap reset pop)
-                        float flowSpeed = 0.068;
+                        float flowSpeed = 0.062;
                         float ph0 = frac(t * flowSpeed);
                         float ph1 = frac(t * flowSpeed + 0.5);
                         phBlend = smoothstep(0.0, 1.0, abs(2.0 * ph0 - 1.0));
@@ -1330,7 +1331,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                         fA0 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale, offA0);
                         fA1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale, offA1);
-                        fB = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPosDeep, triW, fluidScale * 1.12, float2(0.27, 0.53) - lensWarp * 0.55 + sBFluid);
+                        fB = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPosDeep, triW, fluidScale * 0.68, float2(0.27, 0.53) - lensWarp * 0.55 + sBFluid);
                     }
                     else
                     {
@@ -1340,57 +1341,57 @@ Shader "MasteryCamo/UberWeaponCamo"
                         hillCurl = float2(-hillGrad.y, hillGrad.x);
                         fA0 = SampleTriplanar(_NoiseTex, pPos, triW, fluidScale, sAFluid + hillGrad);
                         fA1 = fA0;
-                        fB = SampleTriplanar(_NoiseTex, pPosDeep, triW, fluidScale * 1.12, sBFluid - hillGrad);
+                        fB = SampleTriplanar(_NoiseTex, pPosDeep, triW, fluidScale * 0.68, sBFluid - hillGrad);
                     }
 
                     // Phase-invariant variance compensation keeps dark voids and contrast steady across ph0/ph1 crossfades.
-                    // phBlend=1 when ph0 wraps (0/1), phBlend=0 when ph1 wraps, so lerp(fA0, fA1, phBlend) hides both resets.
-                    float phaseComp = rsqrt(max(0.42, 1.0 - 2.0 * phBlend * (1.0 - phBlend) * 0.90));
+                    float phaseComp = rsqrt(max(0.46, 1.0 - 2.0 * phBlend * (1.0 - phBlend) * 0.85));
                     float dA = lerp(fA0.r, fA1.r, phBlend);
                     dA = saturate(0.5 + (dA - 0.5) * phaseComp);
                     float cA = lerp(fA0.a, fA1.a, phBlend);
 
-                    // Non-linear tonal redistribution: broader softer plasma swirls with deep voids and controlled peaks.
-                    float rawLiquid = saturate(0.5 + (dA * 0.66 + fB.r * 0.34 - 0.5) * 1.06);
-                    float shaped = pow(rawLiquid, 1.40);
+                    // Broad velvety cloud density balancing upper swirls with lower parallax bed.
+                    float rawLiquid = saturate(0.5 + (dA * 0.56 + fB.r * 0.44 - 0.5) * 1.02);
+                    float shaped = pow(rawLiquid, 1.28);
 
-                    float darkDetailMask = smoothstep(0.04, 0.28, shaped);
+                    float darkDetailMask = smoothstep(0.03, 0.24, shaped);
                     float pocketMask = smoothstep(0.14, 0.46, shaped);
-                    float bodyMask = smoothstep(0.42, 0.82, shaped);
-                    float crestMask = smoothstep(0.78, 0.96, shaped);
+                    float bodyMask = smoothstep(0.36, 0.82, shaped);
+                    float crestMask = smoothstep(0.72, 0.95, shaped);
 
-                    // 2D chromatic separation shifted toward BO6 electric cobalt-blue & vivid neon magenta-pink wisps.
-                    float chroma = saturate(cA * 0.78 + fB.a * 0.22);
-                    float chromaWide = smoothstep(0.20, 0.78, chroma);
+                    // BO6 electric ultramarine ocean (~60-65%) + deep midnight voids + vivid neon-magenta wisps (~20-25%).
+                    float chroma = saturate(cA * 0.72 + fB.a * 0.28);
+                    float violetZone = smoothstep(0.28, 0.66, chroma);
+                    float magentaZone = smoothstep(0.50, 0.88, chroma);
                     fixed3 blueCol = _FresnelColor.rgb;
-                    fixed3 cobaltDeep = fixed3(blueCol.r * 0.24, max(blueCol.g * 0.48, 0.16), max(blueCol.b, 0.94)) * 0.78;
-                    fixed3 cobaltBright = fixed3(blueCol.r * 0.36, max(blueCol.g * 1.05, 0.46), max(blueCol.b, 1.00));
-                    fixed3 magentaPeak = lerp(_MasteryColorHigh.rgb, fixed3(0.86, 0.16, 0.92), 0.50);
+                    fixed3 ultraDeep = lerp(fixed3(0.06, 0.06, 0.48), fixed3(blueCol.r * 0.16, blueCol.g * 0.22, max(blueCol.b, 0.90)) * 0.62, 0.28);
+                    fixed3 ultraBright = lerp(fixed3(0.19, 0.24, 1.00), fixed3(blueCol.r * 0.34, blueCol.g * 0.48, max(blueCol.b, 1.00)), 0.25);
+                    fixed3 violetMid = lerp(_MasteryColorMid.rgb, fixed3(0.36, 0.12, 0.96), 0.45);
+                    fixed3 neonMagenta = lerp(_MasteryColorHigh.rgb, fixed3(0.92, 0.14, 0.94), 0.60);
 
-                    fixed3 deepDetail = lerp(_MasteryColorDeep.rgb, _MasteryColorDeep.rgb + fixed3(0.04, 0.04, 0.20) + _MasteryColorMid.rgb * 0.18, saturate(fB.r * 0.80 + rawLiquid * 0.32));
-                    fixed3 fluidDarkEdge = lerp(_MasteryColorDeep.rgb, lerp(cobaltDeep, _MasteryColorMid.rgb, chromaWide), 0.50);
-                    fixed3 fluidMid = lerp(cobaltDeep * 1.15, _MasteryColorMid.rgb, chromaWide);
-                    fixed3 fluidHigh = lerp(cobaltBright, lerp(_MasteryColorHigh.rgb, magentaPeak, smoothstep(0.45, 0.88, chroma)), smoothstep(0.22, 0.76, chroma));
-                    fixed3 crestCol = lerp(cobaltBright * 1.08, magentaPeak * 1.06, smoothstep(0.28, 0.80, chroma));
+                    fixed3 deepDetail = lerp(_MasteryColorDeep.rgb, _MasteryColorDeep.rgb + fixed3(0.03, 0.03, 0.22) + _MasteryColorMid.rgb * 0.14, saturate(fB.r * 0.78 + rawLiquid * 0.30));
+                    fixed3 fluidDarkEdge = lerp(_MasteryColorDeep.rgb, lerp(ultraDeep, violetMid, violetZone), 0.56);
+                    fixed3 fluidMid = lerp(ultraDeep * 1.18, violetMid, violetZone);
+                    fixed3 fluidHigh = lerp(ultraBright, lerp(violetMid * 1.18, neonMagenta, magentaZone), violetZone);
+                    fixed3 crestCol = lerp(ultraBright * 1.08, neonMagenta * 1.10, magentaZone);
 
                     fixed3 dmCol = lerp(deepDetail, fluidDarkEdge, darkDetailMask);
                     dmCol = lerp(dmCol, fluidMid, pocketMask);
-                    dmCol = lerp(dmCol, fluidHigh, bodyMask * (0.76 + 0.16 * chroma));
-                    dmCol = lerp(dmCol, crestCol, crestMask * 0.44);
+                    dmCol = lerp(dmCol, fluidHigh, bodyMask * lerp(0.84, 0.92, magentaZone));
+                    dmCol = lerp(dmCol, crestCol, crestMask * lerp(0.36, 0.52, magentaZone));
 
-                    // Independent localized peak energy veins (electric cobalt to neon magenta, no white washout).
-                    float veinField = saturate(dA * 0.76 + fB.r * 0.28);
-                    float energyVein = pow(smoothstep(0.86, 0.985, veinField), 1.35) * smoothstep(0.66, 0.88, shaped);
-                    fixed3 veinCol = lerp(cobaltBright, magentaPeak, chromaWide);
-                    dmCol += veinCol * (energyVein * 0.34);
+                    // Soft glowing silk filaments (electric ultramarine to neon magenta).
+                    float veinField = saturate(dA * 0.68 + fB.r * 0.34);
+                    float energyVein = pow(smoothstep(0.80, 0.98, veinField), 1.45) * smoothstep(0.58, 0.88, shaped);
+                    fixed3 veinCol = lerp(ultraBright * 1.05, neonMagenta * 1.08, magentaZone);
+                    dmCol += veinCol * (energyVein * 0.30);
 
-                    // Base fluid keeps cool purple/blue/magenta hue at max reactivity, gaining slight saturation/contrast lift
-                    float lumLift = lerp(0.86, 1.0 + reactT * 0.18, pocketMask);
+                    // Slight contrast/saturation lift at higher reactivity while preserving cool cosmic base.
+                    float lumLift = lerp(0.88, 1.0 + reactT * 0.16, pocketMask);
                     dmCol *= lumLift;
 
                     float dmRim = pow(1.0 - ndotv, max(_FresnelPower, 1.0)) * _FresnelIntensity;
-                    dmCol += lerp(cobaltBright, magentaPeak, chromaWide) * (dmRim * 0.26);
-                    dmCol *= lerp(0.55, 1.0, detailAO);
+                    dmCol += lerp(ultraBright, neonMagenta, magentaZone) * (dmRim * 0.28);
 
                     // Dominant-axis planar UV keeps pinpoint stars & embers razor crisp without triplanar ghosting
                     float3 absN = abs(localNormal);
@@ -1413,7 +1414,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                         float nebSpeed = max(_NebulaParams.z, 0.0);
                         float nebParallax = max(_NebulaParams.w, 0.0);
                         float3 nebPos = IN.localPos - viewOffset * nebParallax;
-                        float nebFreq = max(dmScale.x, dmScale.y) * 2.15 * nebScale;
+                        float nebFreq = max(dmScale.x, dmScale.y) * 1.85 * nebScale;
 
                         float2 nebFluidWarp = RotateGrad90CCW(hillGrad * 0.18 + hillCurl * 0.13, _GlobalTextureRotation);
                         float3 nebWarp3D = float3(0.0, nebFluidWarp.y, nebFluidWarp.x) * triW.x
@@ -1426,29 +1427,41 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                         if (nebDensity > 0.001)
                         {
-                            // Pure chroma-preserving color tint matched by channel value (zero gray/white desaturation).
+                            // Pure chroma-preserving color tint matched by channel value (zero gray/cyan washout).
                             float dmVal = max(dmCol.r, max(dmCol.g, dmCol.b));
                             float nebVal = max(0.08, max(nebCol.r, max(nebCol.g, nebCol.b)));
                             fixed3 nebNorm = nebCol / nebVal;
-                            // Lift electric blue/cyan energy on bright crests so blue & lavender clouds rival magenta peaks.
-                            float blueBias = saturate(nebNorm.b - nebNorm.r);
-                            nebNorm.g = lerp(nebNorm.g, max(nebNorm.g, 0.44), smoothstep(0.35, 0.90, dmVal) * blueBias);
-                            float dmLum = dot(dmCol, float3(0.299, 0.587, 0.114));
-                            float nebNormLum = max(0.18, dot(nebNorm, float3(0.299, 0.587, 0.114)));
-                            float lumMatch = clamp(sqrt(max(dmLum / max(dmVal, 0.001), 0.15) / nebNormLum), 0.88, 1.20);
-                            fixed3 matchedTint = nebNorm * (dmVal * lumMatch);
+                            float blueBoost = lerp(1.0, 1.12, saturate(nebNorm.b - nebNorm.r));
+                            fixed3 matchedTint = nebNorm * (dmVal * blueBoost);
 
-                            float tintMix = saturate(nebDensity * nebTintStrength) * lerp(1.0, 0.55, saturate(energyVein));
+                            float tintMix = saturate(nebDensity * nebTintStrength) * lerp(0.85, 0.50, saturate(energyVein));
                             dmCol = lerp(dmCol, matchedTint, tintMix);
                         }
                     }
 
-                    // Hue-preserving highlight shoulder keeps plasma + nebula vivid without Menu/Raid HDR washout.
+                    // Subtle 3D top/side/bottom volume shading + original wear AO breaks the flat self-lit sticker look.
+                    float3 wNormDM = normalize(WorldNormalVector(IN, origNormal));
+                    float surf3D = lerp(0.84, 1.10, saturate(wNormDM.y * 0.5 + 0.5));
+                    dmCol *= surf3D * lerp(0.62, 1.0, detailAO);
+
+                    // Hue-preserving highlight shoulder keeps Menu/Raid HDR vivid electric neon without white blowout.
                     float dmPeakPre = max(dmCol.r, max(dmCol.g, dmCol.b));
-                    if (dmPeakPre > 0.62)
+                    if (dmPeakPre > 0.68)
                     {
-                        float targetPeak = 0.62 + (dmPeakPre - 0.62) / (1.0 + (dmPeakPre - 0.62) * 3.2);
+                        float targetPeak = 0.68 + (dmPeakPre - 0.68) / (1.0 + (dmPeakPre - 0.68) * 2.8);
                         dmCol *= (targetPeak / dmPeakPre);
+                    }
+
+                    // Value-only _PreviewLift preserves exact R:G:B saturation (no pastel washout) and runs before stars.
+                    float previewLift = saturate(_PreviewLift);
+                    if (previewLift > 0.001)
+                    {
+                        float dmV = max(dmCol.r, max(dmCol.g, dmCol.b));
+                        if (dmV > 0.001)
+                        {
+                            float dmVLifted = pow(dmV, lerp(1.0, 0.78, previewLift));
+                            dmCol *= (dmVLifted / dmV);
+                        }
                     }
 
                     // Deep cosmic starfield (independent coordinates, parallax, zero fluid warp, zero reactivity)
@@ -1525,15 +1538,15 @@ Shader "MasteryCamo/UberWeaponCamo"
                             }
                         }
 
-                        float matterDensity = saturate(shaped * 0.85 + energyVein * 0.55);
-                        float matterOcclusion = smoothstep(0.16, 0.96, matterDensity);
-                        float veinOcclusion = saturate(energyVein * 1.15);
-                        float combinedOcc = saturate(max(matterOcclusion * 0.72, veinOcclusion * 0.90));
-                        float starVisibility = lerp(1.0, 1.0 - combinedOcc, saturate(starOccStr)) * lerp(0.70, 1.0, detailAO);
+                        float matterDensity = saturate(shaped * 0.90 + energyVein * 0.60);
+                        float matterOcclusion = smoothstep(0.14, 0.88, matterDensity);
+                        float veinOcclusion = saturate(energyVein * 1.25);
+                        float combinedOcc = saturate(max(matterOcclusion * 0.82, veinOcclusion * 0.94));
+                        float starVisibility = lerp(1.0, 1.0 - combinedOcc, saturate(starOccStr)) * lerp(0.65, 1.0, detailAO);
 
-                        fixed3 starVisCol = stCoreCol * (starVisibility * starIntensity);
-                        fixed3 starVisHalo = stHaloCol * (starVisibility * starIntensity);
-                        fixed3 headroom = saturate(1.20 - dmCol * 0.50);
+                        fixed3 starVisCol = stCoreCol * (starVisibility * starIntensity * 0.85);
+                        fixed3 starVisHalo = stHaloCol * (starVisibility * starIntensity * 0.72);
+                        fixed3 headroom = saturate(1.18 - dmCol * 0.52);
                         dmCol += starVisCol * headroom + starVisHalo * (headroom * 0.65);
                     }
 
@@ -1627,21 +1640,14 @@ Shader "MasteryCamo/UberWeaponCamo"
                         dmCol = lerp(dmCol, glintCol, saturate(totalGlint * 0.85));
                     }
 
-                    float previewLift = saturate(_PreviewLift);
-                    fixed3 dmOut = dmCol;
-                    if (previewLift > 0.001)
-                    {
-                        // Compensate WeaponPreviewCamera / dark Hideout gamma drop without altering Menu or Raid HDR output.
-                        fixed3 lifted = pow(max(dmCol, fixed3(0.0, 0.0, 0.0)), lerp(1.0, 0.70, previewLift));
-                        dmOut = lerp(dmCol, lifted, previewLift);
-                    }
-                    float emitScale = lerp(lerp(0.78, 0.76, _InRaid), 1.16, previewLift) * max(_VeinIntensity, 0.1);
-                    paintAlbedo = lerp(paintAlbedo, dmOut * 0.05, masteryMask);
-                    paintEmission = lerp(paintEmission, dmOut * emitScale, masteryMask);
-                    paintMetallic = lerp(paintMetallic, 0.06, masteryMask);
-                    paintSmooth = lerp(paintSmooth, 0.68, masteryMask);
+                    float emitScale = lerp(lerp(0.84, 0.82, _InRaid), 1.06, previewLift) * max(_VeinIntensity, 0.1);
+                    paintAlbedo = lerp(paintAlbedo, dmCol * 0.09, masteryMask);
+                    paintEmission = lerp(paintEmission, dmCol * emitScale, masteryMask);
+                    paintMetallic = lerp(paintMetallic, 0.08, masteryMask);
+                    paintSmooth = lerp(paintSmooth, 0.84, masteryMask);
                     customSpecWeight = masteryMask;
-                    customSpecColor = lerp(fixed3(0.04, 0.03, 0.07), saturate(dmOut) * 0.08, 0.45);
+                    float coatEdge = pow(1.0 - ndotv, 3.0);
+                    customSpecColor = lerp(fixed3(0.055, 0.045, 0.105), fixed3(0.16, 0.13, 0.28) + saturate(dmCol) * 0.10, coatEdge);
                 }
             }
 
@@ -1670,7 +1676,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             fixed3 preBaseSpec = lerp(preDielectricSpec, finalAlbedo, preMetalSat);
             fixed3 preSpecColor = lerp(preBaseSpec, customSpecColor, customSpecWeight * effectivePaintWeight);
 
-            float mode8EnvDamp = lerp(1.0, 0.30, step(7.5, _MasteryMode) * masteryMask);
+            float mode8EnvDamp = lerp(1.0, 0.46, step(7.5, _MasteryMode) * masteryMask);
             float envStrength = saturate(_StudioReflection * 0.22) * (1.0 - _InRaid) * mode8EnvDamp;
             if (envStrength > 0.001)
             {
