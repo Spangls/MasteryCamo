@@ -273,11 +273,14 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 55;
+        private const int CurrentPresetSchemaVersion = 56;
 
         private void EnsureDefaultPresets()
         {
             Directory.CreateDirectory(_camosDir);
+            string retiredPlatinum = Path.Combine(_camosDir, "platinum_mastery.json");
+            if (File.Exists(retiredPlatinum))
+                try { File.Delete(retiredPlatinum); } catch { }
 
             var defaults = new List<CamoPreset>
             {
@@ -363,6 +366,7 @@ namespace MasteryCamo.Client
                     Description = "Forged 24k gold metallic finish (Mode 7 forged platinum-style metal) paired with opaque semi-matte black attachments.",
                     PreviewColorHex = "#E6C052",
                     PreviewAccentHex = "#FFF3BE",
+                    ThumbnailPath = "textures/camos/gold_mastery_thumb.png",
                     OriginalDetailStrength = 0.25f,
                     OriginalGlossStrength = 0.14f,
                     StudioReflection = 0.64f,
@@ -391,47 +395,8 @@ namespace MasteryCamo.Client
                 new CamoPreset
                 {
                     PresetSchemaVersion = CurrentPresetSchemaVersion,
-                    Id = "platinum_mastery",
-                    Name = "Platinum",
-                    Category = CamoCategory.Mastery,
-                    Description = "Mirror-polished silver platinum with fine etched organic contours on the body and pure-black matte vs gloss Damascus attachments.",
-                    PreviewColorHex = "#D2D8E0",
-                    PreviewAccentHex = "#FFFFFF",
-                    ThumbnailPath = "textures/camos/platinum_primary.png",
-                    OriginalDetailStrength = 0.0f,
-                    OriginalGlossStrength = 0.18f,
-                    StudioReflection = 0.78f,
-                    ProjectionMode = 0,
-                    TriplanarScale = 1.0f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_primary.png", Tiling = 3.0f, Metallic = 0.99f, Smoothness = 0.90f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/platinum_secondary.png", Tiling = 0.30f, Metallic = 0.25f, Smoothness = 0.95f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#181A1F", Metallic = 0.85f, Smoothness = 0.88f },
-                    Mastery = new MasteryEffectConfig
-                    {
-                        Mode = 6,
-                        ApplyToLayer1 = false,
-                        ApplyToLayer2 = true,
-                        ApplyToLayer3 = false,
-                        DeepColorHex = "#171717",
-                        MidColorHex = "#000000",
-                        HighColorHex = "#5A6270",
-                        FresnelColorHex = "#FFFFFF",
-                        FresnelPower = 1.9f,
-                        FresnelIntensity = 0.40f,
-                        VeinIntensity = 0.86f
-                    },
-                    UnlockRequirement = new UnlockRequirement
-                    {
-                        AchievementId = "6a7b8c9d0000000000000002",
-                        Hint = "Achievement 'Mastery: Platinum' (75 kills & 15 headshots)",
-                        HintRu = "Ачивка «Мастерство: Платина» (75 убийств и 15 в голову)"
-                    }
-                },
-                new CamoPreset
-                {
-                    PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "platinum_mw4",
-                    Name = "Platinum MW4",
+                    Name = "Platinum",
                     Category = CamoCategory.Mastery,
                     Description = "MW-style forged silver platinum metal paired with jet-black gloss-contour and charcoal diamond-pebbled polymer attachments and mirror-polished platinum hardware.",
                     PreviewColorHex = "#DCE0E6",
@@ -457,6 +422,12 @@ namespace MasteryCamo.Client
                         FresnelColorHex = "#F0F4FA",
                         FresnelPower = 2.6f,
                         FresnelIntensity = 0.36f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        AchievementId = "6a7b8c9d0000000000000002",
+                        Hint = "Achievement 'Mastery: Platinum' (75 kills & 15 headshots)",
+                        HintRu = "Ачивка «Мастерство: Платина» (75 убийств и 15 в голову)"
                     }
                 },
                 new CamoPreset
