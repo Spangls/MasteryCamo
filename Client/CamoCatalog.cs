@@ -273,7 +273,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 51;
+        private const int CurrentPresetSchemaVersion = 55;
 
         private void EnsureDefaultPresets()
         {
@@ -297,7 +297,7 @@ namespace MasteryCamo.Client
                     ProjectionMode = 0,
                     TriplanarScale = 3.85f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/dark_matter_fluid.png", Tiling = 1.0f, Metallic = 0.12f, Smoothness = 0.88f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#101216", Metallic = 0.20f, Smoothness = 0.84f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#1D2025", TexturePath = "textures/camos/dark_matter_obsidian_l2.png", Tiling = 1.0f, Metallic = 0.24f, Smoothness = 0.84f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.82f, Smoothness = 0.68f },
                     Mastery = new MasteryEffectConfig
                     {
@@ -311,7 +311,7 @@ namespace MasteryCamo.Client
                         FresnelColorHex = "#8060FF",
                         FresnelPower = 3.6f,
                         FresnelIntensity = 0.22f,
-                        ScrollAx = 0.09f,
+                        ScrollAx = 0.06f,
                         ScrollAy = 0.006f,
                         ScrollBx = -0.013f,
                         ScrollBy = 0.015f,

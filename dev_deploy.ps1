@@ -89,6 +89,24 @@ try {
             Write-Output "Skipped bundle (not found at $distBundle)."
         }
 
+        $distCamosTex = Join-Path $distPlugins 'textures\camos'
+        $liveCamosTex = Join-Path $livePlugins 'textures\camos'
+        if (Test-Path -LiteralPath $distCamosTex) {
+            New-Item -ItemType Directory -Force -Path $liveCamosTex | Out-Null
+            $texFiles = Get-ChildItem -LiteralPath $distCamosTex -File -Filter '*.png'
+            $copiedTex = 0
+            foreach ($tf in $texFiles) {
+                $dstTf = Join-Path $liveCamosTex $tf.Name
+                if (-not (Test-Path -LiteralPath $dstTf) -or (Get-Item -LiteralPath $dstTf).Length -ne $tf.Length -or $tf.LastWriteTimeUtc -gt (Get-Item -LiteralPath $dstTf).LastWriteTimeUtc) {
+                    Copy-Item -LiteralPath $tf.FullName -Destination $dstTf -Force
+                    $copiedTex++
+                }
+            }
+            if ($copiedTex -gt 0) {
+                Write-Output ("Deployed camo textures: {0} updated file(s) -> {1}" -f $copiedTex, $liveCamosTex)
+            }
+        }
+
         if (Test-Path -LiteralPath $distDll) {
             $dllLocked = $false
             try {

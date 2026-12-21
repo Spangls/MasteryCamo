@@ -645,37 +645,58 @@ Shader "MasteryCamo/UberWeaponCamo"
             nebColOut = lerp(col, _NebulaColorC.rgb, tRose);
         }
 
-        float EvalDarkMatterFoldsHeight3D(
+        void SampleDarkMatterL2Relief(
+            sampler2D tex,
             float3 pos,
+            float3 localN,
             float scale,
-            float3 bendWarp,
-            float3 elasticWarp,
-            float clusterA,
-            float clusterB,
-            float foldShiftA,
-            float foldShiftB)
+            float time,
+            out float heightOut,
+            out float3 gradLocalOut,
+            out float aoOut)
         {
-            // Layer A: Unfolded-paper / crumpled-film creases covering 100% of the surface (no dead flat voids).
-            float3 p1 = float3(pos.x * 0.84 + pos.z * 0.54, pos.y * 0.90 - pos.z * 0.42, pos.z * 0.84 - pos.x * 0.54);
-            float3 qPaper1 = float3(p1.x * 52.0, p1.y * 44.0, p1.z * 26.0) * scale + bendWarp + elasticWarp * 0.65;
-            float3 p2 = float3(pos.x * 0.46 - pos.z * 0.89, pos.y * 0.86 + pos.z * 0.50, pos.z * 0.46 + pos.x * 0.89);
-            float3 qPaper2 = float3(p2.x * 76.0, p2.y * 66.0, p2.z * 42.0) * scale + bendWarp * 0.75 + float3(3.1, 7.2, 1.9) - elasticWarp * 0.55;
+            // Sharp triplanar weights keep baked creases crisp on curved scopes/grips without 45-deg ghosting.
+            float3 tw = pow(abs(localN), 6.0);
+            tw /= max(tw.x + tw.y + tw.z, 1e-5);
 
-            float n1 = NebulaNoise3D(qPaper1) * 2.0 - 1.0;
-            float n2 = NebulaNoise3D(qPaper2) * 2.0 - 1.0;
-            // Soft-creased triangle waves produce gently tilted paper facets with crisp fold kinks.
-            float paper1 = 1.0 - sqrt(n1 * n1 + 0.022);
-            float paper2 = 1.0 - sqrt(n2 * n2 + 0.028);
-            float paperBase = paper1 * 0.24 + paper2 * 0.105;
+            float2 sc = float2(scale * 5.2, scale * 5.2);
+            float2 uvX = RotateUV90CW(pos.zy * sc, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+            float2 uvY = RotateUV90CW(pos.xz * sc, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+            float2 uvZ = RotateUV90CW(pos.xy * sc, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
 
-            // Layer B: Localized series of tight parallel tension folds (~12-14mm spacing, curved smoothly by bendA/bendB).
-            float uA = dot(pos, float3(0.76, 0.52, 0.39)) * (450.0 * scale) + foldShiftA;
-            float uB = dot(pos, float3(-0.42, 0.78, 0.46)) * (410.0 * scale) + foldShiftB;
-            float rippleA = pow(0.5 + 0.5 * sin(uA), 1.55) * clusterA;
-            float rippleB = pow(0.5 + 0.5 * sin(uB), 1.60) * clusterB * 0.80;
-            float foldSeries = saturate(rippleA + rippleB * (1.0 - rippleA * 0.5)) * 0.46;
+            // Dual-phase multi-directional curl flow advection: folds slowly roll, flatten, and re-form organically.
+            float ph0 = frac(time * 0.085);
+            float ph1 = frac(time * 0.085 + 0.5);
+            float phBlend = smoothstep(0.0, 1.0, abs(2.0 * ph0 - 1.0));
+            // Variance compensation keeps crease depth & sharpness constant across mid-cycle crossfades.
+            float phaseComp = rsqrt(max(0.50, 1.0 - 2.0 * phBlend * (1.0 - phBlend) * 0.88));
+            float p0 = ph0 - 0.5;
+            float p1 = ph1 - 0.5;
 
-            return paperBase + foldSeries;
+            float2 fX = float2(sin(uvX.y * 6.2831853 + 0.7) * 0.18 + cos(uvX.x * 3.14159) * 0.09,
+                               cos(uvX.x * 6.2831853 - 1.1) * 0.18 - sin(uvX.y * 3.14159) * 0.09);
+            float2 fY = float2(sin(uvY.y * 6.2831853 + 0.7) * 0.18 + cos(uvY.x * 3.14159) * 0.09,
+                               cos(uvY.x * 6.2831853 - 1.1) * 0.18 - sin(uvY.y * 3.14159) * 0.09);
+            float2 fZ = float2(sin(uvZ.y * 6.2831853 + 0.7) * 0.18 + cos(uvZ.x * 3.14159) * 0.09,
+                               cos(uvZ.x * 6.2831853 - 1.1) * 0.18 - sin(uvZ.y * 3.14159) * 0.09);
+
+            float2 phShift = float2(0.37, 0.61);
+            fixed4 sX = lerp(tex2D(tex, uvX - fX * p0), tex2D(tex, uvX + phShift - fX * p1), phBlend);
+            fixed4 sY = lerp(tex2D(tex, uvY - fY * p0), tex2D(tex, uvY + phShift - fY * p1), phBlend);
+            fixed4 sZ = lerp(tex2D(tex, uvZ - fZ * p0), tex2D(tex, uvZ + phShift - fZ * p1), phBlend);
+
+            float rawH = sX.r * tw.x + sY.r * tw.y + sZ.r * tw.z;
+            heightOut = saturate(0.5 + (rawH - 0.5) * phaseComp);
+            aoOut = sX.a * tw.x + sY.a * tw.y + sZ.a * tw.z;
+
+            // PNG v increases downward while Unity uv.y increases upward, matching SampleReliefMap convention.
+            float2 gX = RotateGrad90CCW(float2(sX.g * 2.0 - 1.0, -(sX.b * 2.0 - 1.0)), _GlobalTextureRotation);
+            float2 gY = RotateGrad90CCW(float2(sY.g * 2.0 - 1.0, -(sY.b * 2.0 - 1.0)), _GlobalTextureRotation);
+            float2 gZ = RotateGrad90CCW(float2(sZ.g * 2.0 - 1.0, -(sZ.b * 2.0 - 1.0)), _GlobalTextureRotation);
+
+            gradLocalOut = (float3(0.0, gX.y, gX.x) * tw.x
+                          + float3(gY.x, 0.0, gY.y) * tw.y
+                          + float3(gZ.x, gZ.y, 0.0) * tw.z) * phaseComp;
         }
 
         void EvalDarkMatterGlitter(
@@ -1326,6 +1347,8 @@ Shader "MasteryCamo/UberWeaponCamo"
                     float dmL2Mask = saturate(w2 * _MasteryTargetMask.y);
                     mode8L1Mask = dmL1Mask;
                     mode8L2Mask = dmL2Mask;
+                    float dmSpeedScale = clamp(length(_ScrollParams.xy) / 0.06, 0.0, 4.0);
+                    float dmT = t * dmSpeedScale;
 
                     if (dmL1Mask > 0.001)
                     {
@@ -1337,8 +1360,8 @@ Shader "MasteryCamo/UberWeaponCamo"
                     float2 sA = _ScrollParams.xy * t;
                     float2 sB = _ScrollParams.zw * t;
                     float2 fluidScale = dmScale * 0.46;
-                    float2 sAFluid = sA * 0.65;
-                    float2 sBFluid = sB * 0.65;
+                    float2 sAFluid = sA * 0.12;
+                    float2 sBFluid = sB * 0.15;
 
                     // Sample fluid map alpha holds chromaField, not transparency.
                     texAlpha = lerp(texAlpha, 1.0, dmL1Mask);
@@ -1351,28 +1374,29 @@ Shader "MasteryCamo/UberWeaponCamo"
                     if (_Layer1UseTex > 0.5)
                     {
                         // Two counter-drifting heightfield gradient samples => traveling, morphing hills & valleys
-                        b1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 0.72, float2(0.018, -0.012) * t);
-                        b2 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 1.05, float2(0.37, 0.61) + float2(-0.014, 0.016) * t);
+                        b1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 0.62, float2(0.015, -0.011) * dmT);
+                        b2 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale * 1.18, float2(0.37, 0.61) + float2(-0.013, 0.015) * dmT);
 
-                        hillGrad = (b1.gb - 0.5) * 1.10 + (b2.gb - 0.5) * 0.78;
+                        hillGrad = (b1.gb - 0.5) * 1.15 + (b2.gb - 0.5) * 0.85;
                         hillCurl = float2(-hillGrad.y, hillGrad.x);
 
                         // Gentle lens warp: smooth silky plasma waves without bubbly marble pinch.
                         float2 lensWarp = hillGrad * 0.058 + hillCurl * 0.044;
 
-                        // Dual-phase non-uniform flow advection (Valve/Treyarch technique, zero wrap reset pop)
-                        float flowSpeed = 0.062;
-                        float ph0 = frac(t * flowSpeed);
-                        float ph1 = frac(t * flowSpeed + 0.5);
+                        // Dual-phase multi-directional curl vortex advection (Valve/Treyarch technique, zero wrap reset pop)
+                        float flowSpeed = 0.095;
+                        float ph0 = frac(dmT * flowSpeed);
+                        float ph1 = frac(dmT * flowSpeed + 0.5);
                         phBlend = smoothstep(0.0, 1.0, abs(2.0 * ph0 - 1.0));
 
-                        float2 flowDir = float2(0.16, 0.10) + hillGrad * 0.11 + hillCurl * 0.085;
+                        // Pure multi-directional local vortices (no uniform conveyor belt bias).
+                        float2 flowDir = hillCurl * 0.34 + hillGrad * 0.18;
                         float2 offA0 = lensWarp - flowDir * (ph0 - 0.5) + sAFluid;
                         float2 offA1 = lensWarp - flowDir * (ph1 - 0.5) + sAFluid;
 
                         fA0 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale, offA0);
                         fA1 = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPos, triW, fluidScale, offA1);
-                        fB = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPosDeep, triW, fluidScale * 0.68, float2(0.27, 0.53) - lensWarp * 0.55 + sBFluid);
+                        fB = SampleDMFluid(_Layer1Tex, IN.uv_MainTex, pPosDeep, triW, fluidScale * 0.68, float2(0.27, 0.53) - lensWarp * 0.70 + hillCurl * (0.045 * sin(dmT * 0.45)) + sBFluid);
                     }
                     else
                     {
@@ -1505,7 +1529,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                         }
                     }
 
-                    // Deep cosmic starfield (independent coordinates, parallax, zero fluid warp, zero reactivity)
+                    // Cosmic starfield advected with liquid matter flow & hill/valley lens distortion (zero reactivity)
                     float starIntensity = max(_StarParamsA.x, 0.0);
                     float starDensity = max(_StarParamsA.y, 0.0);
                     if (starIntensity > 0.001 && starDensity > 0.001)
@@ -1516,7 +1540,8 @@ Shader "MasteryCamo/UberWeaponCamo"
                         float starDrift = max(_StarParamsB.z, 0.0);
 
                         float3 starPos = starPosSurf;
-                        float2 starDriftOff = float2(-0.62, 0.785) * (t * starDrift * 0.01);
+                        float2 starFluidOff = sA * 0.22 + hillGrad * 0.095 + hillCurl * 0.085 + float2(sin(dmT * 0.55 + hillGrad.y * 4.0), cos(dmT * 0.48 - hillGrad.x * 4.0)) * 0.025;
+                        float2 starDriftOff = float2(-0.62, 0.785) * (t * starDrift * 0.01) + starFluidOff;
 
                         fixed3 stCoreCol = fixed3(0.0, 0.0, 0.0);
                         float stCoreAlpha = 0.0;
@@ -1632,8 +1657,8 @@ Shader "MasteryCamo/UberWeaponCamo"
                         float gDens2 = saturate(bD2 * densMult * clusterW * gDensity);
                         float gDens3 = saturate(bD3 * densMult * clusterW * gDensity);
 
-                        float2 gDef = (hillGrad * 0.045 + hillCurl * 0.032) * gDeform;
-                        float2 gFlowBase = (sA + float2(-0.022, 0.036) * t) * gSpeed;
+                        float2 gDef = (hillGrad * 0.055 + hillCurl * 0.050) * gDeform;
+                        float2 gFlowBase = (sA * 0.55 + float2(-0.012, 0.020) * dmT) * gSpeed;
 
                         float redHaloStr = lerp(0.05, 1.00, rCurve) * redHaloParam;
                         float magHaloStr = pow(reactT, 1.95) * magHaloParam;
@@ -1693,44 +1718,17 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                     if (dmL2Mask > 0.001)
                     {
-                        // Mode 8 L2: BO6 glossy black vinyl/film with unfolded-paper base creases + localized parallel ripple-fold series.
+                        // Mode 8 L2: BO6 glossy sharp-creased obsidian/vinyl baked relief map with elastic UV morph.
                         texAlpha = lerp(texAlpha, 1.0, dmL2Mask);
                         float l2Scale = clamp(_GlobalTextureScale * _Layer2Tiling.x, 0.35, 3.0);
-                        float3 pos = IN.localPos;
 
-                        // Subtle elastic rubber-band morph (~2.5-3.0s period, zero linear scroll).
-                        float3 qLow = pos * (20.0 * l2Scale);
-                        float phA = t * 2.0 + qLow.z * 0.85 + qLow.x * 0.60;
-                        float phB = t * 1.45 - qLow.y * 0.90 + qLow.z * 0.50;
-                        float phC = t * 2.4 + qLow.x * 0.75 - qLow.y * 0.70;
-                        float3 elasticWarp = float3(
-                            sin(phA) * 0.075 + cos(phC) * 0.035,
-                            cos(phB) * 0.065 + sin(phA * 0.8 + 1.3) * 0.035,
-                            sin(phB * 1.1 + 0.7) * 0.080 + cos(phA) * 0.040
-                        );
-
-                        float bendA = NebulaNoise3D(qLow + elasticWarp);
-                        float bendB = NebulaNoise3D(qLow * 1.18 + float3(4.7, 2.3, 6.1) - elasticWarp * 0.7);
-                        float3 bendWarp = float3(bendA - 0.5, bendB - 0.5, (bendA - bendB) * 0.65) * 0.85;
-
-                        float patchBreath = sin(t * 1.5 + bendB * 4.2) * 0.06;
-                        float clusterA = smoothstep(0.47, 0.78, bendA + patchBreath);
-                        float clusterB = smoothstep(0.56, 0.84, bendB - patchBreath) * (1.0 - clusterA * 0.65);
-
-                        float foldShiftA = (bendA - 0.5) * 9.5 + (bendB - 0.5) * 4.5 + sin(t * 1.95 + bendA * 4.5) * 1.10;
-                        float foldShiftB = (bendB - 0.5) * 9.0 - (bendA - 0.5) * 4.2 + cos(t * 1.60 + bendB * 4.0) * 1.00;
-
-                        float eps = 0.0012;
-                        float3 k1 = float3( 1.0, -1.0, -1.0);
-                        float3 k2 = float3(-1.0, -1.0,  1.0);
-                        float3 k3 = float3(-1.0,  1.0, -1.0);
-                        float3 k4 = float3( 1.0,  1.0,  1.0);
-                        float h1 = EvalDarkMatterFoldsHeight3D(pos + k1 * eps, l2Scale, bendWarp, elasticWarp, clusterA, clusterB, foldShiftA, foldShiftB);
-                        float h2 = EvalDarkMatterFoldsHeight3D(pos + k2 * eps, l2Scale, bendWarp, elasticWarp, clusterA, clusterB, foldShiftA, foldShiftB);
-                        float h3 = EvalDarkMatterFoldsHeight3D(pos + k3 * eps, l2Scale, bendWarp, elasticWarp, clusterA, clusterB, foldShiftA, foldShiftB);
-                        float h4 = EvalDarkMatterFoldsHeight3D(pos + k4 * eps, l2Scale, bendWarp, elasticWarp, clusterA, clusterB, foldShiftA, foldShiftB);
-                        float hCenter = 0.25 * (h1 + h2 + h3 + h4);
-                        float3 gradLocal = (k1 * h1 + k2 * h2 + k3 * h3 + k4 * h4) / (4.0 * eps);
+                        float hVal = 0.5;
+                        float3 gradLocal = float3(0.0, 0.0, 0.0);
+                        float l2AO = 1.0;
+                        if (_Layer2UseTex > 0.5)
+                        {
+                            SampleDarkMatterL2Relief(_Layer2Tex, IN.localPos, localNormal, l2Scale, dmT, hVal, gradLocal, l2AO);
+                        }
 
                         float3 N = localNormal;
                         float3 Traw = IN.localTangent.xyz - N * dot(IN.localTangent.xyz, N);
@@ -1739,15 +1737,17 @@ Shader "MasteryCamo/UberWeaponCamo"
                         float3 T = (tLenSq > 1e-5) ? (Traw * rsqrt(tLenSq)) : normalize(cross(fallbackAxis, N));
                         float3 B = cross(N, T) * IN.localTangent.w;
 
-                        float2 l2Bump = clamp(float2(-dot(gradLocal, T), -dot(gradLocal, B)) * 0.0095, float2(-0.78, -0.78), float2(0.78, 0.78));
+                        float2 l2Bump = clamp(float2(-dot(gradLocal, T), -dot(gradLocal, B)) * 0.94, float2(-0.88, -0.88), float2(0.88, 0.88));
 
-                        float foldCrest = smoothstep(0.16, 0.62, hCenter);
-                        fixed3 l2Base = max(_Layer2Color.rgb, fixed3(0.052, 0.056, 0.068));
-                        fixed3 l2Albedo = l2Base * lerp(0.74, 1.32, foldCrest);
-                        float l2Smooth = lerp(0.76, 0.90, foldCrest);
-                        float l2Metal = lerp(0.14, 0.26, foldCrest);
-                        fixed3 l2Spec = lerp(fixed3(0.11, 0.12, 0.14), fixed3(0.32, 0.34, 0.38), foldCrest) * lerp(0.78, 1.0, detailAO);
-                        fixed3 l2PreviewFill = l2Albedo * (0.14 * saturate(_PreviewLift));
+                        float foldCrest = smoothstep(0.18, 0.78, hVal);
+                        float aoShade = lerp(0.70, 1.0, l2AO);
+                        fixed3 l2Base = max(_Layer2Color.rgb, fixed3(0.114, 0.124, 0.145));
+                        fixed3 l2Albedo = l2Base * lerp(0.78, 1.34, foldCrest) * aoShade;
+                        float l2Smooth = lerp(0.76, 0.91, foldCrest) * lerp(0.88, 1.0, l2AO);
+                        float l2Metal = lerp(0.18, 0.32, foldCrest);
+                        float l2Rim = pow(1.0 - ndotv, 3.6);
+                        fixed3 l2Spec = (lerp(fixed3(0.16, 0.17, 0.21), fixed3(0.44, 0.46, 0.52), foldCrest) + fixed3(0.045, 0.030, 0.095) * l2Rim) * aoShade * lerp(0.78, 1.0, detailAO);
+                        fixed3 l2PreviewFill = l2Albedo * (0.24 * saturate(_PreviewLift));
 
                         paintAlbedo = lerp(paintAlbedo, l2Albedo, dmL2Mask);
                         paintEmission = lerp(paintEmission, l2PreviewFill, dmL2Mask);
@@ -1766,7 +1766,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             fixed3 finalPaintedAlbedo = paintAlbedo * effectiveDetailAO;
             float preservedGloss = paintSmooth * (0.45 + origTex.a * 0.85);
             float metallicGlossOverride = saturate((paintMetallic - 0.75) * 4.0) * masteryMask;
-            float effectiveGlossKeep = _OriginalGlossStrength * lerp(1.0, 0.10, metallicGlossOverride);
+            float effectiveGlossKeep = _OriginalGlossStrength * lerp(1.0, 0.10, max(metallicGlossOverride, mode8L2Mask * 0.85));
             float finalPaintedSmooth = lerp(paintSmooth, saturate(preservedGloss), effectiveGlossKeep);
 
             float effectivePaintWeight = saturate((1.0 - stockW) * texAlpha);
@@ -1778,7 +1778,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             float highMetalKeep = max(mode3MetalSignal, saturate((finalMetallic - 0.80) * 5.0) * effectivePaintWeight);
             float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), highMetalKeep);
             normalKeep = lerp(normalKeep, 1.0, mode7L1Mask * _InRaid * 0.75);
-            normalKeep = lerp(normalKeep, 0.72, mode8L2Mask);
+            normalKeep = lerp(normalKeep, 0.78, mode8L2Mask);
             o.Normal = normalize(float3(origNormal.xy * normalKeep + procBumpTS * procBumpWeight * effectivePaintWeight, max(origNormal.z, 0.001)));
 
             float preSmoothSat = saturate(finalSmoothness);
@@ -1824,6 +1824,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
             float raidEnvWeight = saturate(_StudioReflection * 0.95) * _InRaid;
             float raidReflector = smoothstep(0.35, 0.75, max(preMetalSat, customMetalMask * effectivePaintWeight));
+            raidReflector = max(raidReflector, mode8L2Mask * 0.90);
             if (raidEnvWeight * raidReflector * raidEnvBright > 0.001)
             {
                 float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
