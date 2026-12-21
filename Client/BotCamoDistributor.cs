@@ -54,7 +54,7 @@ namespace MasteryCamo.Client
             (BotCamoTier.PmcT8, "pmc_t8", new[] { "dragon_ember", "dragon_cerulean", "hex_graphite_gold", "hex_arctic_cyan" }),
             (BotCamoTier.Raider, "raider", new[] { "digital_urban", "topo_woodland", "topo_frost", "tiger_urban", "hex_graphite_gold", "obsidian_matte" }),
             (BotCamoTier.Guard, "guard", new[] { "stripes_field", "stripes_ash", "topo_woodland", "topo_desert", "reptile_viper", "reptile_ash" }),
-            (BotCamoTier.Boss, "boss", new[] { "gold_mastery", "platinum_mw4", "damascus_mw19", "harmonic_breach", "polyatomic_prism" })
+            (BotCamoTier.Boss, "boss", new[] { "gold_mastery", "platinum_mw4", "damascus_mw19", "harmonic_breach" })
         };
 
         private static readonly (string RoleKey, string[] PresetIds)[] DefaultRoleOverrides =

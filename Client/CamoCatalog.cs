@@ -273,14 +273,17 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 57;
+        private const int CurrentPresetSchemaVersion = 58;
 
         private void EnsureDefaultPresets()
         {
             Directory.CreateDirectory(_camosDir);
-            string retiredPlatinum = Path.Combine(_camosDir, "platinum_mastery.json");
-            if (File.Exists(retiredPlatinum))
-                try { File.Delete(retiredPlatinum); } catch { }
+            foreach (string retired in new[] { "platinum_mastery.json", "polyatomic_prism.json" })
+            {
+                string retiredPath = Path.Combine(_camosDir, retired);
+                if (File.Exists(retiredPath))
+                    try { File.Delete(retiredPath); } catch { }
+            }
 
             var defaults = new List<CamoPreset>
             {
@@ -353,8 +356,8 @@ namespace MasteryCamo.Client
                     UnlockRequirement = new UnlockRequirement
                     {
                         AchievementId = "6a7b8c9d0000000000000004",
-                        Hint = "Achievement 'Mastery: Dark Matter' (300 kills & 5 bosses)",
-                        HintRu = "Ачивка «Мастерство: Тёмная материя» (300 убийств и 5 боссов)"
+                        Hint = "Achievement 'Mastery: Dark Matter' (1000 kills, 200 PMCs & 50 bosses)",
+                        HintRu = "Ачивка «Мастерство: Тёмная материя» (1000 убийств, 200 ЧВК и 50 боссов)"
                     }
                 },
                 new CamoPreset
@@ -388,8 +391,8 @@ namespace MasteryCamo.Client
                     UnlockRequirement = new UnlockRequirement
                     {
                         AchievementId = "6a7b8c9d0000000000000001",
-                        Hint = "Achievement 'Mastery: Gold' (25 kills)",
-                        HintRu = "Ачивка «Мастерство: Золото» (25 убийств)"
+                        Hint = "Achievement 'Mastery: Gold' (100 kills & 25 headshots)",
+                        HintRu = "Ачивка «Мастерство: Золото» (100 убийств и 25 в голову)"
                     }
                 },
                 new CamoPreset
@@ -426,49 +429,8 @@ namespace MasteryCamo.Client
                     UnlockRequirement = new UnlockRequirement
                     {
                         AchievementId = "6a7b8c9d0000000000000002",
-                        Hint = "Achievement 'Mastery: Platinum' (75 kills & 15 headshots)",
-                        HintRu = "Ачивка «Мастерство: Платина» (75 убийств и 15 в голову)"
-                    }
-                },
-                new CamoPreset
-                {
-                    PresetSchemaVersion = CurrentPresetSchemaVersion,
-                    Id = "polyatomic_prism",
-                    Name = "Polyatomic",
-                    Category = CamoCategory.Mastery,
-                    Description = "Iridescent purple crystal facets with glowing Voronoi edges.",
-                    PreviewColorHex = "#6228B8",
-                    PreviewAccentHex = "#57D8FF",
-                    OriginalDetailStrength = 0.48f,
-                    OriginalGlossStrength = 0.60f,
-                    StudioReflection = 0.25f,
-                    ProjectionMode = 0,
-                    TriplanarScale = 4.0f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#6228B8", Metallic = 0.82f, Smoothness = 0.86f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#341C68", Metallic = 0.75f, Smoothness = 0.78f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#38E4FF", Metallic = 0.88f, Smoothness = 0.88f, EmissionHex = "#38E4FF", EmissionIntensity = 0.55f },
-                    Mastery = new MasteryEffectConfig
-                    {
-                        Mode = 2,
-                        ApplyToLayer1 = true,
-                        ApplyToLayer2 = true,
-                        ApplyToLayer3 = false,
-                        DeepColorHex = "#160B36",
-                        MidColorHex = "#5E22C4",
-                        HighColorHex = "#B53BFF",
-                        FresnelColorHex = "#38E4FF",
-                        FresnelPower = 2.5f,
-                        FresnelIntensity = 1.15f,
-                        ParallaxDepth = 0.055f,
-                        VeinColorHex = "#8C52FF",
-                        VeinIntensity = 1.15f,
-                        VeinSharpness = 3.2f
-                    },
-                    UnlockRequirement = new UnlockRequirement
-                    {
-                        AchievementId = "6a7b8c9d0000000000000003",
-                        Hint = "Achievement 'Mastery: Polyatomic' (150 kills & 25 PMCs)",
-                        HintRu = "Ачивка «Мастерство: Полиатомик» (150 убийств и 25 ЧВК)"
+                        Hint = "Achievement 'Mastery: Platinum' (300 kills & 50 PMCs)",
+                        HintRu = "Ачивка «Мастерство: Платина» (300 убийств и 50 ЧВК)"
                     }
                 },
                 new CamoPreset
@@ -545,9 +507,9 @@ namespace MasteryCamo.Client
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
-                        AchievementId = "6a7b8c9d0000000000000005",
-                        Hint = "Achievement 'Mastery: Solar Nova' (1000 kills, 200 PMCs & 50 bosses)",
-                        HintRu = "Ачивка «Мастерство: Солнечная сверхновая» (1000 убийств, 200 ЧВК и 50 боссов)"
+                        QuestId = "5c51aac186f77432ea65c552",
+                        Hint = "Complete quest 'Collector'",
+                        HintRu = "Завершить квест «Коллекционер»"
                     }
                 },
                 new CamoPreset
@@ -580,6 +542,12 @@ namespace MasteryCamo.Client
                         FresnelPower = 3.0f,
                         FresnelIntensity = 0.52f,
                         ParallaxDepth = 0f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        AchievementId = "6a7b8c9d0000000000000003",
+                        Hint = "Achievement 'Mastery: Damascus' (500 kills, 100 headshots & 20 bosses)",
+                        HintRu = "Ачивка «Мастерство: Дамаск» (500 убийств, 100 в голову и 20 боссов)"
                     }
                 },
                 new CamoPreset
@@ -615,6 +583,12 @@ namespace MasteryCamo.Client
                         FresnelPower = 2.6f,
                         FresnelIntensity = 0.42f,
                         ScrollAx = 0.145f
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        QuestId = "59ca2eb686f77445a80ed049",
+                        Hint = "Complete quest 'The Punisher - Part 6'",
+                        HintRu = "Завершить квест «Каратель. Часть 6»"
                     }
                 },
                 new CamoPreset

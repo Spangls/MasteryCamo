@@ -29,7 +29,6 @@ namespace MasteryCamo.Client
         public Sprite ContextMenuIcon { get; private set; }
 
         public ConfigEntry<UiLanguageMode> Language { get; private set; }
-        public ConfigEntry<float> PreviewStudioLight { get; private set; }
         public ConfigEntry<Color> PreviewHighlightColor { get; private set; }
         public ConfigEntry<bool> UnlockAll { get; private set; }
         public ConfigEntry<bool> EnablePresetEditor { get; private set; }
@@ -71,15 +70,6 @@ namespace MasteryCamo.Client
                 UiLanguageMode.Auto,
                 "UI language for the MasteryCamo window (Auto follows Escape from Tarkov's language and falls back to English).");
             UiLocale.SetLanguageProvider(() => Language.Value);
-
-            PreviewStudioLight = Config.Bind(
-                "Preview",
-                "StudioLight",
-                0.0f,
-                new ConfigDescription(
-                    "Studio lighting intensity in the MASTERY CAMO 3D preview window (0 = stock EFT room (default), 1 = 6-lamp studio fill, 2.5 = bright inspection light).",
-                    new AcceptableValueRange<float>(0.0f, 2.5f)));
-            PreviewStudioLight.SettingChanged += (_, __) => Session?.SetStudioLightIntensity(PreviewStudioLight.Value);
 
             PreviewHighlightColor = Config.Bind(
                 "Preview",

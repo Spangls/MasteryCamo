@@ -20,35 +20,32 @@ public sealed class MasteryAchievementSyncRouter(ISptLogger<MasteryAchievementSy
         new(
             "6a7b8c9d0000000000000001",
             "Mastery: Gold",
-            [new("6a7b8c9d0000000000000101", "Kills", 25)]),
+            [
+                new("6a7b8c9d0000000000000101", "Kills", 100),
+                new("6a7b8c9d0000000000000111", "HeadShots", 25)
+            ]),
         new(
             "6a7b8c9d0000000000000002",
             "Mastery: Platinum",
             [
-                new("6a7b8c9d0000000000000102", "Kills", 75),
-                new("6a7b8c9d0000000000000103", "HeadShots", 15)
+                new("6a7b8c9d0000000000000102", "Kills", 300),
+                new("6a7b8c9d0000000000000112", "KilledPmc", 50)
             ]),
         new(
             "6a7b8c9d0000000000000003",
-            "Mastery: Polyatomic",
+            "Mastery: Damascus",
             [
-                new("6a7b8c9d0000000000000104", "Kills", 150),
-                new("6a7b8c9d0000000000000105", "KilledPmc", 25)
+                new("6a7b8c9d0000000000000104", "Kills", 500),
+                new("6a7b8c9d0000000000000113", "HeadShots", 100),
+                new("6a7b8c9d0000000000000114", "KilledBoss", 20)
             ]),
         new(
             "6a7b8c9d0000000000000004",
             "Mastery: Dark Matter",
             [
-                new("6a7b8c9d0000000000000106", "Kills", 300),
-                new("6a7b8c9d0000000000000107", "KilledBoss", 5)
-            ]),
-        new(
-            "6a7b8c9d0000000000000005",
-            "Mastery: Solar Nova",
-            [
-                new("6a7b8c9d0000000000000108", "Kills", 1000),
-                new("6a7b8c9d0000000000000109", "KilledPmc", 200),
-                new("6a7b8c9d000000000000010a", "KilledBoss", 50)
+                new("6a7b8c9d0000000000000106", "Kills", 1000),
+                new("6a7b8c9d0000000000000115", "KilledPmc", 200),
+                new("6a7b8c9d0000000000000107", "KilledBoss", 50)
             ])
     ];
 

@@ -42,7 +42,7 @@ Never mutate `Renderer.sharedMaterial` directly. Always instantiate tracked per-
 - **Weapon-Space Triplanar & Details:** Samples in weapon-root local space (with rest-pose matrix normalization for `Patrol` animations and reloads), preserving `_BumpMap` normals/wear, global scale/90-deg rotation/XY offset, and Gamma-calibrated procedural studio reflections (`WorldReflectionVector`) with smoothness-scaled dielectric `F0` suppression.
 - **Mastery Modes:**
   - Mode `1`: Animated Dual-Depth Cosmic Nebula + Plasma Veins + Sparkles
-  - Mode `2`: Iridescent Crystal Facets (`Polyatomic`)
+  - Mode `2`: Iridescent Crystal Facets (reserved for future rework)
   - Mode `3`: Mastery Brushed/Mirror Metal (`Damascus (MW19)`)
   - Mode `4`: Dual-Depth Timascus Parallax
   - Mode `5`: Converging Self-Lit Tech Mosaic (`Harmonic Breach`, driven by `_WeaponLengthAxis`)
@@ -52,5 +52,4 @@ Never mutate `Renderer.sharedMaterial` directly. Always instantiate tracked per-
 - **Projected Stickers:** Up to 8 shader-projected slots (`_StickerTex0..7`, `_StickerMatrix0..7`, `_StickerDir0..7`) with optional opposite-side mirroring and single-pass surface compositing.
 - **Preview Tooling:**
   - **Dual-Panel IMGUI:** Top-left controls panel (debug `Dump` / `Shot (F10)` / `3x Burst` buttons gated behind `Debug -> EnablePresetEditor`) + right workspace tabs (`Camos`, `Parts`, `Stickers`, optional mode-aware `Editor` with floating `ImGuiColorPickerPopup` HSV wheel and toggleable tooltips).
-  - **`PreviewLightingRig`:** Isolated 6-lamp close-range `Point` light ring anchored to `_rotatorParent` with matching `cullingMask` (`Preview -> StudioLight`, defaulting to `0.0`).
   - **`PreviewPartHighlighter`:** Translucent mesh overlay (`Graphics.DrawMesh`) + `OnPostRender` 3D oriented bounding wireframe (`GL.LINES`) with real-time pick-mode cursor raycasting.

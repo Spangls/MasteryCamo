@@ -36,20 +36,25 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - Preserves original Escape from Tarkov surface wear, engravings, and normal/specular details underneath the finish.
   - Per-category toggles inside the customization window for **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a **Parts** tab to override individual weapon modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) per weapon (**LMB**) or globally across all weapons by module template (**Shift+LMB**) with live 3D hover highlighting and click-on-weapon picking.
 - **Built-in Camo Finishes**
-  - **Mastery:** `Gold`, `Platinum`, `Polyatomic`, `Dark Matter`, `Solar Nova`, `Damascus (MW19)`, `Harmonic Breach`.
+  - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Harmonic Breach`, `Solar Nova`.
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`) automatically grouped into UI categories and used by bot tiers.
   - **Solid & Tactical:** `Tactical Two-Tone`, `Matte Black`.
   - Drop-in support for custom `.png`/`.jpg` textures or `.json` presets, with source-keyed on-disk thumbnail caching so large packs browse smoothly and updated textures refresh automatically.
 - **Live 3D Preview & Adjustments**
-  - Right-click any weapon in your stash or inventory and select **MASTERY CAMO** to inspect and customize it in a 3D preview window with an optional 6-lamp close-range studio fill rig (`Preview -> StudioLight`, default `0.0` stock EFT lighting).
+  - Right-click any weapon in your stash or inventory and select **MASTERY CAMO** to inspect and customize it in a 3D preview window.
   - Adjust pattern **Scale**, rotate textures in **90°** steps, and fine-tune **X/Y offsets** in real time, or click **Reload** to hot-reload presets, `bot_tiers.json`, textures, and the shader `.bundle` without restarting the game.
 - **Killstreak Reactivity**
   - Animated Mastery camos dynamically increase their glow, sparks/halos, and L2 crevice embers as you rack up kills during a raid (with a preview slider in the customization window).
 - **Projected Weapon Stickers**
   - Up to **8 sticker slots** per weapon with click-and-drag 3D placement, scale, rotation, opacity, nudge, and opposite-side mirroring.
   - Drop custom `.png` stickers into `textures/stickers/custom/` (folder shortcut and live in-game reload included) or define unlockable packs via `stickers_presets.json`.
-- **Native EFT Mastery Achievements**
-  - Adds **5 Mastery achievements** (*Gold*, *Platinum*, *Polyatomic*, *Dark Matter*, *Solar Nova*) integrated into Tarkov's achievement system with raid completion popups and retroactive profile stat checks.
+- **Native EFT Mastery Achievements & Quest Unlocks**
+  - Adds **4 Mastery achievements** (*Gold*, *Platinum*, *Damascus*, *Dark Matter*) integrated into Tarkov's achievement system with raid completion popups and retroactive profile stat checks:
+    - **Gold:** 100 kills & 25 headshots
+    - **Platinum:** 300 kills & 50 PMCs
+    - **Damascus:** 500 kills, 100 headshots & 20 bosses
+    - **Dark Matter:** 1000 kills, 200 PMCs & 50 bosses
+  - **2 Quest Unlocks:** **Harmonic Breach** (*The Punisher - Part 6*) and **Solar Nova** (*Collector*).
 - **Per-Profile Server Persistence & Insurance Support**
   - Camos, overrides, and stickers persist per profile on the SPT server (with local client fallback) across raids, stash icons, and **insurance returns**.
 - **Tiered Bot & Boss Camo Spawns**
@@ -106,7 +111,6 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
 - **General**
   - `Language` (`Auto`): `Auto` / `English` / `Russian`.
 - **Preview**
-  - `StudioLight` (`0.0`, range `0.0-2.5`): 6-lamp close-range studio fill rig inside the 3D preview (`0.0` = stock EFT lighting).
   - `HighlightColor` (amber-gold): highlight color for hovered modules in the **Parts** tab.
 - **Progression**
   - `UnlockAll` (`false`): unlocks all camos and preset stickers regardless of achievements or kill requirements.
@@ -138,7 +142,7 @@ To build from source:
 
 ## Planned Features
 
-- Additional Mastery camos (e.g. Mystic Gold)
+- Additional Mastery camos
 - Custom weapon tracer and muzzle flash colors
 - Animated GIF stickers and camos
 

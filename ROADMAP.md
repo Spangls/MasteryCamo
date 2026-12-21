@@ -11,19 +11,19 @@ Work is organized into self-contained steps and milestones.
 
 ### Mastery Camos, Procedural Packs & Progression
 - **Gold & Platinum (Mode 7):** Forged 24k gold metallic finish (`gold_mastery` with dedicated thumbnail) and forged platinum relief (`platinum_mw4` replacing legacy `platinum_mastery`), using optimized `2048x2048` relief textures.
-- **Polyatomic (Mode 2), Damascus MW19 (Mode 3), Harmonic Breach (Mode 5):** Complete built-in Mastery lineup with procedural seamless texture generators under `Tools/`.
+- **Damascus MW19 (Mode 3) & Harmonic Breach (Mode 5):** Complete built-in Mastery lineup with procedural seamless texture generators under `Tools/`.
 - **Dark Matter BO6 & Solar Nova (Mode 8):** Chaotic curl-advected L1 vortices, luminance-preserving nebula tint mask, flowing stars, reactive metallic glitters with dual-tier halos, dual-phase flowing baked L2 obsidian relief (`dark_matter_obsidian_l2.png`), plus `UseCustomPalette` and reactive L2 crevice embers powering `Solar Nova`.
 - **BotPack & Tiered Bot Spawns:** 34 seamless procedural textures across 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`) driving 12 configurable tiers + `WildSpawnType` `RoleOverrides` in `bot_tiers.json`, ephemeral raid storage, and extraction promotion.
-- **Native EFT Mastery Achievements:** 5 localized EN/RU achievements (`Gold`, `Platinum`, `Polyatomic`, `Dark Matter`, `Solar Nova`) with retroactive stat sync.
+- **Native EFT Mastery Achievements & Quest Unlocks:** 4 localized EN/RU achievements (`Gold`, `Platinum`, `Damascus`, `Dark Matter`) with retroactive stat sync, plus 2 quest unlocks (`Harmonic Breach` via *The Punisher - Part 6*, `Solar Nova` via *Collector*).
 
 ### Preview UI, Stickers & Release Polish
-- **Dual-Panel Preview & Stickers:** 8 shader-projected weapon stickers with mirroring and rest-pose stability, `Parts` tab with 3D hover highlight/picking and `Shift+LMB` global template rules, isolated 6-lamp `PreviewLightingRig`, EN/RU localization, and mode-aware live Preset Editor.
-- **v1.0.0 Polish:** Gated debug capture/dump buttons under `Debug -> EnablePresetEditor`, switched `ThumbnailCache` to source-filename-hashed keys to eliminate stale icons, cleaned `dist/` packaging with `build.ps1 -Package` (flat `.7z` / `.zip` archive), downscaled `platinum_mw4_secondary.png` to `2048x2048`, and added [docs/ADDING_CAMOS.md](docs/ADDING_CAMOS.md).
+- **Dual-Panel Preview & Stickers:** 8 shader-projected weapon stickers with mirroring and rest-pose stability, `Parts` tab with 3D hover highlight/picking and `Shift+LMB` global template rules, EN/RU localization, and mode-aware live Preset Editor.
+- **v1.0.0 Polish:** Gated debug capture/dump buttons under `Debug -> EnablePresetEditor`, removed `StudioLight` / `PreviewLightingRig`, hid `Polyatomic` until reworked, switched `ThumbnailCache` to source-filename-hashed keys to eliminate stale icons, cleaned `dist/` packaging with `build.ps1 -Package` (flat `.7z` / `.zip` archive), downscaled `platinum_mw4_secondary.png` to `2048x2048`, and added [docs/ADDING_CAMOS.md](docs/ADDING_CAMOS.md).
 
 ## Planned Milestones (Post-1.0.0)
 
 ### Additional Mastery Camos
-- **Mystic Gold** (topographic gold/bronze contours over matte etched L2) and additional community-requested animated finishes.
+- Additional community-requested Mastery finishes.
 
 ### Tracer & Muzzle Flash Customization
 - Per-weapon colored ballistic tracers and muzzle flash overrides integrated with the preview UI and server persistence.

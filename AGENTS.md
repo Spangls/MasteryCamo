@@ -33,7 +33,7 @@ Canonical guide for developers and AI coding agents working on `MasteryCamo` in 
 
 ### Shader & Lighting (`MasteryUberCamo.shader`)
 - **Gamma Color Space:** Keep `Unity/ProjectSettings/ProjectSettings.asset` at `m_ActiveColorSpace: 0` (Linear `1` washes out dark finishes in EFT).
-- **Dark Matte Specular:** Keep `StandardSpecular` with smoothness-scaled dielectric `F0` suppression so dark matte layers stay black. `PreviewLightingRig` uses a 6-lamp close-range `Point` ring (`StudioLight` defaults to `0.0`).
+- **Dark Matte Specular:** Keep `StandardSpecular` with smoothness-scaled dielectric `F0` suppression so dark matte layers stay black.
 - **Editor vs Menu / Raid Lighting:** EFT's Modding/Editor screen lacks the Main Menu / Raid tonemapping & bloom stack. Always verify final brightness/contrast in Menu or Raid, not only in the Editor. `_PreviewLift` lifts only the Editor; `_InRaid` calibrates Raid lighting.
 - **Mode 6 (Gloss/Matte):** Expects full-range `#000000..#FFFFFF` B&W masks.
 - **Mode 8 (DarkMatter BO6 / Custom Palette):** Default `UseCustomPalette = false` preserves the finalized Dark Matter BO6 ramp bit-for-bit. Set `UseCustomPalette = true` to drive L1 ramp, warm star tint, glitter core/body (`_GlitterCoreColor`, `_GlitterBodyColor`), halos, and warm L2 relief/reactive crevice embers (`_L2EmberStrength`, `_L2EmberColor`) purely from preset JSON (e.g. `solar_nova`).

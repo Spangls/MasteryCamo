@@ -30,13 +30,15 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 - **3-Layer Weapon Camo System (`L1` / `L2` / `L3`):** Separates primary receiver/handguard/stock finishes, secondary grips/mags/attachments/buffer tubes, and hardware accents while preserving original EFT wear, engravings, and normal/specular details.
 - **Built-in Camo Lineup:**
-  - **Mastery:** `Gold`, `Platinum`, `Polyatomic`, `Dark Matter`, `Solar Nova`, `Damascus (MW19)`, `Harmonic Breach`.
+  - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Harmonic Breach`, `Solar Nova`.
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`).
   - **Tactical & Solid:** `Tactical Two-Tone`, `Matte Black`.
 - **Live 3D Preview & Parts Editor:** Right-click any weapon -> **MASTERY CAMO** to tweak scale, 90° rotation, X/Y offsets, attachment category toggles, or override individual modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) per weapon (**LMB**) or globally by template (**Shift+LMB**) with 3D hover highlight & click-on-weapon picking.
 - **Killstreak Reactivity:** Animated Mastery camos dynamically ramp up glow, sparkles, halos, and L2 crevice embers as you score kills in raid (preview slider included).
 - **8 Projected 3D Weapon Stickers:** Click and drag directly on the weapon model with scale, rotation, opacity, nudge, opposite-side mirroring, and custom `.png` sticker support (`textures/stickers/custom/`).
-- **5 Native EFT Mastery Achievements:** *Gold*, *Platinum*, *Polyatomic*, *Dark Matter*, and *Solar Nova* with raid completion popups and retroactive profile stat checks.
+- **4 Native EFT Mastery Achievements & 2 Quest Unlocks:**
+  - *Gold* (`100` kills & `25` headshots), *Platinum* (`300` kills & `50` PMCs), *Damascus* (`500` kills, `100` headshots & `20` bosses), *Dark Matter* (`1000` kills, `200` PMCs & `50` bosses) with raid completion popups and retroactive stat sync.
+  - *Harmonic Breach* (*The Punisher - Part 6*) and *Solar Nova* (*Collector*).
 - **Server-Backed Persistence & Insurance Returns:** Saved per profile in `SPT_Runtime/user/MasteryCamo/<profileId>.json` across raids, stash icons, and insurance returns.
 - **Tiered Bot & Boss Camo Spawns:** 12 configurable tiers (`Scav`, `PmcT1`..`PmcT8`, `Raider`, `Guard`, `Boss`) + per-`WildSpawnType` `RoleOverrides` in `BepInEx/config/MasteryCamo/bot_tiers.json`. Unlooted bot guns stay ephemeral in memory; extracting alive promotes looted camo weapons permanently.
 - **Optional Live Preset Editor (`EnablePresetEditor`):** Mode-aware FX controls, HSV color wheel popup, optional tooltips, and debug capture/dump tools.
@@ -61,7 +63,7 @@ Your saved weapons, global module rules (`template_layers.json`), bot tier confi
 ## Configuration (BepInEx F12 Menu)
 
 - **General:** `Language` (`Auto` / `English` / `Russian`)
-- **Preview:** `StudioLight` (`0.0` default, range `0.0-2.5`), `HighlightColor`
+- **Preview:** `HighlightColor`
 - **Progression:** `UnlockAll` (`false` default)
 - **Reactivity:** `EnableKillstreakReactivity` (`true`), `KillsForMaxReactivity` (`6`), `MaxReactiveLevel` (`2.0`)
 - **BotCamos:** `EnableBotCamos` (`true`), `PersistLootedBotCamos` (`true`), per-tier spawn chances (`Scav: 5%`, `PMC T1-T8: 12%`, `Raider/Guard: 25%`, `Boss: 75%`)
