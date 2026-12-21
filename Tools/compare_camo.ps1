@@ -43,7 +43,7 @@ function Get-Frames([string]$path, [string]$tag) {
     }
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
     $fpsStr = $Fps.ToString([System.Globalization.CultureInfo]::InvariantCulture)
-    & $ffmpeg -y -i $path -vf "fps=$fpsStr" -frames:v $MaxFrames (Join-Path $tmpDir 'f_%02d.png') 2>$null | Out-Null
+    & $ffmpeg -loglevel error -y -i $path -vf "fps=$fpsStr" -frames:v $MaxFrames (Join-Path $tmpDir 'f_%02d.png') 2>$null | Out-Null
     $frames = Get-ChildItem -LiteralPath $tmpDir -Filter 'f_*.png' | Sort-Object Name | ForEach-Object { $_.FullName }
     if (-not $frames) {
         throw "Failed to extract frames from $path"

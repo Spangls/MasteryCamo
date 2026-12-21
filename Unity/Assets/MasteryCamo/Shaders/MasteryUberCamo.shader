@@ -637,10 +637,10 @@ Shader "MasteryCamo/UberWeaponCamo"
             float wispyEdge = pow(saturate(1.0 - abs(fbmBroad * 2.0 - 1.02)), 2.4) * smoothstep(0.24, 0.68, o3) * smoothstep(lo - 0.10, lo + 0.22, rawCloud);
             nebDensityOut = saturate(cloudMask * 0.85 + wispyEdge * 0.35) * saturate(dClamped * 4.0);
 
-            // Independent smooth hue transitions (~45% Blue, ~35% Lavender, ~20% Rose), no sharp patch edges.
+            // Independent smooth hue transitions (~55% Blue, ~30% Lavender, ~15% Rose), keeping BO6 blue dominance.
             float hueField = smoothstep(0.14, 0.86, saturate(w1 * 0.62 + w2 * 0.38));
-            float tLav = smoothstep(0.30, 0.62, hueField);
-            float tRose = smoothstep(0.68, 0.92, hueField);
+            float tLav = smoothstep(0.40, 0.70, hueField);
+            float tRose = smoothstep(0.78, 0.96, hueField);
             fixed3 col = lerp(_NebulaColorA.rgb, _NebulaColorB.rgb, tLav);
             nebColOut = lerp(col, _NebulaColorC.rgb, tRose);
         }
@@ -1362,7 +1362,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                     // BO6 electric ultramarine ocean (~60-65%) + deep midnight voids + vivid neon-magenta wisps (~20-25%).
                     float chroma = saturate(cA * 0.72 + fB.a * 0.28);
                     float violetZone = smoothstep(0.28, 0.66, chroma);
-                    float magentaZone = smoothstep(0.50, 0.88, chroma);
+                    float magentaZone = smoothstep(0.58, 0.92, chroma);
                     fixed3 blueCol = _FresnelColor.rgb;
                     fixed3 ultraDeep = lerp(fixed3(0.06, 0.06, 0.48), fixed3(blueCol.r * 0.16, blueCol.g * 0.22, max(blueCol.b, 0.90)) * 0.62, 0.28);
                     fixed3 ultraBright = lerp(fixed3(0.19, 0.24, 1.00), fixed3(blueCol.r * 0.34, blueCol.g * 0.48, max(blueCol.b, 1.00)), 0.25);
@@ -1459,7 +1459,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                         float dmV = max(dmCol.r, max(dmCol.g, dmCol.b));
                         if (dmV > 0.001)
                         {
-                            float dmVLifted = pow(dmV, lerp(1.0, 0.78, previewLift));
+                            float dmVLifted = pow(dmV, lerp(1.0, 0.68, previewLift));
                             dmCol *= (dmVLifted / dmV);
                         }
                     }
@@ -1640,7 +1640,7 @@ Shader "MasteryCamo/UberWeaponCamo"
                         dmCol = lerp(dmCol, glintCol, saturate(totalGlint * 0.85));
                     }
 
-                    float emitScale = lerp(lerp(0.84, 0.82, _InRaid), 1.06, previewLift) * max(_VeinIntensity, 0.1);
+                    float emitScale = lerp(lerp(0.84, 0.82, _InRaid), 1.24, previewLift) * max(_VeinIntensity, 0.1);
                     paintAlbedo = lerp(paintAlbedo, dmCol * 0.09, masteryMask);
                     paintEmission = lerp(paintEmission, dmCol * emitScale, masteryMask);
                     paintMetallic = lerp(paintMetallic, 0.08, masteryMask);
