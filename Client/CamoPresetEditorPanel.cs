@@ -13,11 +13,14 @@ namespace MasteryCamo.Client
         private const string FieldLayerColor = "layer_color";
         private const string FieldLayerEmit = "layer_emit";
         private const string FieldMasteryColor = "mastery_color";
+        private const string FieldGlitterCore = "glitter_core";
+        private const string FieldGlitterBody = "glitter_body";
         private const string FieldGlitterRedHalo = "glitter_red_halo";
         private const string FieldGlitterMagentaHalo = "glitter_magenta_halo";
         private const string FieldNebulaColorA = "nebula_color_a";
         private const string FieldNebulaColorB = "nebula_color_b";
         private const string FieldNebulaColorC = "nebula_color_c";
+        private const string FieldL2EmberColor = "l2_ember_color";
 
         private readonly CamoCatalog _catalog;
         private readonly CamoMaterialManager _materials;
@@ -144,7 +147,7 @@ namespace MasteryCamo.Client
                 case 8:
                     return new MasteryModeUiSpec(
                         true,
-                        MasteryColorMask.Deep | MasteryColorMask.Mid | MasteryColorMask.High | MasteryColorMask.Fresnel,
+                        MasteryColorMask.All,
                         MasterySliderMask.Fresnel | MasterySliderMask.ScrollSpeed | MasterySliderMask.Parallax | MasterySliderMask.VeinIntensity | MasterySliderMask.Sparkles | MasterySliderMask.DarkMatterBo6Glitter);
                 default:
                     return new MasteryModeUiSpec(
@@ -184,11 +187,14 @@ namespace MasteryCamo.Client
 
         private bool IsMode8ColorPickerOpen()
         {
-            return IsColorPickerOpenFor(FieldGlitterRedHalo)
+            return IsColorPickerOpenFor(FieldGlitterCore)
+                || IsColorPickerOpenFor(FieldGlitterBody)
+                || IsColorPickerOpenFor(FieldGlitterRedHalo)
                 || IsColorPickerOpenFor(FieldGlitterMagentaHalo)
                 || IsColorPickerOpenFor(FieldNebulaColorA)
                 || IsColorPickerOpenFor(FieldNebulaColorB)
-                || IsColorPickerOpenFor(FieldNebulaColorC);
+                || IsColorPickerOpenFor(FieldNebulaColorC)
+                || IsColorPickerOpenFor(FieldL2EmberColor);
         }
 
         public CamoPresetEditorPanel(CamoCatalog catalog, CamoMaterialManager materials, PreviewSession session, Func<bool> isTooltipsEnabled)
@@ -629,6 +635,13 @@ namespace MasteryCamo.Client
             ref string hoveredTooltip,
             ref bool dirty)
         {
+            bool customPal = GUILayout.Toggle(m.UseCustomPalette, UiLocale.T("Custom L1 palette", "Своя палитра L1"));
+            if (customPal != m.UseCustomPalette)
+            {
+                m.UseCustomPalette = customPal;
+                dirty = true;
+            }
+
             float gDens = m.GlitterDensity;
             if (DrawFloatSlider(
                 UiLocale.T("Glitter dens.", "Плотн. блёсток"),
@@ -737,6 +750,20 @@ namespace MasteryCamo.Client
                 captureHover, ref hoveredTooltip))
             {
                 m.GlitterMaxStretch = gMaxStretch;
+                dirty = true;
+            }
+
+            string gCoreHex = m.GlitterCoreColorHex ?? "#FFD044";
+            if (DrawColorRow(FieldGlitterCore, UiLocale.T("Glitter core:", "Ядро блёст.:"), UiLocale.T("Glitter Core Color", "Цвет ядра блёсток"), ref gCoreHex))
+            {
+                m.GlitterCoreColorHex = gCoreHex;
+                dirty = true;
+            }
+
+            string gBodyHex = m.GlitterBodyColorHex ?? "#FF7400";
+            if (DrawColorRow(FieldGlitterBody, UiLocale.T("Glitter body:", "Тело блёст.:"), UiLocale.T("Glitter Body Color", "Цвет тела блёсток"), ref gBodyHex))
+            {
+                m.GlitterBodyColorHex = gBodyHex;
                 dirty = true;
             }
 
@@ -992,6 +1019,32 @@ namespace MasteryCamo.Client
             {
                 _colorPicker.Close();
             }
+
+            GUILayout.Space(4f);
+            float l2Emb = m.L2EmberStrength;
+            if (DrawFloatSlider(
+                UiLocale.T("L2 embers", "Тление L2"),
+                ref l2Emb, 0f, 3f, 0.05f,
+                UiLocale.T("L2 Crevice Ember Strength (0.00-3.00)\nSmoldering reactive glow inside the deepest relief folds on Layer 2.", "Тление L2 (0.00-3.00)\nРеактивное тление углей в глубоких складках рельефа на слое L2."),
+                captureHover, ref hoveredTooltip))
+            {
+                m.L2EmberStrength = l2Emb;
+                dirty = true;
+            }
+
+            if (m.L2EmberStrength > 0.001f)
+            {
+                string embHex = m.L2EmberColorHex ?? "#FF4A08";
+                if (DrawColorRow(FieldL2EmberColor, UiLocale.T("Ember col:", "Цвет тления:"), UiLocale.T("L2 Ember Color", "Цвет тления L2"), ref embHex))
+                {
+                    m.L2EmberColorHex = embHex;
+                    dirty = true;
+                }
+            }
+            else if (IsColorPickerOpenFor(FieldL2EmberColor))
+            {
+                _colorPicker.Close();
+            }
         }
 
         private bool DrawTexturePicker(CamoLayerConfig layer, ref bool dirty)
@@ -1099,6 +1152,14 @@ namespace MasteryCamo.Client
             {
                 SetMasteryColor(preset.Mastery, _selectedMasteryColor, changedHex);
             }
+            else if (string.Equals(key, FieldGlitterCore, StringComparison.Ordinal) && preset.Mastery != null)
+            {
+                preset.Mastery.GlitterCoreColorHex = changedHex;
+            }
+            else if (string.Equals(key, FieldGlitterBody, StringComparison.Ordinal) && preset.Mastery != null)
+            {
+                preset.Mastery.GlitterBodyColorHex = changedHex;
+            }
             else if (string.Equals(key, FieldGlitterRedHalo, StringComparison.Ordinal) && preset.Mastery != null)
             {
                 preset.Mastery.GlitterRedHaloColorHex = changedHex;
@@ -1118,6 +1179,10 @@ namespace MasteryCamo.Client
             else if (string.Equals(key, FieldNebulaColorC, StringComparison.Ordinal) && preset.Mastery != null)
             {
                 preset.Mastery.NebulaColorCHex = changedHex;
+            }
+            else if (string.Equals(key, FieldL2EmberColor, StringComparison.Ordinal) && preset.Mastery != null)
+            {
+                preset.Mastery.L2EmberColorHex = changedHex;
             }
             else
             {

@@ -150,6 +150,11 @@ namespace MasteryCamo.Client
         private static readonly int NebulaColorAId = Shader.PropertyToID("_NebulaColorA");
         private static readonly int NebulaColorBId = Shader.PropertyToID("_NebulaColorB");
         private static readonly int NebulaColorCId = Shader.PropertyToID("_NebulaColorC");
+        private static readonly int Mode8CustomPaletteId = Shader.PropertyToID("_Mode8CustomPalette");
+        private static readonly int GlitterCoreColorId = Shader.PropertyToID("_GlitterCoreColor");
+        private static readonly int GlitterBodyColorId = Shader.PropertyToID("_GlitterBodyColor");
+        private static readonly int L2EmberColorId = Shader.PropertyToID("_L2EmberColor");
+        private static readonly int L2EmberStrengthId = Shader.PropertyToID("_L2EmberStrength");
         private static readonly int ReactiveLevelId = Shader.PropertyToID("_ReactiveLevel");
         private static readonly int StudioReflectionId = Shader.PropertyToID("_StudioReflection");
         private static readonly int InRaidId = Shader.PropertyToID("_InRaid");
@@ -1579,6 +1584,11 @@ namespace MasteryCamo.Client
                     mat.SetColor(NebulaColorAId, ParseColor(mastery.NebulaColorAHex, new Color(0.153f, 0.231f, 1.0f)));
                     mat.SetColor(NebulaColorBId, ParseColor(mastery.NebulaColorBHex, new Color(0.475f, 0.333f, 1.0f)));
                     mat.SetColor(NebulaColorCId, ParseColor(mastery.NebulaColorCHex, new Color(0.929f, 0.259f, 0.769f)));
+                    mat.SetFloat(Mode8CustomPaletteId, mastery.UseCustomPalette ? 1f : 0f);
+                    mat.SetColor(GlitterCoreColorId, ParseColor(mastery.GlitterCoreColorHex, new Color(1f, 0.816f, 0.267f)));
+                    mat.SetColor(GlitterBodyColorId, ParseColor(mastery.GlitterBodyColorHex, new Color(1f, 0.455f, 0f)));
+                    mat.SetColor(L2EmberColorId, ParseColor(mastery.L2EmberColorHex, new Color(1f, 0.290f, 0.031f)));
+                    mat.SetFloat(L2EmberStrengthId, Mathf.Clamp(mastery.L2EmberStrength, 0f, 3f));
                     mat.SetFloat(ReactiveLevelId, isPreview ? _previewReactiveLevel : _raidReactiveLevel);
                 }
                 else

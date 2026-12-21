@@ -84,6 +84,11 @@ Shader "MasteryCamo/UberWeaponCamo"
         _NebulaColorA ("DM Nebula Blue", Color) = (0.153, 0.231, 1.000, 1.0)
         _NebulaColorB ("DM Nebula Lavender", Color) = (0.475, 0.333, 1.000, 1.0)
         _NebulaColorC ("DM Nebula Rose", Color) = (0.929, 0.259, 0.769, 1.0)
+        _Mode8CustomPalette ("Mode 8 Custom Palette (0=DarkMatter 1=Preset)", Float) = 0
+        _GlitterCoreColor ("Glitter Core Color", Color) = (1.0, 0.816, 0.267, 1.0)
+        _GlitterBodyColor ("Glitter Body Color", Color) = (1.0, 0.455, 0.0, 1.0)
+        _L2EmberColor ("L2 Crevice Ember Color", Color) = (1.0, 0.290, 0.031, 1.0)
+        _L2EmberStrength ("L2 Crevice Ember Strength", Range(0, 3)) = 0.0
         _ReactiveLevel ("Killstreak Reactive Level", Range(0, 2)) = 0
         _StudioReflection ("Studio Softbox Reflection", Range(0, 2)) = 0
         _InRaid ("Active Raid Lighting Calibration (0=Preview/Hideout 1=Raid)", Range(0, 1)) = 0
@@ -211,6 +216,11 @@ Shader "MasteryCamo/UberWeaponCamo"
         fixed4 _NebulaColorA;
         fixed4 _NebulaColorB;
         fixed4 _NebulaColorC;
+        half _Mode8CustomPalette;
+        fixed4 _GlitterCoreColor;
+        fixed4 _GlitterBodyColor;
+        fixed4 _L2EmberColor;
+        half _L2EmberStrength;
         half _ReactiveLevel;
         half _StudioReflection;
         half _InRaid;
@@ -1428,13 +1438,32 @@ Shader "MasteryCamo/UberWeaponCamo"
                     float chroma = saturate(cA * 0.72 + fB.a * 0.28);
                     float violetZone = smoothstep(0.28, 0.66, chroma);
                     float magentaZone = smoothstep(0.58, 0.92, chroma);
-                    fixed3 blueCol = _FresnelColor.rgb;
-                    fixed3 ultraDeep = lerp(fixed3(0.06, 0.06, 0.48), fixed3(blueCol.r * 0.16, blueCol.g * 0.22, max(blueCol.b, 0.90)) * 0.62, 0.28);
-                    fixed3 ultraBright = lerp(fixed3(0.19, 0.24, 1.00), fixed3(blueCol.r * 0.34, blueCol.g * 0.48, max(blueCol.b, 1.00)), 0.25);
-                    fixed3 violetMid = lerp(_MasteryColorMid.rgb, fixed3(0.36, 0.12, 0.96), 0.45);
-                    fixed3 neonMagenta = lerp(_MasteryColorHigh.rgb, fixed3(0.92, 0.14, 0.94), 0.60);
+                    fixed3 ultraDeep;
+                    fixed3 ultraBright;
+                    fixed3 violetMid;
+                    fixed3 neonMagenta;
+                    fixed3 deepDetail;
+                    fixed3 veinCol;
+                    if (_Mode8CustomPalette > 0.5)
+                    {
+                        ultraDeep = _MasteryColorMid.rgb * 0.72;
+                        ultraBright = _FresnelColor.rgb;
+                        violetMid = lerp(_MasteryColorMid.rgb, _MasteryColorHigh.rgb, 0.58);
+                        neonMagenta = lerp(_MasteryColorHigh.rgb, _VeinColor.rgb, 0.65);
+                        deepDetail = lerp(_MasteryColorDeep.rgb, _MasteryColorDeep.rgb + _MasteryColorMid.rgb * 0.24, saturate(fB.r * 0.78 + rawLiquid * 0.30));
+                        veinCol = lerp(_MasteryColorHigh.rgb, _VeinColor.rgb, 0.55 + magentaZone * 0.45);
+                    }
+                    else
+                    {
+                        fixed3 blueCol = _FresnelColor.rgb;
+                        ultraDeep = lerp(fixed3(0.06, 0.06, 0.48), fixed3(blueCol.r * 0.16, blueCol.g * 0.22, max(blueCol.b, 0.90)) * 0.62, 0.28);
+                        ultraBright = lerp(fixed3(0.19, 0.24, 1.00), fixed3(blueCol.r * 0.34, blueCol.g * 0.48, max(blueCol.b, 1.00)), 0.25);
+                        violetMid = lerp(_MasteryColorMid.rgb, fixed3(0.36, 0.12, 0.96), 0.45);
+                        neonMagenta = lerp(_MasteryColorHigh.rgb, fixed3(0.92, 0.14, 0.94), 0.60);
+                        deepDetail = lerp(_MasteryColorDeep.rgb, _MasteryColorDeep.rgb + fixed3(0.03, 0.03, 0.22) + _MasteryColorMid.rgb * 0.14, saturate(fB.r * 0.78 + rawLiquid * 0.30));
+                        veinCol = lerp(ultraBright * 1.05, neonMagenta * 1.08, magentaZone);
+                    }
 
-                    fixed3 deepDetail = lerp(_MasteryColorDeep.rgb, _MasteryColorDeep.rgb + fixed3(0.03, 0.03, 0.22) + _MasteryColorMid.rgb * 0.14, saturate(fB.r * 0.78 + rawLiquid * 0.30));
                     fixed3 fluidDarkEdge = lerp(_MasteryColorDeep.rgb, lerp(ultraDeep, violetMid, violetZone), 0.56);
                     fixed3 fluidMid = lerp(ultraDeep * 1.18, violetMid, violetZone);
                     fixed3 fluidHigh = lerp(ultraBright, lerp(violetMid * 1.18, neonMagenta, magentaZone), violetZone);
@@ -1445,10 +1474,9 @@ Shader "MasteryCamo/UberWeaponCamo"
                     dmCol = lerp(dmCol, fluidHigh, bodyMask * lerp(0.84, 0.92, magentaZone));
                     dmCol = lerp(dmCol, crestCol, crestMask * lerp(0.36, 0.52, magentaZone));
 
-                    // Soft glowing silk filaments (electric ultramarine to neon magenta).
+                    // Soft glowing silk filaments (electric ultramarine to neon magenta, or custom palette ramp).
                     float veinField = saturate(dA * 0.68 + fB.r * 0.34);
                     float energyVein = pow(smoothstep(0.80, 0.98, veinField), 1.45) * smoothstep(0.58, 0.88, shaped);
-                    fixed3 veinCol = lerp(ultraBright * 1.05, neonMagenta * 1.08, magentaZone);
                     dmCol += veinCol * (energyVein * 0.30);
 
                     // Slight contrast/saturation lift at higher reactivity while preserving cool cosmic base.
@@ -1612,6 +1640,11 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                         fixed3 starVisCol = stCoreCol * (starVisibility * starIntensity * 0.85);
                         fixed3 starVisHalo = stHaloCol * (starVisibility * starIntensity * 0.72);
+                        if (_Mode8CustomPalette > 0.5)
+                        {
+                            starVisCol *= fixed3(1.0, 0.94, 0.80);
+                            starVisHalo *= fixed3(1.0, 0.86, 0.62);
+                        }
                         fixed3 headroom = saturate(1.18 - dmCol * 0.52);
                         dmCol += starVisCol * headroom + starVisHalo * (headroom * 0.65);
                     }
@@ -1685,10 +1718,10 @@ Shader "MasteryCamo/UberWeaponCamo"
                             dmCol += _GlitterRedHaloColor.rgb * (innerMix * 0.22);
                         }
 
-                        fixed3 coreCol = fixed3(1.0, 0.816, 0.267);  // #FFD044
-                        fixed3 bodyCol = fixed3(1.0, 0.455, 0.0);    // #FF7400
-                        fixed3 amberGold = fixed3(1.0, 0.682, 0.133); // #FFAE22
-                        fixed3 glintCol = fixed3(1.0, 0.961, 0.784); // #FFF5C8
+                        fixed3 coreCol = _GlitterCoreColor.rgb;
+                        fixed3 bodyCol = _GlitterBodyColor.rgb;
+                        fixed3 amberGold = lerp(bodyCol, coreCol, 0.62);
+                        fixed3 glintCol = lerp(coreCol, fixed3(1.0, 1.0, 1.0), 0.70);
 
                         float totalBody = saturate((gb1 * 1.15 + gb2 * 1.22 + gb3 * 1.28) * _SparkleIntensity);
                         float totalCore = saturate(max(gc1, max(gc2, gc3)) * _SparkleIntensity);
@@ -1713,7 +1746,10 @@ Shader "MasteryCamo/UberWeaponCamo"
                     paintSmooth = lerp(paintSmooth, 0.84, dmL1Mask);
                     customSpecWeight = dmL1Mask;
                     float coatEdge = pow(1.0 - ndotv, 3.0);
-                    customSpecColor = lerp(fixed3(0.055, 0.045, 0.105), fixed3(0.16, 0.13, 0.28) + saturate(dmCol) * 0.10, coatEdge);
+                    if (_Mode8CustomPalette > 0.5)
+                        customSpecColor = lerp(_MasteryColorDeep.rgb * 0.8 + fixed3(0.075, 0.038, 0.022), _FresnelColor.rgb * 0.22 + saturate(dmCol) * 0.10, coatEdge);
+                    else
+                        customSpecColor = lerp(fixed3(0.055, 0.045, 0.105), fixed3(0.16, 0.13, 0.28) + saturate(dmCol) * 0.10, coatEdge);
                     }
 
                     if (dmL2Mask > 0.001)
@@ -1741,16 +1777,35 @@ Shader "MasteryCamo/UberWeaponCamo"
 
                         float foldCrest = smoothstep(0.18, 0.78, hVal);
                         float aoShade = lerp(0.70, 1.0, l2AO);
-                        fixed3 l2Base = max(_Layer2Color.rgb, fixed3(0.114, 0.124, 0.145));
+                        fixed3 l2Base = (_Mode8CustomPalette > 0.5)
+                            ? max(_Layer2Color.rgb, fixed3(0.08, 0.06, 0.055))
+                            : max(_Layer2Color.rgb, fixed3(0.114, 0.124, 0.145));
                         fixed3 l2Albedo = l2Base * lerp(0.78, 1.34, foldCrest) * aoShade;
                         float l2Smooth = lerp(0.76, 0.91, foldCrest) * lerp(0.88, 1.0, l2AO);
                         float l2Metal = lerp(0.18, 0.32, foldCrest);
                         float l2Rim = pow(1.0 - ndotv, 3.6);
-                        fixed3 l2Spec = (lerp(fixed3(0.16, 0.17, 0.21), fixed3(0.44, 0.46, 0.52), foldCrest) + fixed3(0.045, 0.030, 0.095) * l2Rim) * aoShade * lerp(0.78, 1.0, detailAO);
+                        fixed3 l2Spec = (_Mode8CustomPalette > 0.5)
+                            ? (lerp(fixed3(0.18, 0.15, 0.13), fixed3(0.46, 0.39, 0.34), foldCrest) + _L2EmberColor.rgb * (0.11 * l2Rim)) * aoShade * lerp(0.78, 1.0, detailAO)
+                            : (lerp(fixed3(0.16, 0.17, 0.21), fixed3(0.44, 0.46, 0.52), foldCrest) + fixed3(0.045, 0.030, 0.095) * l2Rim) * aoShade * lerp(0.78, 1.0, detailAO);
                         fixed3 l2PreviewFill = l2Albedo * (0.24 * saturate(_PreviewLift));
+                        fixed3 l2EmberEmit = fixed3(0.0, 0.0, 0.0);
+                        if (_L2EmberStrength > 0.001)
+                        {
+                            float l2ReactT = saturate(_ReactiveLevel * 0.5);
+                            float creviceAO = saturate((0.88 - l2AO) / 0.52);
+                            float creviceLow = 1.0 - smoothstep(0.08, 0.42, hVal);
+                            float creviceMask = pow(saturate(creviceAO * 0.65 + creviceLow * 0.55), 1.85);
+                            float emberPulse = 0.86 + 0.14 * sin(_Time.y * 2.1 + hVal * 11.0 + IN.localPos.z * 9.0);
+                            float emberReact = lerp(0.12, 1.45, pow(l2ReactT, 1.25));
+                            float emberAmt = creviceMask * emberReact * emberPulse * _L2EmberStrength;
+                            fixed3 deepEmber = _L2EmberColor.rgb * 0.72;
+                            fixed3 hotEmber = lerp(_L2EmberColor.rgb, _VeinColor.rgb, saturate(creviceMask * 0.65 + l2ReactT * 0.35));
+                            l2EmberEmit = lerp(deepEmber, hotEmber, saturate(creviceMask * 1.15)) * emberAmt;
+                            l2EmberEmit *= lerp(lerp(0.88, 0.85, _InRaid), 1.18, saturate(_PreviewLift));
+                        }
 
                         paintAlbedo = lerp(paintAlbedo, l2Albedo, dmL2Mask);
-                        paintEmission = lerp(paintEmission, l2PreviewFill, dmL2Mask);
+                        paintEmission = lerp(paintEmission, l2PreviewFill + l2EmberEmit, dmL2Mask);
                         paintMetallic = lerp(paintMetallic, l2Metal, dmL2Mask);
                         paintSmooth = lerp(paintSmooth, l2Smooth, dmL2Mask);
                         customSpecWeight = max(customSpecWeight, dmL2Mask);

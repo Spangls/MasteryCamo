@@ -174,6 +174,11 @@ namespace MasteryCamo.Client
         public string NebulaColorAHex { get; set; } = "#273BFF";
         public string NebulaColorBHex { get; set; } = "#7955FF";
         public string NebulaColorCHex { get; set; } = "#ED42C4";
+        public bool UseCustomPalette { get; set; }
+        public string GlitterCoreColorHex { get; set; } = "#FFD044";
+        public string GlitterBodyColorHex { get; set; } = "#FF7400";
+        public string L2EmberColorHex { get; set; } = "#FF4A08";
+        public float L2EmberStrength { get; set; }
     }
 
     public sealed class CamoPreset
