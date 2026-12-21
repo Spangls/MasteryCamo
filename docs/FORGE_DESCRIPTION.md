@@ -2,7 +2,7 @@
 
 ![MasteryCamo](https://raw.githubusercontent.com/Spangls/MasteryCamo/main/docs/media/cover.png)
 
-A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected sticker, and achievement progression mod for **SPT 4.x** (`~4.1.0`).
+A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected sticker, and achievement progression mod for **SPT 4.x** (`~4.1.6`).
 
 > **Note (AI-Assisted Development):** This mod was developed with the assistance of AI tools. Back up your SPT profile before installing or upgrading, and avoid applying another weapon-camo mod to the same weapon simultaneously.
 
@@ -50,7 +50,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **Graphics & FX Mods:** Tested with **Amands's Graphics** (`AmandsGraphics`) and **HollywoodFX** (`HollywoodFX` / `HollywoodGraphics`).
 - **Other Camo Mods:** Avoid applying another weapon-camo mod that overrides `Renderer.sharedMaterials` or `WeaponPreview` to the same weapon at the same time.
 
-## Installation (SPT `~4.1.0`)
+## Installation (SPT `~4.1.6`)
 
 1. Download `MasteryCamo-1.0.0.7z` from the release link.
 2. Extract with **7-Zip** directly into your SPT root folder (where `EscapeFromTarkov.exe` is located) so it merges:

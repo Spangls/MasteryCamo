@@ -38,7 +38,7 @@ internal static class MailInsuranceRemapPatch
                 return;
             }
 
-            var harmony = new Harmony("com.masterycamo.server.mailremap");
+            var harmony = new Harmony("com.spangls.masterycamo.mailremap");
             harmony.Patch(
                 target,
                 prefix: new HarmonyMethod(typeof(MailInsuranceRemapPatch), nameof(Prefix)),

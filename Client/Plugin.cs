@@ -9,8 +9,8 @@ namespace MasteryCamo.Client
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string PluginGuid = "com.masterycamo.client";
-        public const string PluginName = "MasteryCamo";
+        public const string PluginGuid = "com.spangls.masterycamo";
+        public const string PluginName = "Spangls-MasteryCamo";
         public const string PluginVersion = "1.0.0";
 
         public static Plugin Instance { get; private set; }

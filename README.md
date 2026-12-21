@@ -2,7 +2,7 @@
 
 ![MasteryCamo](docs/media/cover.png)
 
-A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected sticker, and achievement progression mod for **SPT 4.x** (`~4.1.0`).
+A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected sticker, and achievement progression mod for **SPT 4.x** (`~4.1.6`).
 
 > [!NOTE]
 > **Version:** `1.0.0`
@@ -70,7 +70,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Requirements & Installation
 
-- **SPT:** `~4.1.0` (EFT `0.16.9.40743`, Unity `2022.3.43f1`)
+- **SPT:** `~4.1.6` (EFT `0.16.9.40743`, Unity `2022.3.43f1`)
 - **Archive Tool:** Extract with [7-Zip](https://www.7-zip.org/) (recommended for SPT 4.x archives).
 
 1. Download `MasteryCamo-1.0.0.7z` from Releases (or build & package locally with `build.ps1 -Package`).

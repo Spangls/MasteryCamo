@@ -74,6 +74,14 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Server/bin/Release/net10.0/MasteryCamo.Server.dll') -Destination $stageServerDir -Force
     Copy-Item -Path (Join-Path $PSScriptRoot 'Server/db/*') -Destination $stageServerDbDir -Recurse -Force
 
+    foreach ($metaFile in @('LICENSE', 'README.md')) {
+        $srcMeta = Join-Path $PSScriptRoot $metaFile
+        if (Test-Path -LiteralPath $srcMeta) {
+            Copy-Item -LiteralPath $srcMeta -Destination $stageDir -Force
+            Copy-Item -LiteralPath $srcMeta -Destination $stageServerDir -Force
+        }
+    }
+
     Write-Output "Built and staged MasteryCamo.Client.dll to $stageDir and MasteryCamo.Server.dll to $stageServerDir"
 
     if ($Package) {
