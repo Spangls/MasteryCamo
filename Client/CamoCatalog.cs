@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 61;
+        private const int CurrentPresetSchemaVersion = 62;
 
         private void EnsureDefaultPresets()
         {
@@ -363,6 +363,7 @@ namespace MasteryCamo.Client
                     UnlockRequirement = new UnlockRequirement
                     {
                         AchievementId = "6a7b8c9d0000000000000004",
+                        ProgressionTier = "DarkMatter",
                         Hint = "Achievement 'Mastery: Dark Matter' (1000 kills, 200 PMCs & 50 bosses)",
                         HintRu = "Ачивка «Мастерство: Тёмная материя» (1000 убийств, 200 ЧВК и 50 боссов)"
                     }
@@ -398,6 +399,7 @@ namespace MasteryCamo.Client
                     UnlockRequirement = new UnlockRequirement
                     {
                         AchievementId = "6a7b8c9d0000000000000001",
+                        ProgressionTier = "Gold",
                         Hint = "Achievement 'Mastery: Gold' (100 kills & 25 headshots)",
                         HintRu = "Ачивка «Мастерство: Золото» (100 убийств и 25 в голову)"
                     }
@@ -436,6 +438,7 @@ namespace MasteryCamo.Client
                     UnlockRequirement = new UnlockRequirement
                     {
                         AchievementId = "6a7b8c9d0000000000000002",
+                        ProgressionTier = "Platinum",
                         Hint = "Achievement 'Mastery: Platinum' (300 kills & 50 PMCs)",
                         HintRu = "Ачивка «Мастерство: Платина» (300 убийств и 50 ЧВК)"
                     }
@@ -553,6 +556,7 @@ namespace MasteryCamo.Client
                     UnlockRequirement = new UnlockRequirement
                     {
                         AchievementId = "6a7b8c9d0000000000000003",
+                        ProgressionTier = "Damascus",
                         Hint = "Achievement 'Mastery: Damascus' (500 kills, 100 headshots & 20 bosses)",
                         HintRu = "Ачивка «Мастерство: Дамаск» (500 убийств, 100 в голову и 20 боссов)"
                     }

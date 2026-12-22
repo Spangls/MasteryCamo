@@ -48,6 +48,41 @@ public sealed class WeaponCamoAssignmentData
     public long UpdatedUtcTicks { get; set; }
 }
 
+public sealed class ClassMasteryProgressData
+{
+    public int GoldKills { get; set; }
+    public int GoldHeadshots { get; set; }
+    public int GoldPmcKills { get; set; }
+    public int GoldBossKills { get; set; }
+    public bool GoldUnlocked { get; set; }
+
+    public int PlatinumKills { get; set; }
+    public int PlatinumHeadshots { get; set; }
+    public int PlatinumPmcKills { get; set; }
+    public int PlatinumBossKills { get; set; }
+    public bool PlatinumUnlocked { get; set; }
+}
+
+public sealed class MasteryProgressionData
+{
+    public int SchemaVersion { get; set; } = 1;
+    public Dictionary<string, ClassMasteryProgressData> Classes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int DamascusKills { get; set; }
+    public int DamascusHeadshots { get; set; }
+    public int DamascusPmcKills { get; set; }
+    public int DamascusBossKills { get; set; }
+    public bool DamascusUnlocked { get; set; }
+
+    public int DarkMatterKills { get; set; }
+    public int DarkMatterHeadshots { get; set; }
+    public int DarkMatterPmcKills { get; set; }
+    public int DarkMatterBossKills { get; set; }
+    public bool DarkMatterUnlocked { get; set; }
+
+    public long UpdatedUtcTicks { get; set; }
+}
+
 /// <summary>
 /// Root profile assignment store payload shared between server and client.
 /// </summary>
@@ -55,9 +90,15 @@ public sealed class CamoStoreData
 {
     public int SchemaVersion { get; set; } = 1;
     public Dictionary<string, WeaponCamoAssignmentData> Weapons { get; set; } = new(StringComparer.Ordinal);
+    public MasteryProgressionData? Progression { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool LoadFailed { get; set; }
+}
+
+public sealed class SetProgressionRequest : IRequestData
+{
+    public MasteryProgressionData? Progression { get; set; }
 }
 
 public sealed class SetCamoAssignmentRequest : IRequestData

@@ -89,6 +89,7 @@ namespace MasteryCamo.Client
     {
         public string QuestId { get; set; } = string.Empty;
         public string AchievementId { get; set; } = string.Empty;
+        public string ProgressionTier { get; set; } = string.Empty;
         public int KillsRequired { get; set; }
         public int PmcKillsRequired { get; set; }
         public int BossKillsRequired { get; set; }
@@ -100,6 +101,7 @@ namespace MasteryCamo.Client
         public bool HasAnyCondition =>
             !string.IsNullOrWhiteSpace(QuestId) ||
             !string.IsNullOrWhiteSpace(AchievementId) ||
+            !string.IsNullOrWhiteSpace(ProgressionTier) ||
             KillsRequired > 0 ||
             PmcKillsRequired > 0 ||
             BossKillsRequired > 0 ||

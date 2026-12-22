@@ -5,7 +5,7 @@
 A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected sticker, and achievement progression mod for **SPT 4.x** (`~4.1.6`).
 
 > [!NOTE]
-> **Version:** `1.1.0`
+> **Version:** `1.2.0`
 >
 > This mod was developed with the assistance of AI tools. Back up your SPT profile before installing or upgrading, and avoid applying another weapon-camo mod to the same weapon at the same time.
 
@@ -49,12 +49,14 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **Projected Weapon Stickers**
   - Up to **8 sticker slots** per weapon with click-and-drag 3D placement, scale, rotation, opacity, nudge, and opposite-side mirroring.
   - Drop custom `.png` stickers into `textures/stickers/custom/` (folder shortcut and live in-game reload included) or define unlockable packs via `stickers_presets.json`.
-- **Native EFT Mastery Achievements & Quest Unlocks**
-  - Adds **4 Mastery achievements** (*Gold*, *Platinum*, *Damascus*, *Dark Matter*) integrated into Tarkov's achievement system with raid completion popups and retroactive profile stat checks:
-    - **Gold:** 100 kills & 25 headshots
-    - **Platinum:** 300 kills & 50 PMCs
-    - **Damascus:** 500 kills, 100 headshots & 20 bosses
-    - **Dark Matter:** 1000 kills, 200 PMCs & 50 bosses
+- **Sequential Per-Class Mastery Progression & Native EFT Achievements**
+  - Configurable via `BepInEx/config/MasteryCamo/progression.json` (hot-reloadable via **Reload**; see [docs/PROGRESSION.md](docs/PROGRESSION.md) for details and presets).
+  - Defaults to **`Sequential`** mode across 8 core weapon classes (+ optional Grenade Launchers as bonus):
+    - **Gold** *(per class)*: `60` kills & `20` headshots
+    - **Platinum** *(per class, after Gold)*: `100` kills, `30` PMCs & `3` bosses
+    - **Damascus** *(all weapons, after 6 Platinum classes)*: `150` headshots
+    - **Dark Matter** *(all weapons, after Damascus)*: `150` PMCs & `20` bosses
+  - Displays in-raid unlock toast notifications, grants native EFT Mastery achievements on first unlock per tier, and supports switching back to `Global` mode (`v1.0`/`v1.1` achievement thresholds) or `KeepLegacyAchievementUnlocks` for existing profiles.
   - **2 Quest Unlocks:** **Harmonic Breach** (*The Punisher - Part 6*) and **Solar Nova** (*Collector*).
 - **Per-Profile Server Persistence & Insurance Support**
   - Camos, overrides, and stickers persist per profile on the SPT server (with local client fallback) across raids, stash icons, and **insurance returns**.
@@ -74,7 +76,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **SPT:** `~4.1.6` (EFT `0.16.9.40743`, Unity `2022.3.43f1`)
 - **Archive Tool:** Extract with [7-Zip](https://www.7-zip.org/) (recommended for SPT 4.x archives).
 
-1. Download `MasteryCamo-1.1.0.7z` from Releases (or build & package locally with `build.ps1 -Package`).
+1. Download `MasteryCamo-1.2.0.7z` from Releases (or build & package locally with `build.ps1 -Package`).
 2. Extract the archive **directly into your SPT root folder** (where `EscapeFromTarkov.exe` lives) so it merges:
    - `BepInEx/plugins/MasteryCamo/`
    - `SPT_Runtime/user/mods/MasteryCamo/`
@@ -132,6 +134,7 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
 ## Documentation & Building from Source
 
 - **Adding Camos (Players, Modders & Agents):** [docs/ADDING_CAMOS.md](docs/ADDING_CAMOS.md)
+- **Mastery Progression (`progression.json`):** [docs/PROGRESSION.md](docs/PROGRESSION.md)
 - **Architecture & Hook Surface:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Developer & AI Agent Guide:** [AGENTS.md](AGENTS.md)
 - **Roadmap:** [ROADMAP.md](ROADMAP.md)
@@ -139,7 +142,7 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
 To build from source:
 
 1. Point `$(SptRoot)` to your SPT installation via `-SptRoot <path>`, the `SPT_DIR` environment variable, or a gitignored `Directory.Build.user.props` (automatic when checked out at `<SPT>/_src/MasteryCamo`).
-2. Run `build.ps1` (or `build.ps1 -Package` to clean `dist/` and produce `dist/MasteryCamo-1.1.0.7z`) to compile Client (`.NET Framework 4.7.2`) and Server (`.NET 10.0`) and run `Tests/CheckClientHooks.ps1`.
+2. Run `build.ps1` (or `build.ps1 -Package` to clean `dist/` and produce `dist/MasteryCamo-1.2.0.7z`) to compile Client (`.NET Framework 4.7.2`) and Server (`.NET 10.0`) and run `Tests/CheckClientHooks.ps1`.
 3. *(Only when editing shaders)* Run `build_shader.ps1` with **Unity `2022.3.43f1`** installed (close Unity Editor first) to rebuild `Assets/Bundles/masterycamo_shaders.bundle`.
 
 ## Planned Features

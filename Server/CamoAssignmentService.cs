@@ -275,7 +275,8 @@ public sealed class CamoAssignmentService(ISptLogger<CamoAssignmentService> logg
                 SchemaVersion = parsed.SchemaVersion > 0 ? parsed.SchemaVersion : 1,
                 Weapons = parsed.Weapons != null
                     ? new Dictionary<string, WeaponCamoAssignmentData>(parsed.Weapons, StringComparer.Ordinal)
-                    : new Dictionary<string, WeaponCamoAssignmentData>(StringComparer.Ordinal)
+                    : new Dictionary<string, WeaponCamoAssignmentData>(StringComparer.Ordinal),
+                Progression = parsed.Progression != null ? CloneProgression(parsed.Progression) : null
             };
             return DiskLoadStatus.Loaded;
         }
@@ -336,6 +337,129 @@ public sealed class CamoAssignmentService(ISptLogger<CamoAssignmentService> logg
         }
     }
 
+    public MasteryProgressionData GetProgression(string profileId)
+    {
+        if (!IsValidProfileId(profileId))
+            return new MasteryProgressionData();
+
+        lock (_sync)
+        {
+            if (!TryLoadOrCreateLocked(profileId, out CamoStoreData? store) || store == null)
+                return new MasteryProgressionData();
+
+            return store.Progression != null ? CloneProgression(store.Progression) : new MasteryProgressionData();
+        }
+    }
+
+    public bool TrySetProgression(string profileId, MasteryProgressionData? incoming, out bool changed, out MasteryProgressionData? mergedResult)
+    {
+        changed = false;
+        mergedResult = null;
+        if (!IsValidProfileId(profileId) || incoming == null)
+            return false;
+
+        lock (_sync)
+        {
+            if (!TryLoadOrCreateLocked(profileId, out CamoStoreData? store) || store == null)
+                return false;
+
+            CamoStoreData candidate = SnapshotStore(store);
+            MasteryProgressionData merged = candidate.Progression != null
+                ? CloneProgression(candidate.Progression)
+                : new MasteryProgressionData();
+            merged.Classes ??= new Dictionary<string, ClassMasteryProgressData>(StringComparer.OrdinalIgnoreCase);
+
+            bool anyChange = false;
+            if (incoming.Classes != null)
+            {
+                foreach (KeyValuePair<string, ClassMasteryProgressData> kvp in incoming.Classes)
+                {
+                    if (string.IsNullOrWhiteSpace(kvp.Key) || kvp.Value == null)
+                        continue;
+
+                    if (!merged.Classes.TryGetValue(kvp.Key, out ClassMasteryProgressData? dst) || dst == null)
+                    {
+                        dst = new ClassMasteryProgressData();
+                        merged.Classes[kvp.Key] = dst;
+                    }
+
+                    ClassMasteryProgressData src = kvp.Value;
+                    anyChange |= MergeMax(dst.GoldKills, src.GoldKills, v => dst.GoldKills = v);
+                    anyChange |= MergeMax(dst.GoldHeadshots, src.GoldHeadshots, v => dst.GoldHeadshots = v);
+                    anyChange |= MergeMax(dst.GoldPmcKills, src.GoldPmcKills, v => dst.GoldPmcKills = v);
+                    anyChange |= MergeMax(dst.GoldBossKills, src.GoldBossKills, v => dst.GoldBossKills = v);
+                    anyChange |= MergeTrue(dst.GoldUnlocked, src.GoldUnlocked, v => dst.GoldUnlocked = v);
+
+                    anyChange |= MergeMax(dst.PlatinumKills, src.PlatinumKills, v => dst.PlatinumKills = v);
+                    anyChange |= MergeMax(dst.PlatinumHeadshots, src.PlatinumHeadshots, v => dst.PlatinumHeadshots = v);
+                    anyChange |= MergeMax(dst.PlatinumPmcKills, src.PlatinumPmcKills, v => dst.PlatinumPmcKills = v);
+                    anyChange |= MergeMax(dst.PlatinumBossKills, src.PlatinumBossKills, v => dst.PlatinumBossKills = v);
+                    anyChange |= MergeTrue(dst.PlatinumUnlocked, src.PlatinumUnlocked, v => dst.PlatinumUnlocked = v);
+                }
+            }
+
+            anyChange |= MergeMax(merged.DamascusKills, incoming.DamascusKills, v => merged.DamascusKills = v);
+            anyChange |= MergeMax(merged.DamascusHeadshots, incoming.DamascusHeadshots, v => merged.DamascusHeadshots = v);
+            anyChange |= MergeMax(merged.DamascusPmcKills, incoming.DamascusPmcKills, v => merged.DamascusPmcKills = v);
+            anyChange |= MergeMax(merged.DamascusBossKills, incoming.DamascusBossKills, v => merged.DamascusBossKills = v);
+            anyChange |= MergeTrue(merged.DamascusUnlocked, incoming.DamascusUnlocked, v => merged.DamascusUnlocked = v);
+
+            anyChange |= MergeMax(merged.DarkMatterKills, incoming.DarkMatterKills, v => merged.DarkMatterKills = v);
+            anyChange |= MergeMax(merged.DarkMatterHeadshots, incoming.DarkMatterHeadshots, v => merged.DarkMatterHeadshots = v);
+            anyChange |= MergeMax(merged.DarkMatterPmcKills, incoming.DarkMatterPmcKills, v => merged.DarkMatterPmcKills = v);
+            anyChange |= MergeMax(merged.DarkMatterBossKills, incoming.DarkMatterBossKills, v => merged.DarkMatterBossKills = v);
+            anyChange |= MergeTrue(merged.DarkMatterUnlocked, incoming.DarkMatterUnlocked, v => merged.DarkMatterUnlocked = v);
+
+            if (anyChange || candidate.Progression == null)
+            {
+                merged.SchemaVersion = Math.Max(merged.SchemaVersion, 1);
+                merged.UpdatedUtcTicks = Math.Max(DateTime.UtcNow.Ticks, Math.Max(merged.UpdatedUtcTicks, incoming.UpdatedUtcTicks));
+                candidate.Progression = merged;
+                if (!SaveLocked(profileId, candidate))
+                    return false;
+
+                _profiles[profileId] = candidate;
+                changed = true;
+            }
+
+            mergedResult = CloneProgression(merged);
+            return true;
+        }
+    }
+
+    private static bool MergeMax(int current, int incoming, Action<int> assign)
+    {
+        if (incoming > current)
+        {
+            assign(incoming);
+            return true;
+        }
+        return false;
+    }
+
+    private static bool MergeTrue(bool current, bool incoming, Action<bool> assign)
+    {
+        if (!current && incoming)
+        {
+            assign(true);
+            return true;
+        }
+        return false;
+    }
+
+    private static MasteryProgressionData CloneProgression(MasteryProgressionData src)
+    {
+        string json = JsonSerializer.Serialize(src, JsonOptions);
+        MasteryProgressionData? copy = JsonSerializer.Deserialize<MasteryProgressionData>(json, JsonOptions);
+        if (copy == null)
+            return new MasteryProgressionData();
+
+        copy.Classes = copy.Classes != null
+            ? new Dictionary<string, ClassMasteryProgressData>(copy.Classes, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, ClassMasteryProgressData>(StringComparer.OrdinalIgnoreCase);
+        return copy;
+    }
+
     private static WeaponCamoAssignmentData CloneAssignment(WeaponCamoAssignmentData src)
     {
         string json = JsonSerializer.Serialize(src, JsonOptions);
@@ -347,7 +471,8 @@ public sealed class CamoAssignmentService(ISptLogger<CamoAssignmentService> logg
     private static CamoStoreData SnapshotStore(CamoStoreData source) => new()
     {
         SchemaVersion = source.SchemaVersion,
-        Weapons = new Dictionary<string, WeaponCamoAssignmentData>(source.Weapons, StringComparer.Ordinal)
+        Weapons = new Dictionary<string, WeaponCamoAssignmentData>(source.Weapons, StringComparer.Ordinal),
+        Progression = source.Progression != null ? CloneProgression(source.Progression) : null
     };
 
     private static bool IsValidProfileId(string? profileId)

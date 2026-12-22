@@ -699,7 +699,7 @@ namespace MasteryCamo.Client
                     bool isSelected = string.Equals(preset.Id, activePresetId, StringComparison.OrdinalIgnoreCase);
                     Texture2D thumb = _catalog.GetThumbnail(preset.Id);
                     UnlockResult unlock = _progression != null
-                        ? _progression.Evaluate(preset.UnlockRequirement, _session.ActiveProfile)
+                        ? _progression.Evaluate(preset, _session.CurrentWeapon, _session.ActiveProfile)
                         : new UnlockResult { IsUnlocked = true, TooltipDetail = string.Empty };
 
                     Color prevColor = GUI.color;
@@ -1413,6 +1413,7 @@ namespace MasteryCamo.Client
                 Plugin.Instance?.BotCamos?.Load();
                 _stickerCatalog?.Reload();
                 _templateLayers?.Load();
+                Plugin.Instance?.ProgressionStore?.ReloadConfigAndSync();
                 _modulesPanel.InvalidateCache();
                 _materials.ClearTextureCache();
                 _session.MarkIconDirty();

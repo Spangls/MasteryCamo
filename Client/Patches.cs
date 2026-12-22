@@ -86,6 +86,8 @@ namespace MasteryCamo.Client
 
             if (Plugin.Instance?.Store != null && !Plugin.Instance.Store.HasSyncedFromServer)
                 Plugin.Instance.Store.SyncFromServer(force: false);
+            if (Plugin.Instance?.ProgressionStore != null && !Plugin.Instance.ProgressionStore.HasSyncedFromServer)
+                Plugin.Instance.ProgressionStore.SyncFromServer(force: false);
 
             var dynamicDict = __result._dynamicInteractions;
             if (dynamicDict == null)
@@ -584,6 +586,7 @@ namespace MasteryCamo.Client
         private static void Prefix(GameWorld __instance)
         {
             Plugin.Instance?.Killstreaks?.ResetRaid();
+            Plugin.Instance?.ProgressionStore?.FlushToServer();
             Plugin.Instance?.BotCamos?.PromoteExtractedWeapons(__instance?.MainPlayer);
             Plugin.Instance?.Store?.ClearEphemeral();
             Plugin.Instance?.Store?.SyncFromServer(force: false);
@@ -621,6 +624,8 @@ namespace MasteryCamo.Client
             if (__instance == null || !__instance.IsYourPlayer)
                 return;
 
+            Plugin.Instance?.ProgressionStore?.FlushToServer();
+
             if (exitStatus == ExitStatus.Survived ||
                 exitStatus == ExitStatus.Runner ||
                 exitStatus == ExitStatus.Transit)
@@ -641,12 +646,13 @@ namespace MasteryCamo.Client
         }
 
         [PatchPostfix]
-        private static void Postfix(Player __instance, IPlayer aggressor, DamageInfo damageInfo)
+        private static void Postfix(Player __instance, IPlayer aggressor, DamageInfo damageInfo, EBodyPart bodyPart)
         {
             if (aggressor == null || !aggressor.IsYourPlayer || ReferenceEquals(__instance, aggressor))
                 return;
 
             Plugin.Instance?.Killstreaks?.OnLocalPlayerKill(damageInfo.Weapon);
+            Plugin.Instance?.ProgressionStore?.RecordKill(__instance, damageInfo.Weapon, bodyPart);
         }
     }
 

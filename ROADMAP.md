@@ -27,7 +27,13 @@ Work is organized into self-contained steps and milestones.
 - **Scrolling Texture Shader & `Cat-Girl Smile`:** Added `MasteryScrollingCamo.shader` (`MasteryCamo/ScrollingTexture`) with native EFT Z-up weapon-space triplanar scrolling, tilt angle, saturation/brightness tuning, and calibrated self-lit emission, plus the built-in `Cat-Girl Smile` preset (`Event` category, unlocked by default).
 - **Per-Camo (`Ctrl+LMB`) & 5-Layer Category Rules:** Upgraded both the **Parts** tab and left-panel attachment categories (`Optics`, `Muzzle`, `Magazine`, `Tactical`, `Foregrip`) to `Auto / L1 / L2 / L3 / Stock` buttons supporting **LMB** (this weapon), **Ctrl+LMB** (this camo), and **Shift+LMB** (all camos) with module-first precedence, server-persisted `CategoryOverrides` (backward-compatible with legacy `Paint*` booleans), and stash icon hash support.
 
-## Planned Milestones (Post-1.1.0)
+## Completed Milestones (v1.2.0 - In Progress)
+
+### Sequential Per-Class Mastery Progression
+- **Per-Class Progression Engine (`ProgressionStore`):** Configurable via `BepInEx/config/MasteryCamo/progression.json` (see [docs/PROGRESSION.md](docs/PROGRESSION.md)), persisted monotonically per profile on the server (`/masterycamo/progression` + `/masterycamo/progression/save`) with automatic native achievement granting via `SaveServer`.
+- **Variant B Defaults:** Strict sequential tracking across 8 core weapon classes + optional `grenadeLauncher` (`Gold`: 60 kills / 20 HS -> `Platinum`: 100 kills / 30 PMCs / 3 bosses -> `Damascus`: 6 Platinum classes + 150 HS -> `Dark Matter`: 150 PMCs / 20 bosses), in-raid `NotificationManager` toast popups, live **Reload** support, and `Global` fallback mode for legacy profiles.
+
+## Planned Milestones (Post-1.2.0)
 
 ### Additional Mastery Camos
 - Additional community-requested Mastery finishes.

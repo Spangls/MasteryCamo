@@ -11,7 +11,7 @@ namespace MasteryCamo.Client
     {
         public const string PluginGuid = "com.spangls.masterycamo";
         public const string PluginName = "Spangls-MasteryCamo";
-        public const string PluginVersion = "1.1.0";
+        public const string PluginVersion = "1.2.0";
 
         public static Plugin Instance { get; private set; }
 
@@ -24,6 +24,7 @@ namespace MasteryCamo.Client
         public CamoShaderProvider ShaderProvider { get; private set; }
         public CamoMaterialManager Materials { get; private set; }
         public ProgressionEvaluator Progression { get; private set; }
+        public ProgressionStore ProgressionStore { get; private set; }
         public KillstreakTracker Killstreaks { get; private set; }
         public BotCamoDistributor BotCamos { get; private set; }
         public Sprite ContextMenuIcon { get; private set; }
@@ -163,7 +164,11 @@ namespace MasteryCamo.Client
             ShaderProvider.Load();
 
             Materials = new CamoMaterialManager(PluginDir, Store, TemplateLayers, Catalog, Stickers, Session, ShaderProvider, Logger);
-            Progression = new ProgressionEvaluator(() => !UnlockAll.Value);
+            ProgressionStore = new ProgressionStore(Logger);
+            ProgressionStore.LoadConfig();
+            ProgressionStore.LoadProfileCache();
+            ProgressionStore.SyncFromServer(force: true);
+            Progression = new ProgressionEvaluator(() => !UnlockAll.Value, ProgressionStore);
             Killstreaks = new KillstreakTracker(
                 Materials,
                 () => EnableKillstreakReactivity.Value,

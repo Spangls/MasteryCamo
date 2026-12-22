@@ -203,6 +203,19 @@ $locMgr = Assert-Type 'EFT.LocalizationManager'
 Assert-Method $locMgr 'get_Instance' 0
 Assert-Method $locMgr 'get_Culture' 0
 
+$notifMgr = Assert-Type 'EFT.Communications.NotificationManager'
+Assert-Method $notifMgr 'DisplayMessageNotification' 4
+
+$psExt = Assert-Type 'EFT.ProfileSettingsExtension'
+Assert-Method $psExt 'IsBoss' 1
+Assert-Method $psExt 'IsBossOrFollower' 1
+
+$wstExt = Assert-Type 'WildSpawnTypeExtension'
+Assert-Method $wstExt 'IsPmcBot' 1
+
+$weaponType = Assert-Type 'EFT.InventoryLogic.Weapon'
+Assert-Method $weaponType 'get_WeapClass' 0
+
 # Built plugin verification
 $pluginType = $plugin.MainModule.GetType('MasteryCamo.Client.Plugin')
 if (-not $pluginType) { throw 'Missing MasteryCamo.Client.Plugin in built DLL' }
