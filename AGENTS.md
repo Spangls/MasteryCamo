@@ -15,8 +15,10 @@ Canonical guide for developers and AI coding agents working on `MasteryCamo` in 
 
 - `Client/` — BepInEx plugin (`MasteryCamo.Client.dll`), Harmony patches (`27` `ModulePatch` classes), IMGUI preview/editor, catalogs, `ThumbnailCache`, `BotCamoDistributor`, `KillstreakTracker`.
 - `Server/` — SPT `4.1.x` server mod (`MasteryCamo.Server.dll`), per-profile assignment storage, achievement definitions/locales (`db/`), insurance ID remapping.
-- `Unity/Assets/MasteryCamo/Shaders/MasteryUberCamo.shader` — Single Uber-shader supporting Modes `0..8` and up to 8 projected stickers.
-- `Assets/Bundles/masterycamo_shaders.bundle` — Prebuilt Unity `2022.3.43f1` AssetBundle loaded via `LoadFromMemory`.
+- `Unity/Assets/MasteryCamo/Shaders/MasteryUberCamo.shader` — Legacy Uber-shader supporting Modes `0..8` (keep untouched so Unity caches it).
+- `Unity/Assets/MasteryCamo/Shaders/MasteryCamoCommon.cginc` — Shared include for modular custom camo shaders (weapon-space triplanar, L1/L2/L3, reflections, 8 stickers).
+- `Unity/Assets/MasteryCamo/Shaders/MasteryCamoAddonTemplate.shader` — Minimal SDK template for standalone/addon shaders.
+- `Assets/Bundles/masterycamo_shaders.bundle` — Prebuilt Unity `2022.3.43f1` AssetBundle loaded via `LoadFromMemory` (auto-packs all `Shaders/*.shader`).
 - `Assets/SampleCamos/` — Built-in camo textures, thumbnails, and the 34-texture `BotPack/`.
 - `Tools/` — Procedural PowerShell + C# texture/thumbnail generators (`Generate-*.ps1`) and QA helpers (`compare_camo.ps1`).
 - `Tests/CheckClientHooks.ps1` — Static `Mono.Cecil` verifier for all EFT `0.16.9` hook targets.

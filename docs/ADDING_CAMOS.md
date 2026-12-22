@@ -153,9 +153,9 @@ Reference any preset ID, relative path (`textures/camos/...`), or bare `.png` fi
 
 ---
 
-## Tier 3: Custom Shader Effects (Unity `2022.3.43f1` Required)
+## Tier 3: Modular Custom Shaders & Addon Packages (Unity `2022.3.43f1` Required)
 
-Only needed when adding a brand-new `MasteryMode` or new shader uniforms/math.
+Use this tier for brand-new animated shader effects without modifying `MasteryUberCamo.shader` (which stays cached for fast Unity builds and guarantees zero regressions on existing camos).
 
 ### Requirements
 
@@ -164,17 +164,56 @@ Only needed when adding a brand-new `MasteryMode` or new shader uniforms/math.
 - **Color Space:** **Gamma** (`m_ActiveColorSpace: 0` in `Unity/ProjectSettings/ProjectSettings.asset`). **Do NOT switch to Linear (`1`)** — Linear washes out dark metals and matte blacks in EFT.
 - **Close Unity Editor before batch builds** and make sure `Unity/Temp/UnityLockfile` does not exist. Note: Unity's `LicensingClient` needs unrestricted local IPC access if running in a sandboxed environment.
 
-### Files to Update for a New Shader Parameter or Mode
+### Modular Shader SDK (`MasteryCamoCommon.cginc`)
 
-1. **`Unity/Assets/MasteryCamo/Shaders/MasteryUberCamo.shader`**
-   - Add properties under `[Header(Mastery FX)]` and matching uniform declarations inside `CGPROGRAM`.
-   - Gate new logic strictly by `_MasteryMode` or a default-`0` feature toggle so existing camos remain visually unchanged.
-   - Keep `StandardSpecular` with smoothness-scaled dielectric `F0` suppression so dark matte finishes stay black.
-   - Use `_PreviewLift` (`1.0` in the Modding/Editor screen, `0.0` in Main Menu/Raid) and `_InRaid` (`1.0` in Raid, `0.0` in Preview/Hideout) carefully — remember EFT's Modding screen lacks the full Menu/Raid tonemapping and bloom stack.
-2. **`Client/Models.cs`** — Add backwards-compatible JSON properties with safe defaults to `MasteryEffectConfig`.
-3. **`Client/CamoMaterialManager.cs`** — Register `Shader.PropertyToID(...)` and bind values in `ApplyPresetToMaterial`.
-4. **`Client/CamoPresetEditorPanel.cs`** — Add mode entry to `GetMasteryModeName` / `GetModeUiSpec` and draw controls inside the appropriate `MasterySliderMask` block (and handle any new color picker keys in `IsMode8ColorPickerOpen` / `DrawPopupOverlay`).
-5. **`Client/CamoCatalog.cs`** — Add the built-in preset (and bump `CurrentPresetSchemaVersion`).
+Start from `Unity/Assets/MasteryCamo/Shaders/MasteryCamoAddonTemplate.shader`, which includes `MasteryCamoCommon.cginc`. The shared include gives you weapon-space triplanar mapping, `L1`/`L2`/`L3` compositing, EFT detail/gloss preservation, studio/raid reflections, `_PreviewLift`/`_InRaid` calibration, and all 8 projected sticker slots in just a few lines:
+
+```hlsl
+MasteryBaseState s = InitMasteryBase(IN);
+if (s.masteryMask > 0.001)
+{
+    // Compute custom procedural color/emission/roughness here using s.localNormal, IN.localPos, _ReactiveLevel, etc.
+}
+FinalizeMasterySurface(IN, s, o);
+```
+
+- **Built-in modular shaders:** Place `MyNewCamo.shader` directly in `Unity/Assets/MasteryCamo/Shaders/`. `MasteryCamoBundleBuilder` automatically validates and packs every `*.shader` in that folder into `masterycamo_shaders.bundle`, while leaving unchanged shaders like `MasteryUberCamo.shader` in Unity's local cache.
+- **Third-party Forge addons:** Place assets under `Unity/Assets/MasteryCamo/Addons/<AddonName>/` and run `Tools/MasteryCamo/Build Addon Bundles` to emit `Assets/Bundles/addons/<addonname>.bundle`.
+
+### Addon Folder Layout & `CustomShader` JSON
+
+Self-contained addons install and uninstall as a single folder:
+
+```text
+BepInEx/plugins/MasteryCamo/addons/<AddonName>/
+├── bundles/
+│   └── my_pack.bundle
+├── camos/
+│   └── my_camo.json
+├── textures/
+│   └── camos/
+│       └── my_tex.png
+└── stickers/          (optional custom .png stickers)
+```
+
+Relative asset paths inside an addon's JSON resolve inside `addons/<AddonName>/` first, then fall back to `BepInEx/plugins/MasteryCamo/`. Edits saved from the live Editor go to `camos/overrides/` so addon updates never wipe user tweaks.
+
+Attach any custom shader in JSON with the optional `CustomShader` block (no C# changes required):
+
+```json
+"CustomShader": {
+  "BundlePath": "bundles/my_pack.bundle",
+  "ShaderName": "MasteryCamo/MyCustomCamo",
+  "Floats": { "_PulseSpeed": 1.2 },
+  "Colors": { "_AccentColor": "#26F2D9" },
+  "Vectors": { "_WaveParams": [1.0, 0.5, 0.2, 0.0] },
+  "Textures": { "_PatternTex": "textures/camos/my_tex.png" }
+}
+```
+
+- Leave `BundlePath` empty (`""`) to load a shader from the core `bundles/masterycamo_shaders.bundle`.
+- The live **Editor** tab automatically generates sliders for `Floats` and HSV color pickers for `Colors`.
+- Custom `.bundle` files are loaded via `AssetBundle.LoadFromMemory` and hot-reload in-game with the **Reload** button.
 
 ### Building & Verifying
 
@@ -182,7 +221,7 @@ Only needed when adding a brand-new `MasteryMode` or new shader uniforms/math.
    ```powershell
    powershell -ExecutionPolicy Bypass -File build_shader.ps1
    ```
-   Confirm exit code `0`, zero HLSL errors, and updated `Assets/Bundles/masterycamo_shaders.bundle`. Because `CamoShaderProvider` loads the bundle via `AssetBundle.LoadFromMemory`, you can hot-reload updated `.bundle` and `.png` files in-game with the **Reload** button without restarting EFT.
+   Confirm exit code `0`, zero HLSL errors, and updated `Assets/Bundles/masterycamo_shaders.bundle`.
 2. **Build client + server, verify hooks, and stage `dist/`:**
    ```powershell
    powershell -ExecutionPolicy Bypass -File build.ps1

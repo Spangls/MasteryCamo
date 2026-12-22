@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using BepInEx.Logging;
 using UnityEngine;
@@ -13,8 +14,11 @@ namespace MasteryCamo.Client
         private const string NebulaAssetPath = "Assets/MasteryCamo/Textures/mc_nebula_noise.png";
         private const string VeinAssetPath = "Assets/MasteryCamo/Textures/mc_veins_voronoi.png";
 
+        private readonly string _pluginDir;
         private readonly string _bundlePath;
         private readonly ManualLogSource _logger;
+        private readonly Dictionary<string, AssetBundle> _extraBundles = new Dictionary<string, AssetBundle>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Shader> _extraShaders = new Dictionary<string, Shader>(StringComparer.OrdinalIgnoreCase);
         private AssetBundle _bundle;
 
         public Shader UberShader { get; private set; }
@@ -24,6 +28,7 @@ namespace MasteryCamo.Client
 
         public CamoShaderProvider(string pluginDir, ManualLogSource logger)
         {
+            _pluginDir = pluginDir;
             _bundlePath = Path.Combine(pluginDir, BundleRelativePath);
             _logger = logger;
         }
@@ -48,19 +53,7 @@ namespace MasteryCamo.Client
                     return;
                 }
 
-                UberShader = _bundle.LoadAsset<Shader>(ShaderAssetPath);
-                if (UberShader == null)
-                {
-                    foreach (Shader candidate in _bundle.LoadAllAssets<Shader>())
-                    {
-                        if (candidate != null && string.Equals(candidate.name, ShaderName, StringComparison.Ordinal))
-                        {
-                            UberShader = candidate;
-                            break;
-                        }
-                    }
-                }
-
+                UberShader = FindShaderInBundle(_bundle, ShaderAssetPath, ShaderName);
                 NebulaNoiseTex = LoadTextureFallback(NebulaAssetPath, "mc_nebula_noise");
                 VeinVoronoiTex = LoadTextureFallback(VeinAssetPath, "mc_veins_voronoi");
 
@@ -81,17 +74,149 @@ namespace MasteryCamo.Client
             }
         }
 
+        public Shader ResolveShader(CamoPreset preset)
+        {
+            CustomShaderConfig cfg = preset?.CustomShader;
+            if (cfg == null || string.IsNullOrWhiteSpace(cfg.ShaderName))
+                return UberShader;
+
+            string targetName = cfg.ShaderName.Trim();
+            if (string.IsNullOrWhiteSpace(cfg.BundlePath))
+            {
+                string coreKey = "core|" + targetName;
+                if (_extraShaders.TryGetValue(coreKey, out Shader cachedCore))
+                    return cachedCore ?? UberShader;
+
+                Shader coreShader = FindShaderInBundle(_bundle, null, targetName);
+                if (coreShader != null && coreShader.isSupported)
+                {
+                    _extraShaders[coreKey] = coreShader;
+                    return coreShader;
+                }
+
+                _extraShaders[coreKey] = null;
+                _logger.LogWarning($"Custom shader '{targetName}' not found/supported in core bundle for preset '{preset.Id}'. Falling back to UberShader.");
+                return UberShader;
+            }
+
+            string fullBundlePath = ResolveBundlePath(cfg.BundlePath, preset.BaseDir);
+            if (string.IsNullOrEmpty(fullBundlePath) || !File.Exists(fullBundlePath))
+            {
+                _logger.LogWarning($"Custom shader bundle '{cfg.BundlePath}' not found for preset '{preset.Id}'. Falling back to UberShader.");
+                return UberShader;
+            }
+
+            string cacheKey = fullBundlePath + "|" + targetName;
+            if (_extraShaders.TryGetValue(cacheKey, out Shader cachedExtra))
+                return cachedExtra ?? UberShader;
+
+            AssetBundle targetBundle = GetOrLoadExtraBundle(fullBundlePath);
+            if (targetBundle == null)
+            {
+                _extraShaders[cacheKey] = null;
+                return UberShader;
+            }
+
+            Shader found = FindShaderInBundle(targetBundle, null, targetName);
+            if (found != null && found.isSupported)
+            {
+                _extraShaders[cacheKey] = found;
+                _logger.LogInfo($"Loaded custom shader '{found.name}' from '{fullBundlePath}' for preset '{preset.Id}'.");
+                return found;
+            }
+
+            _extraShaders[cacheKey] = null;
+            _logger.LogWarning($"Custom shader '{targetName}' not found/supported in '{fullBundlePath}' for preset '{preset.Id}'. Falling back to UberShader.");
+            return UberShader;
+        }
+
         public void Dispose()
         {
             UberShader = null;
             NebulaNoiseTex = null;
             VeinVoronoiTex = null;
+            _extraShaders.Clear();
+
+            foreach (AssetBundle extra in _extraBundles.Values)
+            {
+                if (extra != null)
+                    extra.Unload(true);
+            }
+            _extraBundles.Clear();
 
             if (_bundle != null)
             {
                 _bundle.Unload(true);
                 _bundle = null;
             }
+        }
+
+        private string ResolveBundlePath(string rawPath, string baseDir)
+        {
+            string clean = rawPath.Trim();
+            if (Path.IsPathRooted(clean))
+                return Path.GetFullPath(clean);
+
+            if (!string.IsNullOrWhiteSpace(baseDir))
+            {
+                string addonCandidate = Path.GetFullPath(Path.Combine(baseDir, clean));
+                if (File.Exists(addonCandidate))
+                    return addonCandidate;
+            }
+
+            return Path.GetFullPath(Path.Combine(_pluginDir, clean));
+        }
+
+        private AssetBundle GetOrLoadExtraBundle(string fullPath)
+        {
+            if (_extraBundles.TryGetValue(fullPath, out AssetBundle existing))
+                return existing;
+
+            try
+            {
+                AssetBundle loaded = AssetBundle.LoadFromMemory(File.ReadAllBytes(fullPath));
+                _extraBundles[fullPath] = loaded;
+                if (loaded == null)
+                    _logger.LogWarning($"AssetBundle.LoadFromMemory returned null for custom bundle '{fullPath}'.");
+                return loaded;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning($"Failed to load custom shader bundle '{fullPath}': {ex.Message}");
+                _extraBundles[fullPath] = null;
+                return null;
+            }
+        }
+
+        private static Shader FindShaderInBundle(AssetBundle bundle, string preferredAssetPath, string shaderName)
+        {
+            if (bundle == null)
+                return null;
+
+            if (!string.IsNullOrEmpty(preferredAssetPath))
+            {
+                Shader direct = bundle.LoadAsset<Shader>(preferredAssetPath);
+                if (direct != null)
+                    return direct;
+            }
+
+            Shader byName = bundle.LoadAsset<Shader>(shaderName);
+            if (byName != null)
+                return byName;
+
+            foreach (Shader candidate in bundle.LoadAllAssets<Shader>())
+            {
+                if (candidate != null && string.Equals(candidate.name, shaderName, StringComparison.Ordinal))
+                    return candidate;
+            }
+
+            foreach (Shader candidate in bundle.LoadAllAssets<Shader>())
+            {
+                if (candidate != null && candidate.name.IndexOf(shaderName, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return candidate;
+            }
+
+            return null;
         }
 
         private Texture2D LoadTextureFallback(string assetPath, string nameToken)

@@ -71,16 +71,26 @@ namespace MasteryCamo.Editor
                 string outputDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Assets", "Bundles"));
                 Directory.CreateDirectory(outputDir);
 
+                var assetList = new System.Collections.Generic.List<string>();
+                string shadersDir = Path.GetFullPath(Path.Combine(Application.dataPath, "MasteryCamo", "Shaders"));
+                foreach (string shaderFile in Directory.GetFiles(shadersDir, "*.shader", SearchOption.TopDirectoryOnly))
+                {
+                    string relPath = "Assets/MasteryCamo/Shaders/" + Path.GetFileName(shaderFile);
+                    Shader s = AssetDatabase.LoadAssetAtPath<Shader>(relPath);
+                    if (s == null)
+                        throw new InvalidOperationException($"Could not load shader at '{relPath}'.");
+                    if (ShaderUtil.ShaderHasError(s))
+                        throw new InvalidOperationException($"Shader '{s.name}' ({relPath}) has compilation errors. Check Editor/Console log.");
+                    assetList.Add(relPath);
+                }
+                assetList.Add(MaterialAssetPath);
+                assetList.Add(NebulaTexAssetPath);
+                assetList.Add(VeinTexAssetPath);
+
                 var build = new AssetBundleBuild
                 {
                     assetBundleName = BundleName,
-                    assetNames = new[]
-                    {
-                        ShaderAssetPath,
-                        MaterialAssetPath,
-                        NebulaTexAssetPath,
-                        VeinTexAssetPath
-                    }
+                    assetNames = assetList.ToArray()
                 };
 
                 AssetBundleManifest manifest = BuildPipeline.BuildAssetBundles(
@@ -96,7 +106,7 @@ namespace MasteryCamo.Editor
                 if (!File.Exists(bundlePath) || new FileInfo(bundlePath).Length < 1024)
                     throw new InvalidOperationException($"Expected bundle '{bundlePath}' is missing or empty.");
 
-                Debug.Log($"[MasteryCamo] Built '{bundlePath}' ({new FileInfo(bundlePath).Length} bytes).");
+                Debug.Log($"[MasteryCamo] Built '{bundlePath}' ({new FileInfo(bundlePath).Length} bytes, {assetList.Count} assets).");
                 if (interactive)
                     EditorUtility.DisplayDialog("MasteryCamo", $"Built shader bundle:\n{bundlePath}", "OK");
             }
@@ -108,6 +118,71 @@ namespace MasteryCamo.Editor
                 else
                     throw;
             }
+        }
+
+        [MenuItem("Tools/MasteryCamo/Build Addon Bundles")]
+        public static void BuildAddonBundlesInteractive() => BuildAddonBundlesInternal(interactive: true);
+
+        public static void BuildAddonBundlesBatch() => BuildAddonBundlesInternal(interactive: false);
+
+        private static void BuildAddonBundlesInternal(bool interactive)
+        {
+            string addonsRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "MasteryCamo", "Addons"));
+            if (!Directory.Exists(addonsRoot))
+            {
+                Debug.Log("[MasteryCamo] No Assets/MasteryCamo/Addons directory found; nothing to build.");
+                return;
+            }
+
+            string outputDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "Assets", "Bundles", "addons"));
+            Directory.CreateDirectory(outputDir);
+            var builds = new System.Collections.Generic.List<AssetBundleBuild>();
+
+            foreach (string addonDir in Directory.GetDirectories(addonsRoot))
+            {
+                string addonName = Path.GetFileName(addonDir);
+                var assets = new System.Collections.Generic.List<string>();
+                foreach (string file in Directory.GetFiles(addonDir, "*.*", SearchOption.AllDirectories))
+                {
+                    string ext = Path.GetExtension(file);
+                    if (ext.Equals(".meta", StringComparison.OrdinalIgnoreCase) || ext.Equals(".cginc", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    string rel = "Assets" + file.Substring(Application.dataPath.Length).Replace('\\', '/');
+                    if (ext.Equals(".shader", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Shader s = AssetDatabase.LoadAssetAtPath<Shader>(rel);
+                        if (s != null && ShaderUtil.ShaderHasError(s))
+                            throw new InvalidOperationException($"Addon shader '{s.name}' ({rel}) has compilation errors.");
+                    }
+                    assets.Add(rel);
+                }
+
+                if (assets.Count == 0)
+                    continue;
+
+                builds.Add(new AssetBundleBuild
+                {
+                    assetBundleName = addonName.ToLowerInvariant() + ".bundle",
+                    assetNames = assets.ToArray()
+                });
+            }
+
+            if (builds.Count == 0)
+                return;
+
+            AssetBundleManifest manifest = BuildPipeline.BuildAssetBundles(
+                outputDir,
+                builds.ToArray(),
+                BuildAssetBundleOptions.ChunkBasedCompression,
+                BuildTarget.StandaloneWindows64);
+
+            if (manifest == null)
+                throw new InvalidOperationException("Addon BuildAssetBundles returned null manifest.");
+
+            Debug.Log($"[MasteryCamo] Built {builds.Count} addon bundle(s) into '{outputDir}'.");
+            if (interactive)
+                EditorUtility.DisplayDialog("MasteryCamo", $"Built {builds.Count} addon bundle(s).", "OK");
         }
 
         private static bool GenerateSeamlessTextures()

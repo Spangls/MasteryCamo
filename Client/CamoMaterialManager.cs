@@ -1399,7 +1399,7 @@ namespace MasteryCamo.Client
                     }
 
                     inst = new Material(src) { name = src.name + "_MasteryCamo" };
-                    ApplyFallbackLayerProperties(inst, cfg, textureScale);
+                    ApplyFallbackLayerProperties(inst, cfg, textureScale, preset?.BaseDir);
                 }
                 else
                 {
@@ -1449,7 +1449,8 @@ namespace MasteryCamo.Client
             bool isPreview,
             float previewLift = 0f)
         {
-            var mat = new Material(_shaderProvider.UberShader) { name = src.name + "_MasteryUber" };
+            Shader targetShader = _shaderProvider.ResolveShader(preset) ?? _shaderProvider.UberShader;
+            var mat = new Material(targetShader) { name = src.name + "_MasteryUber" };
 
             Texture origMain = src.HasProperty(MainTexId) ? src.GetTexture(MainTexId) : null;
             mat.SetTexture(MainTexId, origMain != null ? origMain : GetWhiteFallbackTexture());
@@ -1498,17 +1499,17 @@ namespace MasteryCamo.Client
             if (preset != null)
             {
                 BindUberLayer(
-                    mat, preset.Layer1,
+                    mat, preset.Layer1, preset.BaseDir,
                     Layer1ColorId, Layer1TexId, Layer1UseTexId, Layer1TexStrengthId, Layer1TilingId,
                     Layer1MetallicId, Layer1SmoothnessId, Layer1EmissionId, Layer1EmissionIntensityId);
 
                 BindUberLayer(
-                    mat, preset.Layer2 ?? preset.Layer1,
+                    mat, preset.Layer2 ?? preset.Layer1, preset.BaseDir,
                     Layer2ColorId, Layer2TexId, Layer2UseTexId, Layer2TexStrengthId, Layer2TilingId,
                     Layer2MetallicId, Layer2SmoothnessId, Layer2EmissionId, Layer2EmissionIntensityId);
 
                 BindUberLayer(
-                    mat, preset.Layer3 ?? preset.Layer2 ?? preset.Layer1,
+                    mat, preset.Layer3 ?? preset.Layer2 ?? preset.Layer1, preset.BaseDir,
                     Layer3ColorId, Layer3TexId, Layer3UseTexId, Layer3TexStrengthId, Layer3TilingId,
                     Layer3MetallicId, Layer3SmoothnessId, Layer3EmissionId, Layer3EmissionIntensityId);
 
@@ -1601,8 +1602,64 @@ namespace MasteryCamo.Client
                 mat.SetFloat(MasteryModeId, 0f);
             }
 
+            BindCustomShaderProperties(mat, preset);
             BindStickers(mat, assignment);
             return mat;
+        }
+
+        private void BindCustomShaderProperties(Material mat, CamoPreset preset)
+        {
+            CustomShaderConfig cfg = preset?.CustomShader;
+            if (cfg == null)
+                return;
+
+            if (cfg.Floats != null)
+            {
+                foreach (var kv in cfg.Floats)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key) && mat.HasProperty(kv.Key))
+                        mat.SetFloat(kv.Key, kv.Value);
+                }
+            }
+
+            if (cfg.Colors != null)
+            {
+                foreach (var kv in cfg.Colors)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key) && mat.HasProperty(kv.Key))
+                        mat.SetColor(kv.Key, ParseColor(kv.Value, Color.white));
+                }
+            }
+
+            if (cfg.Vectors != null)
+            {
+                foreach (var kv in cfg.Vectors)
+                {
+                    if (string.IsNullOrWhiteSpace(kv.Key) || kv.Value == null || !mat.HasProperty(kv.Key))
+                        continue;
+
+                    float[] a = kv.Value;
+                    var v = new Vector4(
+                        a.Length > 0 ? a[0] : 0f,
+                        a.Length > 1 ? a[1] : 0f,
+                        a.Length > 2 ? a[2] : 0f,
+                        a.Length > 3 ? a[3] : 0f);
+                    mat.SetVector(kv.Key, v);
+                }
+            }
+
+            if (cfg.Textures != null)
+            {
+                foreach (var kv in cfg.Textures)
+                {
+                    if (string.IsNullOrWhiteSpace(kv.Key) || string.IsNullOrWhiteSpace(kv.Value) || !mat.HasProperty(kv.Key))
+                        continue;
+
+                    Texture2D tex = GetOrLoadLayerTexture(kv.Value, preset.BaseDir);
+                    if (tex != null)
+                        mat.SetTexture(kv.Key, tex);
+                }
+            }
         }
 
         private void BindStickers(Material mat, WeaponCamoAssignment assignment)
@@ -1642,6 +1699,7 @@ namespace MasteryCamo.Client
         private void BindUberLayer(
             Material mat,
             CamoLayerConfig cfg,
+            string baseDir,
             int colorId,
             int texId,
             int useTexId,
@@ -1662,7 +1720,7 @@ namespace MasteryCamo.Client
             mat.SetFloat(emissionIntId, Mathf.Clamp(cfg.EmissionIntensity, 0f, 4f));
             mat.SetFloat(texStrengthId, Mathf.Clamp01(cfg.TextureStrength));
 
-            Texture2D layerTex = GetOrLoadLayerTexture(cfg.TexturePath);
+            Texture2D layerTex = GetOrLoadLayerTexture(cfg.TexturePath, baseDir);
             if (layerTex != null)
             {
                 float tiling = cfg.Tiling > 0.01f ? cfg.Tiling : 1f;
@@ -1681,7 +1739,7 @@ namespace MasteryCamo.Client
             }
         }
 
-        private void ApplyFallbackLayerProperties(Material mat, CamoLayerConfig cfg, float textureScale)
+        private void ApplyFallbackLayerProperties(Material mat, CamoLayerConfig cfg, float textureScale, string baseDir = null)
         {
             Color baseColor = ParseColor(cfg.ColorHex, Color.white);
             if (mat.HasProperty(ColorId))
@@ -1691,7 +1749,7 @@ namespace MasteryCamo.Client
                 mat.SetColor(ColorId, baseColor);
             }
 
-            Texture2D layerTex = GetOrLoadLayerTexture(cfg.TexturePath);
+            Texture2D layerTex = GetOrLoadLayerTexture(cfg.TexturePath, baseDir);
             if (mat.HasProperty(MainTexId))
             {
                 if (layerTex != null)
@@ -1798,12 +1856,25 @@ namespace MasteryCamo.Client
             return _whiteFallbackTex;
         }
 
-        private Texture2D GetOrLoadLayerTexture(string rawPath)
+        private Texture2D GetOrLoadLayerTexture(string rawPath, string baseDir = null)
         {
             if (string.IsNullOrWhiteSpace(rawPath))
                 return null;
 
-            string fullPath = Path.IsPathRooted(rawPath) ? rawPath : Path.Combine(_pluginDir, rawPath);
+            string fullPath;
+            if (Path.IsPathRooted(rawPath))
+            {
+                fullPath = rawPath;
+            }
+            else if (!string.IsNullOrWhiteSpace(baseDir))
+            {
+                string addonCandidate = Path.Combine(baseDir, rawPath);
+                fullPath = File.Exists(addonCandidate) ? addonCandidate : Path.Combine(_pluginDir, rawPath);
+            }
+            else
+            {
+                fullPath = Path.Combine(_pluginDir, rawPath);
+            }
             if (_layerTextures.TryGetValue(fullPath, out Texture2D cached))
                 return cached;
 

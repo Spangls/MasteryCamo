@@ -1,4 +1,4 @@
-# MasteryCamo (`v1.0.0`)
+# MasteryCamo (`v1.1.0`)
 
 ![MasteryCamo](https://raw.githubusercontent.com/Spangls/MasteryCamo/main/docs/media/cover.png)
 
@@ -52,7 +52,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Installation (SPT `~4.1.6`)
 
-1. Download `MasteryCamo-1.0.0.7z` from the release link.
+1. Download `MasteryCamo-1.1.0.7z` from the release link.
 2. Extract with **7-Zip** directly into your SPT root folder (where `EscapeFromTarkov.exe` is located) so it merges:
    - `BepInEx/plugins/MasteryCamo/`
    - `SPT_Runtime/user/mods/MasteryCamo/`

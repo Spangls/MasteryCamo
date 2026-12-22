@@ -181,6 +181,16 @@ namespace MasteryCamo.Client
         public float L2EmberStrength { get; set; }
     }
 
+    public sealed class CustomShaderConfig
+    {
+        public string BundlePath { get; set; } = string.Empty;
+        public string ShaderName { get; set; } = string.Empty;
+        public Dictionary<string, float> Floats { get; set; } = new Dictionary<string, float>();
+        public Dictionary<string, string> Colors { get; set; } = new Dictionary<string, string>();
+        public Dictionary<string, float[]> Vectors { get; set; } = new Dictionary<string, float[]>();
+        public Dictionary<string, string> Textures { get; set; } = new Dictionary<string, string>();
+    }
+
     public sealed class CamoPreset
     {
         public int PresetSchemaVersion { get; set; }
@@ -195,6 +205,8 @@ namespace MasteryCamo.Client
         public string PreviewAccentHex { get; set; } = "#888888";
         public string ThumbnailPath { get; set; } = string.Empty;
         public string SourcePack { get; set; } = string.Empty;
+        [JsonIgnore]
+        public string BaseDir { get; set; } = string.Empty;
         public float OriginalDetailStrength { get; set; } = 0.55f;
         public float OriginalGlossStrength { get; set; } = 0.65f;
         public float StudioReflection { get; set; }
@@ -207,6 +219,7 @@ namespace MasteryCamo.Client
         public CamoLayerConfig Layer2 { get; set; } = new CamoLayerConfig();
         public CamoLayerConfig Layer3 { get; set; } = new CamoLayerConfig();
         public MasteryEffectConfig Mastery { get; set; }
+        public CustomShaderConfig CustomShader { get; set; }
         public UnlockRequirement UnlockRequirement { get; set; }
     }
 

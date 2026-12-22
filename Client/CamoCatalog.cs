@@ -14,6 +14,7 @@ namespace MasteryCamo.Client
         private readonly string _camosDir;
         private readonly string _overridesDir;
         private readonly string _backupsDir;
+        private readonly string _addonsDir;
         private readonly string _thumbCacheDir;
         private readonly ManualLogSource _logger;
         private readonly List<CamoPreset> _presets = new List<CamoPreset>();
@@ -34,6 +35,7 @@ namespace MasteryCamo.Client
             _camosDir = Path.Combine(pluginDir, "camos");
             _overridesDir = Path.Combine(_camosDir, "overrides");
             _backupsDir = Path.Combine(_camosDir, "backups");
+            _addonsDir = Path.Combine(pluginDir, "addons");
             _thumbCacheDir = Path.Combine(pluginDir, "cache", "thumbs", "camos");
             _logger = logger;
         }
@@ -101,6 +103,8 @@ namespace MasteryCamo.Client
                     }
                 }
 
+                LoadAddonPresetsFromDisk();
+
                 if (Directory.Exists(_overridesDir))
                 {
                     foreach (string file in Directory.GetFiles(_overridesDir, "*.json").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
@@ -120,6 +124,9 @@ namespace MasteryCamo.Client
                                     ov.Name = basePreset.Name;
                                 if (ov.Layer1 == null)
                                     ov.Layer1 = basePreset.Layer1;
+                                ov.BaseDir = basePreset.BaseDir;
+                                if (string.IsNullOrWhiteSpace(ov.SourcePack))
+                                    ov.SourcePack = basePreset.SourcePack;
                             }
 
                             if (string.IsNullOrWhiteSpace(ov.Name))
@@ -739,12 +746,59 @@ namespace MasteryCamo.Client
             }
         }
 
+        private void LoadAddonPresetsFromDisk()
+        {
+            if (!Directory.Exists(_addonsDir))
+                return;
+
+            string[] addonDirs = Directory.GetDirectories(_addonsDir);
+            Array.Sort(addonDirs, StringComparer.OrdinalIgnoreCase);
+
+            for (int a = 0; a < addonDirs.Length; a++)
+            {
+                string addonDir = addonDirs[a];
+                string addonName = Path.GetFileName(addonDir);
+                string addonCamosDir = Path.Combine(addonDir, "camos");
+                if (Directory.Exists(addonCamosDir))
+                {
+                    foreach (string file in Directory.GetFiles(addonCamosDir, "*.json").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            var preset = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(file));
+                            if (preset == null || string.IsNullOrWhiteSpace(preset.Id))
+                                continue;
+
+                            if (string.IsNullOrWhiteSpace(preset.Name))
+                                preset.Name = preset.Id;
+                            if (string.IsNullOrWhiteSpace(preset.SourcePack))
+                                preset.SourcePack = addonName;
+                            preset.BaseDir = addonDir;
+
+                            _byId[preset.Id] = preset;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning($"Failed to parse addon camo preset '{file}': {ex.Message}");
+                        }
+                    }
+                }
+
+                string addonTexDir = Path.Combine(addonDir, "textures", "camos");
+                if (Directory.Exists(addonTexDir))
+                    LoadTexturePresetsFromDirectory(addonTexDir, addonDir, addonName);
+            }
+        }
+
         private void LoadTexturePresetsFromDisk()
         {
             string localCamosDir = Path.Combine(_pluginDir, "textures", "camos");
-            if (!Directory.Exists(localCamosDir))
-                return;
+            if (Directory.Exists(localCamosDir))
+                LoadTexturePresetsFromDirectory(localCamosDir, _pluginDir, string.Empty);
+        }
 
+        private void LoadTexturePresetsFromDirectory(string camosTexDir, string assetBaseDir, string defaultPackName)
+        {
             var existingTexturePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (CamoPreset existing in _byId.Values)
             {
@@ -762,7 +816,7 @@ namespace MasteryCamo.Client
                     existingTexturePaths.Add(pt);
             }
 
-            string[] images = Directory.GetFiles(localCamosDir, "*.*", SearchOption.AllDirectories)
+            string[] images = Directory.GetFiles(camosTexDir, "*.*", SearchOption.AllDirectories)
                 .Where(p => p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
                             p.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
                             p.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase))
@@ -771,8 +825,8 @@ namespace MasteryCamo.Client
 
             foreach (string file in images)
             {
-                string relUnderTextures = MakeRelativeNormalized(_pluginDir, file).Replace('\\', '/');
-                if (existingTexturePaths.Contains(relUnderTextures))
+                string relUnderBase = MakeRelativeNormalized(assetBaseDir, file).Replace('\\', '/');
+                if (existingTexturePaths.Contains(relUnderBase))
                     continue;
 
                 string baseName = Path.GetFileNameWithoutExtension(file);
@@ -780,7 +834,7 @@ namespace MasteryCamo.Client
                 string parentDirName = Path.GetFileName(Path.GetDirectoryName(file) ?? string.Empty);
                 string folderName = (string.Equals(parentDirName, "camos", StringComparison.OrdinalIgnoreCase) ||
                                      string.Equals(parentDirName, "pack", StringComparison.OrdinalIgnoreCase))
-                    ? string.Empty
+                    ? defaultPackName
                     : parentDirName;
 
                 string id = SanitizeId(baseName);
@@ -804,16 +858,17 @@ namespace MasteryCamo.Client
                     Name = FormatDisplayName(baseName),
                     Category = category,
                     SourcePack = folderName,
+                    BaseDir = string.Equals(assetBaseDir, _pluginDir, StringComparison.OrdinalIgnoreCase) ? string.Empty : assetBaseDir,
                     Description = $"Texture camo ({descPack}).",
                     PreviewColorHex = "#3B4A42",
                     PreviewAccentHex = "#90A498",
-                    ThumbnailPath = relUnderTextures,
+                    ThumbnailPath = relUnderBase,
                     OriginalDetailStrength = 0.60f,
                     OriginalGlossStrength = 0.70f,
                     ProjectionMode = 0,
                     TriplanarScale = 4.0f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = relUnderTextures, Metallic = 0.15f, Smoothness = 0.42f, Tiling = 1.0f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#D2D5DC", TexturePath = relUnderTextures, Metallic = 0.25f, Smoothness = 0.38f, Tiling = 1.0f },
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = relUnderBase, Metallic = 0.15f, Smoothness = 0.42f, Tiling = 1.0f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#D2D5DC", TexturePath = relUnderBase, Metallic = 0.25f, Smoothness = 0.38f, Tiling = 1.0f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#52565E", Metallic = 0.55f, Smoothness = 0.48f }
                 };
             }
@@ -861,10 +916,29 @@ namespace MasteryCamo.Client
 
         private string ResolvePresetTexturePath(CamoPreset preset)
         {
-            string texPath = ResolvePath(preset.ThumbnailPath);
+            string texPath = ResolveAssetPath(preset.ThumbnailPath, preset.BaseDir);
             if (string.IsNullOrEmpty(texPath))
-                texPath = ResolvePath(preset.Layer1?.TexturePath);
+                texPath = ResolveAssetPath(preset.Layer1?.TexturePath, preset.BaseDir);
             return texPath;
+        }
+
+        public string ResolveAssetPath(string rawPath, string baseDir = null)
+        {
+            if (string.IsNullOrWhiteSpace(rawPath))
+                return null;
+
+            string clean = rawPath.Trim();
+            if (Path.IsPathRooted(clean))
+                return clean;
+
+            if (!string.IsNullOrWhiteSpace(baseDir))
+            {
+                string addonCandidate = Path.Combine(baseDir, clean);
+                if (File.Exists(addonCandidate))
+                    return addonCandidate;
+            }
+
+            return Path.Combine(_pluginDir, clean);
         }
 
         private static string FormatDisplayName(string rawName)
@@ -931,7 +1005,7 @@ namespace MasteryCamo.Client
             if (preset == null || string.IsNullOrWhiteSpace(preset.Id))
                 return string.Empty;
 
-            string targetDir = _builtInPresetIds.Contains(preset.Id) ? _overridesDir : _camosDir;
+            string targetDir = (_builtInPresetIds.Contains(preset.Id) || !string.IsNullOrWhiteSpace(preset.BaseDir)) ? _overridesDir : _camosDir;
             Directory.CreateDirectory(targetDir);
             preset.PresetSchemaVersion = Math.Max(preset.PresetSchemaVersion, CurrentPresetSchemaVersion);
             string path = Path.Combine(targetDir, preset.Id + ".json");
@@ -973,8 +1047,11 @@ namespace MasteryCamo.Client
             if (string.IsNullOrWhiteSpace(presetId))
                 return false;
 
+            string prevBaseDir = _byId.TryGetValue(presetId, out CamoPreset prevPreset) ? prevPreset.BaseDir : string.Empty;
             string overridePath = Path.Combine(_overridesDir, presetId + ".json");
             string path = File.Exists(overridePath) ? overridePath : Path.Combine(_camosDir, presetId + ".json");
+            if (!File.Exists(path) && !string.IsNullOrWhiteSpace(prevBaseDir))
+                path = Path.Combine(prevBaseDir, "camos", presetId + ".json");
             if (!File.Exists(path))
                 return false;
 
@@ -986,6 +1063,7 @@ namespace MasteryCamo.Client
 
                 if (string.IsNullOrWhiteSpace(parsed.Name))
                     parsed.Name = parsed.Id;
+                parsed.BaseDir = prevBaseDir;
 
                 _byId[parsed.Id] = parsed;
                 for (int i = 0; i < _presets.Count; i++)

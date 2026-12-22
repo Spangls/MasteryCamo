@@ -21,6 +21,7 @@ namespace MasteryCamo.Client
         private const string FieldNebulaColorB = "nebula_color_b";
         private const string FieldNebulaColorC = "nebula_color_c";
         private const string FieldL2EmberColor = "l2_ember_color";
+        private const string FieldCustomColorPrefix = "custom_color:";
 
         private readonly CamoCatalog _catalog;
         private readonly CamoMaterialManager _materials;
@@ -617,6 +618,8 @@ namespace MasteryCamo.Client
                 }
             }
 
+            DrawCustomShaderControls(preset, captureHover, ref hoveredTooltip, ref dirty);
+
             GUILayout.EndScrollView();
             Rect scrollRect = GUILayoutUtility.GetLastRect();
             if (Event.current.type == EventType.Repaint)
@@ -1184,6 +1187,11 @@ namespace MasteryCamo.Client
             {
                 preset.Mastery.L2EmberColorHex = changedHex;
             }
+            else if (key.StartsWith(FieldCustomColorPrefix, StringComparison.Ordinal) && preset.CustomShader?.Colors != null)
+            {
+                string propName = key.Substring(FieldCustomColorPrefix.Length);
+                preset.CustomShader.Colors[propName] = changedHex;
+            }
             else
             {
                 return;
@@ -1191,6 +1199,60 @@ namespace MasteryCamo.Client
 
             _session.MarkIconDirty();
             _materials.RefreshActivePreview();
+        }
+
+        private void DrawCustomShaderControls(
+            CamoPreset preset,
+            bool captureHover,
+            ref string hoveredTooltip,
+            ref bool dirty)
+        {
+            CustomShaderConfig cfg = preset?.CustomShader;
+            if (cfg == null || string.IsNullOrWhiteSpace(cfg.ShaderName))
+                return;
+
+            GUILayout.Space(8f);
+            string header = string.IsNullOrWhiteSpace(cfg.BundlePath)
+                ? cfg.ShaderName
+                : $"{cfg.ShaderName} ({System.IO.Path.GetFileName(cfg.BundlePath)})";
+            GUILayout.Label(UiLocale.F("Shader: {0}", "Шейдер: {0}", header));
+
+            if (cfg.Floats != null && cfg.Floats.Count > 0)
+            {
+                var keys = new List<string>(cfg.Floats.Keys);
+                keys.Sort(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < keys.Count; i++)
+                {
+                    string k = keys[i];
+                    float val = cfg.Floats[k];
+                    float min = val < 0f ? -5f : 0f;
+                    float max = val < 0f ? 5f : (val <= 1f ? 2f : (val <= 5f ? 10f : Mathf.Max(20f, val * 2f)));
+                    float step = max <= 2f ? 0.02f : (max <= 10f ? 0.05f : 0.1f);
+                    string shortLabel = k.TrimStart('_');
+                    if (DrawFloatSlider(shortLabel, ref val, min, max, step, k, captureHover, ref hoveredTooltip))
+                    {
+                        cfg.Floats[k] = val;
+                        dirty = true;
+                    }
+                }
+            }
+
+            if (cfg.Colors != null && cfg.Colors.Count > 0)
+            {
+                var keys = new List<string>(cfg.Colors.Keys);
+                keys.Sort(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < keys.Count; i++)
+                {
+                    string k = keys[i];
+                    string hex = cfg.Colors[k] ?? "#FFFFFF";
+                    string shortLabel = k.TrimStart('_');
+                    if (DrawColorRow(FieldCustomColorPrefix + k, shortLabel + ":", k, ref hex))
+                    {
+                        cfg.Colors[k] = hex;
+                        dirty = true;
+                    }
+                }
+            }
         }
 
         private bool DrawColorRow(string fieldKey, string label, string popupTitle, ref string hex)

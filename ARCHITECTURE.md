@@ -2,7 +2,7 @@
 
 ## 1. Overview & Scope
 
-`MasteryCamo` (`v1.0.0`) is a client + server mod for **SPT 4.x** (`~4.1.6`, EFT `0.16.9`) providing multi-layer weapon camouflage finishes, animated shader Mastery camos, killstreak reactivity, projected stickers, selective per-module layer rules, tiered bot spawns, and native EFT Mastery achievements without mutating vanilla `.bundle` files or item `upd` schemas.
+`MasteryCamo` (`v1.1.0`) is a client + server mod for **SPT 4.x** (`~4.1.6`, EFT `0.16.9`) providing multi-layer weapon camouflage finishes, animated shader Mastery camos, killstreak reactivity, projected stickers, selective per-module layer rules, tiered bot spawns, and native EFT Mastery achievements without mutating vanilla `.bundle` files or item `upd` schemas.
 
 ## 2. Data Model, Persistence & Insurance
 

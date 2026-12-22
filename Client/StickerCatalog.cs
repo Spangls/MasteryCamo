@@ -21,6 +21,7 @@ namespace MasteryCamo.Client
 
     public sealed class StickerCatalog : IDisposable
     {
+        private readonly string _addonsDir;
         private readonly string _stickersDir;
         private readonly string _customStickersDir;
         private readonly string _thumbCacheDir;
@@ -36,6 +37,7 @@ namespace MasteryCamo.Client
 
         public StickerCatalog(string pluginDir, ManualLogSource logger)
         {
+            _addonsDir = Path.Combine(pluginDir, "addons");
             _stickersDir = Path.Combine(pluginDir, "textures", "stickers");
             _customStickersDir = Path.Combine(_stickersDir, "custom");
             _thumbCacheDir = Path.Combine(pluginDir, "cache", "thumbs", "stickers");
@@ -104,6 +106,63 @@ namespace MasteryCamo.Client
                 catch (Exception ex)
                 {
                     _logger.LogWarning($"Failed to load sticker '{file}': {ex.Message}");
+                }
+            }
+
+            if (Directory.Exists(_addonsDir))
+            {
+                string[] addonDirs = Directory.GetDirectories(_addonsDir);
+                Array.Sort(addonDirs, StringComparer.OrdinalIgnoreCase);
+                for (int a = 0; a < addonDirs.Length; a++)
+                {
+                    string addonName = Path.GetFileName(addonDirs[a]);
+                    string addonStickersDir = Path.Combine(addonDirs[a], "stickers");
+                    if (!Directory.Exists(addonStickersDir))
+                        continue;
+
+                    string[] addonFiles = Directory.GetFiles(addonStickersDir, "*.*", SearchOption.AllDirectories);
+                    Array.Sort(addonFiles, StringComparer.OrdinalIgnoreCase);
+                    foreach (string file in addonFiles)
+                    {
+                        string ext = Path.GetExtension(file);
+                        if (!string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(ext, ".jpg", StringComparison.OrdinalIgnoreCase) &&
+                            !string.Equals(ext, ".jpeg", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        try
+                        {
+                            string rel = MakeRelativeNormalized(addonStickersDir, file);
+                            string id = "addon/" + addonName + "/" + (Path.ChangeExtension(rel, null)?.Replace('\\', '/') ?? Path.GetFileNameWithoutExtension(file));
+                            if (_byId.ContainsKey(id))
+                                continue;
+
+                            string cachePath = Path.Combine(_thumbCacheDir, ThumbnailCache.MakeSafeCacheFileName(id, file));
+                            Texture2D thumb = ThumbnailCache.LoadOrCreateThumbnail(file, cachePath, centerCropSquare: false, _logger);
+                            if (thumb == null)
+                                continue;
+
+                            validCacheFiles.Add(Path.GetFullPath(cachePath));
+                            float aspect = thumb.height > 0 ? Mathf.Clamp((float)thumb.width / thumb.height, 0.2f, 5.0f) : 1.0f;
+                            var info = new StickerInfo
+                            {
+                                Id = id,
+                                DisplayName = PrettifyName(Path.GetFileNameWithoutExtension(file)),
+                                FullPath = file,
+                                Thumbnail = thumb,
+                                FullTexture = null,
+                                AspectRatio = aspect,
+                                IsCustom = true,
+                                UnlockRequirement = null
+                            };
+                            _stickers.Add(info);
+                            _byId[id] = info;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning($"Failed to load addon sticker '{file}': {ex.Message}");
+                        }
+                    }
                 }
             }
 
@@ -245,6 +304,40 @@ namespace MasteryCamo.Client
                       .Append('|')
                       .Append(fi.LastWriteTimeUtc.Ticks)
                       .Append('\n');
+                }
+
+                if (Directory.Exists(_addonsDir))
+                {
+                    string[] addonDirs = Directory.GetDirectories(_addonsDir);
+                    Array.Sort(addonDirs, StringComparer.OrdinalIgnoreCase);
+                    for (int a = 0; a < addonDirs.Length; a++)
+                    {
+                        string addonName = Path.GetFileName(addonDirs[a]);
+                        string addonStickersDir = Path.Combine(addonDirs[a], "stickers");
+                        if (!Directory.Exists(addonStickersDir))
+                            continue;
+
+                        string[] addonFiles = Directory.GetFiles(addonStickersDir, "*.*", SearchOption.AllDirectories);
+                        Array.Sort(addonFiles, StringComparer.OrdinalIgnoreCase);
+                        for (int i = 0; i < addonFiles.Length; i++)
+                        {
+                            string file = addonFiles[i];
+                            string ext = Path.GetExtension(file);
+                            if (!string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(ext, ".jpg", StringComparison.OrdinalIgnoreCase) &&
+                                !string.Equals(ext, ".jpeg", StringComparison.OrdinalIgnoreCase))
+                                continue;
+
+                            var fi = new FileInfo(file);
+                            sb.Append(addonName).Append('/')
+                              .Append(MakeRelativeNormalized(addonStickersDir, file))
+                              .Append('|')
+                              .Append(fi.Length)
+                              .Append('|')
+                              .Append(fi.LastWriteTimeUtc.Ticks)
+                              .Append('\n');
+                        }
+                    }
                 }
                 return sb.ToString();
             }
