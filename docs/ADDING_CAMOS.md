@@ -212,7 +212,8 @@ Attach any custom shader in JSON with the optional `CustomShader` block (no C# c
 ```
 
 - Leave `BundlePath` empty (`""`) to load a shader from the core `bundles/masterycamo_shaders.bundle`.
-- The live **Editor** tab automatically generates sliders for `Floats` and HSV color pickers for `Colors`.
+- **Built-in `MasteryCamo/ScrollingTexture` (no Unity required):** Reference `"BundlePath": ""` and `"ShaderName": "MasteryCamo/ScrollingTexture"` to build animated scrolling wraps purely in JSON using `Layer1.TexturePath` and floats `_ScrollSpeedX`, `_ScrollSpeedY`, `_ScrollAngle`, `_SelfLitStrength`, `_SaturationBoost`, and `_BrightnessGain`. It uses native EFT Z-up weapon-space triplanar mapping so vertical faces (`±X`/`±Y`) stay upright and scroll continuously around corners.
+- The live **Editor** tab automatically generates sliders for `Floats` (with bidirectional ranges for `Scroll` and `Angle` keys) and HSV color pickers for `Colors`.
 - Custom `.bundle` files are loaded via `AssetBundle.LoadFromMemory` and hot-reload in-game with the **Reload** button.
 
 ### Building & Verifying
@@ -226,7 +227,7 @@ Attach any custom shader in JSON with the optional `CustomShader` block (no C# c
    ```powershell
    powershell -ExecutionPolicy Bypass -File build.ps1
    ```
-   Add `-Package` to clean `dist/` and produce `dist/MasteryCamo-1.0.0.7z`.
+   Add `-Package` to clean `dist/` and produce `dist/MasteryCamo-1.1.0.7z`.
    Always confirm `Tests/CheckClientHooks.ps1` passes (`CheckClientHooks OK`).
 
 ---

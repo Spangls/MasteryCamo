@@ -684,6 +684,9 @@ namespace MasteryCamo.Client
             return false;
         }
 
+        private static bool IsMasteryCamoShader(Material mat) =>
+            mat != null && mat.shader != null && mat.shader.name.StartsWith("MasteryCamo/", StringComparison.Ordinal);
+
         private void RefreshWeaponLengthAxis(GameObject weaponRootObj, Transform spaceTransform, RestPoseCache restCache)
         {
             if (weaponRootObj == null || spaceTransform == null)
@@ -704,7 +707,7 @@ namespace MasteryCamo.Client
                 for (int i = 0; i < backup.OwnedInstances.Count; i++)
                 {
                     Material mat = backup.OwnedInstances[i];
-                    if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                    if (IsMasteryCamoShader(mat))
                         mat.SetVector(WeaponLengthAxisId, axis);
                 }
             }
@@ -858,7 +861,7 @@ namespace MasteryCamo.Client
                     for (int i = 0; i < backup.OwnedInstances.Count; i++)
                     {
                         Material mat = backup.OwnedInstances[i];
-                        if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                        if (IsMasteryCamoShader(mat))
                         {
                             BindStickers(mat, assignment);
                             weaponUpdated++;
@@ -921,7 +924,7 @@ namespace MasteryCamo.Client
                     for (int i = 0; i < backup.OwnedInstances.Count; i++)
                     {
                         Material mat = backup.OwnedInstances[i];
-                        if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                        if (IsMasteryCamoShader(mat))
                         {
                             mat.SetFloat(GlobalTextureScaleId, textureScale);
                             mat.SetFloat(GlobalTextureRotationId, totalRot);
@@ -1123,7 +1126,7 @@ namespace MasteryCamo.Client
                     for (int i = 0; i < backup.OwnedInstances.Count; i++)
                     {
                         Material mat = backup.OwnedInstances[i];
-                        if (mat != null && mat.shader != null && string.Equals(mat.shader.name, "MasteryCamo/UberWeaponCamo", StringComparison.Ordinal))
+                        if (IsMasteryCamoShader(mat))
                             mat.SetFloat(propertyId, value);
                     }
                 }
@@ -1519,7 +1522,8 @@ namespace MasteryCamo.Client
                     mat.SetTexture(VeinTexId, _shaderProvider.VeinVoronoiTex);
 
                 MasteryEffectConfig mastery = preset.Mastery;
-                if (mastery != null && mastery.Mode > 0)
+                bool hasCustomShader = preset.CustomShader != null && !string.IsNullOrWhiteSpace(preset.CustomShader.ShaderName);
+                if (mastery != null && (mastery.Mode > 0 || hasCustomShader))
                 {
                     mat.SetFloat(MasteryModeId, mastery.Mode);
                     mat.SetVector(MasteryTargetMaskId, new Vector4(

@@ -445,7 +445,7 @@ namespace MasteryCamo.Client
 
     internal sealed class ShaderReplacerReplacePatch : ModulePatch
     {
-        private const string UberShaderName = "MasteryCamo/UberWeaponCamo";
+        private const string MasteryShaderPrefix = "MasteryCamo/";
         private const string FallbackIconShaderName = "p0/Reflective/Bumped Specular SMap_Icon";
 
         protected override MethodBase GetTargetMethod()
@@ -474,7 +474,7 @@ namespace MasteryCamo.Client
                 for (int j = 0; j < shared.Length; j++)
                 {
                     Material m = shared[j];
-                    if (m != null && m.shader != null && string.Equals(m.shader.name, UberShaderName, StringComparison.Ordinal))
+                    if (m != null && m.shader != null && m.shader.name.StartsWith(MasteryShaderPrefix, StringComparison.Ordinal))
                     {
                         hasUber = true;
                         break;
@@ -508,7 +508,7 @@ namespace MasteryCamo.Client
                         continue;
 
                     string shaderName = m.shader.name;
-                    if (string.Equals(shaderName, UberShaderName, StringComparison.Ordinal))
+                    if (shaderName.StartsWith(MasteryShaderPrefix, StringComparison.Ordinal))
                     {
                         rendererHasUber = true;
                         break;

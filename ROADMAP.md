@@ -20,7 +20,13 @@ Work is organized into self-contained steps and milestones.
 - **Dual-Panel Preview & Stickers:** 8 shader-projected weapon stickers with mirroring and rest-pose stability, `Parts` tab with 3D hover highlight/picking and `Shift+LMB` global template rules, EN/RU localization, and mode-aware live Preset Editor.
 - **v1.0.0 Polish:** Gated debug capture/dump buttons under `Debug -> EnablePresetEditor`, removed `StudioLight` / `PreviewLightingRig`, hid `Polyatomic` until reworked, switched `ThumbnailCache` to source-filename-hashed keys to eliminate stale icons, cleaned `dist/` packaging with `build.ps1 -Package` (flat `.7z` / `.zip` archive), downscaled `platinum_mw4_secondary.png` to `2048x2048`, and added [docs/ADDING_CAMOS.md](docs/ADDING_CAMOS.md).
 
-## Planned Milestones (Post-1.0.0)
+## Completed Milestones (v1.1.0+)
+
+### Modular Shader SDK, Addon Packs & Scrolling Camos
+- **Modular Custom Shader SDK & Addons:** Added `MasteryCamoCommon.cginc` and `MasteryCamoAddonTemplate.shader`, self-contained `BepInEx/plugins/MasteryCamo/addons/<AddonName>/` discovery (bundles, presets, textures, stickers), JSON `CustomShader` bindings, and automatic live Editor sliders/color pickers for custom shader properties.
+- **Scrolling Texture Shader & `Cat-Girl Smile`:** Added `MasteryScrollingCamo.shader` (`MasteryCamo/ScrollingTexture`) with native EFT Z-up weapon-space triplanar scrolling, tilt angle, saturation/brightness tuning, and calibrated self-lit emission, plus the built-in `Cat-Girl Smile` preset (`Event` category, unlocked by default).
+
+## Planned Milestones (Post-1.1.0)
 
 ### Additional Mastery Camos
 - Additional community-requested Mastery finishes.

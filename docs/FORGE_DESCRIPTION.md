@@ -31,8 +31,10 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **3-Layer Weapon Camo System (`L1` / `L2` / `L3`):** Separates primary receiver/handguard/stock finishes, secondary grips/mags/attachments/buffer tubes, and hardware accents while preserving original EFT wear, engravings, and normal/specular details.
 - **Built-in Camo Lineup:**
   - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Harmonic Breach`, `Solar Nova`.
+  - **Event (Unlocked by Default):** `Cat-Girl Smile` (animated diagonally scrolling wrap over uniform semi-matte black polymer attachments).
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`).
   - **Tactical & Solid:** `Tactical Two-Tone`, `Matte Black`.
+- **Modular Shaders & Addon Packs:** Drop-in self-contained `addons/<AddonName>/` support for community camos, custom shaders (built on `MasteryCamoCommon.cginc`, including built-in `MasteryCamo/ScrollingTexture`), and stickers, hot-reloadable in-game.
 - **Live 3D Preview & Parts Editor:** Right-click any weapon -> **MASTERY CAMO** to tweak scale, 90° rotation, X/Y offsets, attachment category toggles, or override individual modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) per weapon (**LMB**) or globally by template (**Shift+LMB**) with 3D hover highlight & click-on-weapon picking.
 - **Killstreak Reactivity:** Animated Mastery camos dynamically ramp up glow, sparkles, halos, and L2 crevice embers as you score kills in raid (preview slider included).
 - **8 Projected 3D Weapon Stickers:** Click and drag directly on the weapon model with scale, rotation, opacity, nudge, opposite-side mirroring, and custom `.png` sticker support (`textures/stickers/custom/`).

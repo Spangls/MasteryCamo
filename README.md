@@ -37,6 +37,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - Per-category toggles inside the customization window for **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a **Parts** tab to override individual weapon modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) per weapon (**LMB**) or globally across all weapons by module template (**Shift+LMB**) with live 3D hover highlighting and click-on-weapon picking.
 - **Built-in Camo Finishes**
   - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Harmonic Breach`, `Solar Nova`.
+  - **Event (Unlocked by Default):** `Cat-Girl Smile` (animated diagonally scrolling anime collage wrap on `MasteryCamo/ScrollingTexture` over uniform semi-matte black attachments).
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`) automatically grouped into UI categories and used by bot tiers.
   - **Solid & Tactical:** `Tactical Two-Tone`, `Matte Black`.
   - Drop-in support for custom `.png`/`.jpg` textures or `.json` presets, with source-keyed on-disk thumbnail caching so large packs browse smoothly and updated textures refresh automatically.
@@ -100,6 +101,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 - **Simple Textures:** Drop seamless `.png`, `.jpg`, or `.jpeg` files into `BepInEx/plugins/MasteryCamo/textures/camos/<Category>/` and click **Reload**.
 - **Custom Presets & Animated Mastery Camos:** See [docs/ADDING_CAMOS.md](docs/ADDING_CAMOS.md) for the complete 3-tier guide (simple textures, JSON presets including Mode 8 custom palettes/embers without Unity, and custom Unity shader modes).
+- **Modular Shaders & Addon Packs:** Drop self-contained addon folders into `BepInEx/plugins/MasteryCamo/addons/<AddonName>/` (bundles, presets, textures, stickers; hot-reloadable via **Reload**), or reuse built-in modular shaders like `MasteryCamo/ScrollingTexture` purely from JSON.
 - **Custom Stickers:** Place `.png` files into `BepInEx/plugins/MasteryCamo/textures/stickers/custom/`.
 
 ### Bot & Boss Camo Tiers

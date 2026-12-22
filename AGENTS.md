@@ -18,6 +18,7 @@ Canonical guide for developers and AI coding agents working on `MasteryCamo` in 
 - `Unity/Assets/MasteryCamo/Shaders/MasteryUberCamo.shader` — Legacy Uber-shader supporting Modes `0..8` (keep untouched so Unity caches it).
 - `Unity/Assets/MasteryCamo/Shaders/MasteryCamoCommon.cginc` — Shared include for modular custom camo shaders (weapon-space triplanar, L1/L2/L3, reflections, 8 stickers).
 - `Unity/Assets/MasteryCamo/Shaders/MasteryCamoAddonTemplate.shader` — Minimal SDK template for standalone/addon shaders.
+- `Unity/Assets/MasteryCamo/Shaders/MasteryScrollingCamo.shader` — Built-in modular scrolling wrap shader (`MasteryCamo/ScrollingTexture`, EFT Z-up triplanar mapping).
 - `Assets/Bundles/masterycamo_shaders.bundle` — Prebuilt Unity `2022.3.43f1` AssetBundle loaded via `LoadFromMemory` (auto-packs all `Shaders/*.shader`).
 - `Assets/SampleCamos/` — Built-in camo textures, thumbnails, and the 34-texture `BotPack/`.
 - `Tools/` — Procedural PowerShell + C# texture/thumbnail generators (`Generate-*.ps1`) and QA helpers (`compare_camo.ps1`).
@@ -56,6 +57,6 @@ Canonical guide for developers and AI coding agents working on `MasteryCamo` in 
 
 ### Build & Packaging Commands
 - **Build + Verify + Stage `dist/`:** `powershell -ExecutionPolicy Bypass -File build.ps1`
-- **Clean Release Archive (`dist/MasteryCamo-1.0.0.7z`):** `powershell -ExecutionPolicy Bypass -File build.ps1 -Package` (flat root containing `BepInEx/` and `SPT_Runtime/`; prefers 7-Zip, falls back to `.zip`).
+- **Clean Release Archive (`dist/MasteryCamo-1.1.0.7z`):** `powershell -ExecutionPolicy Bypass -File build.ps1 -Package` (flat root containing `BepInEx/` and `SPT_Runtime/`; prefers 7-Zip, falls back to `.zip`).
 - **Fast Dev Iterate:** `dev_deploy.ps1 -Shader` / `dev_deploy.ps1 -Client -Deploy` (copies updated DLL, bundle, and `Assets/SampleCamos/*.png`).
 - **Unity Shader Build:** `build_shader.ps1` requires **Unity `2022.3.43f1`** closed with no `Unity/Temp/UnityLockfile`. Unity's `LicensingClient` needs local IPC access outside strict sandboxes.

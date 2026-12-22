@@ -1225,9 +1225,27 @@ namespace MasteryCamo.Client
                 {
                     string k = keys[i];
                     float val = cfg.Floats[k];
-                    float min = val < 0f ? -5f : 0f;
-                    float max = val < 0f ? 5f : (val <= 1f ? 2f : (val <= 5f ? 10f : Mathf.Max(20f, val * 2f)));
-                    float step = max <= 2f ? 0.02f : (max <= 10f ? 0.05f : 0.1f);
+                    float min;
+                    float max;
+                    float step;
+                    if (k.IndexOf("Angle", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        min = -180f;
+                        max = 180f;
+                        step = 1f;
+                    }
+                    else if (k.IndexOf("Scroll", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        min = -2f;
+                        max = 2f;
+                        step = 0.01f;
+                    }
+                    else
+                    {
+                        min = val < 0f ? -5f : 0f;
+                        max = val < 0f ? 5f : (val <= 1f ? 2f : (val <= 5f ? 10f : Mathf.Max(20f, val * 2f)));
+                        step = max <= 2f ? 0.02f : (max <= 10f ? 0.05f : 0.1f);
+                    }
                     string shortLabel = k.TrimStart('_');
                     if (DrawFloatSlider(shortLabel, ref val, min, max, step, k, captureHover, ref hoveredTooltip))
                     {

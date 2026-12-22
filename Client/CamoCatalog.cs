@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 58;
+        private const int CurrentPresetSchemaVersion = 61;
 
         private void EnsureDefaultPresets()
         {
@@ -596,6 +596,47 @@ namespace MasteryCamo.Client
                         QuestId = "59ca2eb686f77445a80ed049",
                         Hint = "Complete quest 'The Punisher - Part 6'",
                         HintRu = "Завершить квест «Каратель. Часть 6»"
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "cat_girl_smile",
+                    Name = "Cat-Girl Smile",
+                    Category = CamoCategory.Event,
+                    Description = "Animated diagonally scrolling anime cat-girl collage wrap over uniform semi-matte black tactical polymer attachments.",
+                    PreviewColorHex = "#F45224",
+                    PreviewAccentHex = "#FF78B4",
+                    ThumbnailPath = "textures/camos/cat_girl_smile.png",
+                    OriginalDetailStrength = 0.42f,
+                    OriginalGlossStrength = 0.40f,
+                    StudioReflection = 0.30f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 6.0f,
+                    DefaultTextureRotationSteps = 0,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/cat_girl_smile.png", Tiling = 1.0f, Metallic = 0.08f, Smoothness = 0.56f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#2E3034", Metallic = 0.16f, Smoothness = 0.64f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#2E3034", Metallic = 0.24f, Smoothness = 0.68f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = false,
+                        ApplyToLayer3 = false
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/ScrollingTexture",
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_ScrollSpeedX", 0.19f },
+                            { "_ScrollSpeedY", 0.11f },
+                            { "_ScrollAngle", 0.0f },
+                            { "_SelfLitStrength", 0.26f },
+                            { "_SaturationBoost", 1.08f },
+                            { "_BrightnessGain", 1.04f }
+                        }
                     }
                 },
                 new CamoPreset

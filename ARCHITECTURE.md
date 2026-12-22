@@ -12,7 +12,7 @@
 - **Insurance ID Remapping:** `MailInsuranceRemapPatch` wraps `MailSendService.ProcessItemsBeforeAddingToMail` on the server to track `oldId -> newId` across `ItemExtensions.ReplaceIDs`, preserving camo/sticker assignments on returned insured weapons.
 - **Global Per-Template Layer Rules:** `TemplateLayerStore` persists user-defined module layer defaults by EFT template ID (`StringTemplateId`) in `BepInEx\config\MasteryCamo\template_layers.json`, editable via `Shift+LMB` in the **Parts** tab.
 - **Catalogs & Source-Keyed Thumbnail Cache:**
-  - `CamoCatalog` manages built-in presets, `camos/*.json`, `camos/overrides/*.json` (`CurrentPresetSchemaVersion = 57`), and recursive `textures/camos/` discovery (including the bundled 34-texture `BotPack/`).
+  - `CamoCatalog` manages built-in presets, `camos/*.json`, `addons/<AddonName>/` self-contained packs (presets, bundles, textures, stickers), `camos/overrides/*.json` (`CurrentPresetSchemaVersion = 61`), and recursive `textures/camos/` discovery (including the bundled 34-texture `BotPack/`).
   - `ThumbnailCache` saves `96x96` `.mcthumb` caches keyed by preset ID + FNV-1a hash of the source texture filename, pruning stale/orphaned entries on reload and throttling per-frame builds/reads.
   - `StickerCatalog` loads `textures/stickers/` (supporting `custom/` live reload and optional `stickers_presets.json` unlock rules).
 
@@ -36,9 +36,13 @@ Verified statically against `Assembly-CSharp.dll` and `SPTarkov.Server.Core.dll`
 ### Material Isolation Rule
 Never mutate `Renderer.sharedMaterial` directly. Always instantiate tracked per-renderer materials keyed to owning `AssetPoolObject` instances and restore `OriginalSharedMaterials` on pool return, mod removal, or destroy.
 
-## 5. Uber-Shader & Preview Rendering (`Unity 2022.3.43f1`)
+## 5. Shaders & Preview Rendering (`Unity 2022.3.43f1`)
 
-- **Shader (`MasteryUberCamo.shader`):** Gamma-aligned (`m_ActiveColorSpace: 0`) Built-in RP Deferred-compatible `StandardSpecular` Surface Shader bundled in `Assets/Bundles/masterycamo_shaders.bundle`, loaded via `AssetBundle.LoadFromMemory` for live hot-reload.
+- **Core Uber-Shader (`MasteryUberCamo.shader`):** Gamma-aligned (`m_ActiveColorSpace: 0`) Built-in RP Deferred-compatible `StandardSpecular` Surface Shader bundled in `Assets/Bundles/masterycamo_shaders.bundle`, loaded via `AssetBundle.LoadFromMemory` for live hot-reload.
+- **Modular Custom Shaders (`MasteryCamoCommon.cginc`):** Shared include extracting weapon-space triplanar mapping, L1/L2/L3 compositing, EFT detail/gloss preservation, studio/raid reflections, and 8-slot projected stickers so standalone shaders stay small and fast without touching `MasteryUberCamo.shader`.
+  - `MasteryCamoAddonTemplate.shader`: minimal SDK starter template for custom/addon shaders.
+  - `MasteryScrollingCamo.shader` (`MasteryCamo/ScrollingTexture`): built-in reusable scrolling wrap shader with native EFT Z-up weapon-space triplanar mapping (consistent upright orientation and scroll direction across `±X` and `±Y` faces), `-frac(speed * _Time.y)` drift-free scrolling, tilt angle, saturation/brightness tuning, and `_PreviewLift`-calibrated self-lit emission (powers `Cat-Girl Smile`).
+  - Client prefix matching: `CamoMaterialManager.IsMasteryCamoShader` and `ShaderReplacerReplacePatch` match the `"MasteryCamo/"` shader name prefix so live uniform updates, stickers, and stash icons work uniformly across modular shaders.
 - **Weapon-Space Triplanar & Details:** Samples in weapon-root local space (with rest-pose matrix normalization for `Patrol` animations and reloads), preserving `_BumpMap` normals/wear, global scale/90-deg rotation/XY offset, and Gamma-calibrated procedural studio reflections (`WorldReflectionVector`) with smoothness-scaled dielectric `F0` suppression.
 - **Mastery Modes:**
   - Mode `1`: Animated Dual-Depth Cosmic Nebula + Plasma Veins + Sparkles
