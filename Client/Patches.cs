@@ -406,7 +406,8 @@ namespace MasteryCamo.Client
             int mix = plugin.Store.ComputeIconHashMix(weaponId, plugin.Catalog.ReloadGeneration);
             if (mix != 0)
             {
-                int tplMix = plugin.TemplateLayers != null ? plugin.TemplateLayers.ComputeWeaponHashMix(weapon) : 0;
+                WeaponCamoAssignment assignment = plugin.Store.Get(weaponId);
+                int tplMix = plugin.TemplateLayers != null ? plugin.TemplateLayers.ComputeWeaponHashMix(weapon, assignment?.PresetId) : 0;
                 if (tplMix != 0)
                     mix = unchecked(mix * 397 ^ tplMix);
 

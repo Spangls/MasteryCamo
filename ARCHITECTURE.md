@@ -6,11 +6,11 @@
 
 ## 2. Data Model, Persistence & Insurance
 
-- **Weapon-Root Binding (`Item.Id`):** Camos, category toggles, global texture transforms (`TextureScale`, `TextureRotationSteps`, `TextureOffsetX/Y`), per-slot `ModuleOverrides`, and up to 8 `Stickers` are bound to the weapon instance ID (`WeaponId`).
+- **Weapon-Root Binding (`Item.Id`):** Camos, 5-layer `CategoryOverrides` (backward-compatible with legacy `PaintOptics..PaintForegrips` booleans), global texture transforms (`TextureScale`, `TextureRotationSteps`, `TextureOffsetX/Y`), per-slot `ModuleOverrides`, and up to 8 `Stickers` are bound to the weapon instance ID (`WeaponId`).
 - **Server-Backed Per-Profile Storage:** `MasteryCamo.Server` persists assignments per profile in `<SPT_Runtime>\user\MasteryCamo\<profileId>.json` (resolved relative to the server mod folder, outside mod binaries for clean upgrades) over `/masterycamo/assignments` routes, with local client fallback and legacy migration in `BepInEx\config\MasteryCamo\assignments.json`.
 - **Ephemeral Bot Raid Storage & Extraction Promotion:** `BotCamoDistributor` loads `BepInEx\config\MasteryCamo\bot_tiers.json` (12 default tiers + optional `WildSpawnType` `RoleOverrides`, resolving preset IDs, relative PNG paths, or bare PNG filenames) and assigns temporary in-memory camos to AI weapons via `CamoStore.SetEphemeral`. `CamoStore` checks permanent assignments first and ephemeral raid entries second; on valid extraction (`Player.OnGameSessionEnd` with `Survived`/`Runner`/`Transit`, with `GameWorld.Dispose` fallback), `PromoteExtractedWeapons` persists equipped looted bot weapons, then `GameWorld.Dispose` clears ephemeral state.
 - **Insurance ID Remapping:** `MailInsuranceRemapPatch` wraps `MailSendService.ProcessItemsBeforeAddingToMail` on the server to track `oldId -> newId` across `ItemExtensions.ReplaceIDs`, preserving camo/sticker assignments on returned insured weapons.
-- **Global Per-Template Layer Rules:** `TemplateLayerStore` persists user-defined module layer defaults by EFT template ID (`StringTemplateId`) in `BepInEx\config\MasteryCamo\template_layers.json`, editable via `Shift+LMB` in the **Parts** tab.
+- **Per-Template & Category Layer Rules:** `TemplateLayerStore` persists user-defined defaults in `BepInEx\config\MasteryCamo\template_layers.json`: global module template rules (`Templates`, `Shift+LMB`), per-camo module template rules (`PresetTemplates`, `Ctrl+LMB`), global category rules (`Categories`, `Shift+LMB`), and per-camo category rules (`PresetCategories`, `Ctrl+LMB`).
 - **Catalogs & Source-Keyed Thumbnail Cache:**
   - `CamoCatalog` manages built-in presets, `camos/*.json`, `addons/<AddonName>/` self-contained packs (presets, bundles, textures, stickers), `camos/overrides/*.json` (`CurrentPresetSchemaVersion = 61`), and recursive `textures/camos/` discovery (including the bundled 34-texture `BotPack/`).
   - `ThumbnailCache` saves `96x96` `.mcthumb` caches keyed by preset ID + FNV-1a hash of the source texture filename, pruning stale/orphaned entries on reload and throttling per-frame builds/reads.
@@ -19,10 +19,14 @@
 ## 3. Layer Precedence & Zone Masking
 
 1. **Non-Paintable Exclusion:** `CamoLayerClassifier` skips optics lenses/reticles, glass, laser beams, muzzle flash/smoke VFX, and fabric/leather (`strap`, `cloth`, `leather`).
-2. **Override & Auto Classification Precedence (for any weapon with an assigned camo):**
-   1. **Per-Weapon Slot Override:** Canonical slot-path overrides (`ModuleOverrides`, e.g. `root` or `mod_barrel/mod_gas_block`) -> `Layer1`, `Layer2`, `Layer3`, or `Stock` (`None`). Overrides category toggles and UV zone masks uniformly for that module.
-   2. **Global Template Rule:** `template_layers.json` entry matching `item.StringTemplateId`.
-   3. **Category Toggles + Auto Classification:** `Optics`, `Muzzle`, `Magazine`, `Tactical`, `Foregrip` toggles combined with `ClassifySlot` (receivers/handguards/chassis/stocks -> `Layer1`; buffer tubes/adapters/folding hinges/rubber buttpads, barrels, pistol grips, attachments -> `Layer2`; charging handles, mounts, gas blocks, triggers/details -> `Layer3`) and optional UV RGB `masks/<tpl>.png`.
+2. **Override & Auto Classification Precedence (module-first, for any weapon with an assigned camo):**
+   1. **Per-Weapon Module Slot Override (`LMB`):** Canonical slot-path overrides (`ModuleOverrides`, e.g. `root` or `mod_barrel/mod_gas_block`) -> `Layer1`, `Layer2`, `Layer3`, or `Stock` (`None`).
+   2. **Per-Camo Module Template Rule (`Ctrl+LMB`):** `template_layers.json` -> `PresetTemplates[presetId][templateId]`.
+   3. **Global Module Template Rule (`Shift+LMB`):** `template_layers.json` -> `Templates[templateId]`.
+   4. **Per-Weapon Category Override (`LMB`):** `CategoryOverrides[category]` (with legacy `Paint* == false` mapping to `Stock`).
+   5. **Per-Camo Category Rule (`Ctrl+LMB`):** `template_layers.json` -> `PresetCategories[presetId][category]`.
+   6. **Global Category Rule (`Shift+LMB`):** `template_layers.json` -> `Categories[category]`.
+   7. **Auto Classification:** `ClassifySlot` (receivers/handguards/chassis/stocks -> `Layer1`; buffer tubes/adapters/folding hinges/rubber buttpads, barrels, pistol grips, attachments -> `Layer2`; charging handles, mounts, gas blocks, triggers/details -> `Layer3`) and optional UV RGB `masks/<tpl>.png`.
 
 ## 4. Verified EFT `0.16.9` Hook Surface
 

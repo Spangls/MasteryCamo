@@ -174,15 +174,7 @@ namespace MasteryCamo.Client
             if (assignment == null)
                 return false;
 
-            switch (category)
-            {
-                case AttachmentCategory.Optic: return assignment.PaintOptics;
-                case AttachmentCategory.Muzzle: return assignment.PaintMuzzles;
-                case AttachmentCategory.Magazine: return assignment.PaintMagazines;
-                case AttachmentCategory.Tactical: return assignment.PaintTactical;
-                case AttachmentCategory.Foregrip: return assignment.PaintForegrips;
-                default: return true;
-            }
+            return assignment.GetCategoryOverride(category) != ModuleLayerOverride.Stock;
         }
 
         public static PaintLayer ResolveModuleLayer(
@@ -200,7 +192,15 @@ namespace MasteryCamo.Client
                 : ModuleLayerOverride.Auto;
 
             if (ov == ModuleLayerOverride.Auto && templateLayers != null && partItem != null)
-                ov = templateLayers.Get(partItem.StringTemplateId);
+                ov = templateLayers.GetEffective(partItem.StringTemplateId, assignment?.PresetId);
+
+            if (ov == ModuleLayerOverride.Auto && category != AttachmentCategory.Core)
+            {
+                if (assignment != null)
+                    ov = assignment.GetCategoryOverride(category);
+                if (ov == ModuleLayerOverride.Auto && templateLayers != null)
+                    ov = templateLayers.GetEffectiveCategory(category, assignment?.PresetId);
+            }
 
             switch (ov)
             {

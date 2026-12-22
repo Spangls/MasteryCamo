@@ -697,6 +697,26 @@ namespace MasteryCamo.Client
                     }
                 }
 
+                if (a.CategoryOverrides != null && a.CategoryOverrides.Count > 0)
+                {
+                    var catKeys = new List<string>(a.CategoryOverrides.Keys);
+                    catKeys.Sort(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < catKeys.Count; i++)
+                    {
+                        string key = catKeys[i];
+                        int ov = a.CategoryOverrides[key];
+                        if (ov == 0 || string.IsNullOrEmpty(key))
+                            continue;
+
+                        for (int c = 0; c < key.Length; c++)
+                        {
+                            hash ^= char.ToLowerInvariant(key[c]);
+                            hash *= 16777619u;
+                        }
+                        hash = (hash ^ (uint)ov) * 16777619u;
+                    }
+                }
+
                 if (a.Stickers != null)
                 {
                     for (int i = 0; i < a.Stickers.Count && i < 8; i++)

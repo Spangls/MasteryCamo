@@ -43,6 +43,7 @@ public sealed class WeaponCamoAssignmentData
     public float TextureOffsetX { get; set; }
     public float TextureOffsetY { get; set; }
     public Dictionary<string, int>? ModuleOverrides { get; set; }
+    public Dictionary<string, int>? CategoryOverrides { get; set; }
     public List<StickerSlotData> Stickers { get; set; } = new();
     public long UpdatedUtcTicks { get; set; }
 }

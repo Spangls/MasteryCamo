@@ -131,8 +131,8 @@ namespace MasteryCamo.Client
             float rightHeight = Mathf.Max(260f, Screen.height - 260f);
             var rightPanelRect = new Rect(Screen.width - rightWidth - 16f, 56f, rightWidth, rightHeight);
 
-            float leftWidth = Mathf.Clamp(Screen.width * 0.22f, 300f, 360f);
-            float leftHeight = Mathf.Clamp(rightHeight * 0.36f, 275f, 325f);
+            float leftWidth = Mathf.Clamp(Screen.width * 0.23f, 315f, 380f);
+            float leftHeight = Mathf.Clamp(rightHeight * 0.48f, 375f, 440f);
             var leftPanelRect = new Rect(16f, 56f, leftWidth, leftHeight);
 
             var screenMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
@@ -342,33 +342,133 @@ namespace MasteryCamo.Client
             if (assignment == null || !assignment.HasAnyEffect)
                 return;
 
-            GUILayout.BeginHorizontal();
-            bool optics = GUILayout.Toggle(assignment.PaintOptics, UiLocale.T("Optics", "Оптика"));
-            bool muzzles = GUILayout.Toggle(assignment.PaintMuzzles, UiLocale.T("Muzzle", "Дульник"));
-            bool mags = GUILayout.Toggle(assignment.PaintMagazines, UiLocale.T("Magazine", "Магазин"));
-            GUILayout.EndHorizontal();
+            GUILayout.Label(
+                UiLocale.T("LMB=gun | Ctrl=camo | Shift=all", "ЛКМ=ствол | Ctrl=камо | Shift=все"),
+                _mutedStyle);
+
+            DrawCategoryLayerRow(assignment, AttachmentCategory.Optic, UiLocale.T("Optics", "Оптика"));
+            DrawCategoryLayerRow(assignment, AttachmentCategory.Muzzle, UiLocale.T("Muzzle", "Дульник"));
+            DrawCategoryLayerRow(assignment, AttachmentCategory.Magazine, UiLocale.T("Magazine", "Магазин"));
+            DrawCategoryLayerRow(assignment, AttachmentCategory.Tactical, UiLocale.T("Tactical", "Тактика"));
+            DrawCategoryLayerRow(assignment, AttachmentCategory.Foregrip, UiLocale.T("Foregrip", "Рукоятка"));
+        }
+
+        private void DrawCategoryLayerRow(WeaponCamoAssignment assignment, AttachmentCategory category, string label)
+        {
+            ModuleLayerOverride localOv = assignment.GetCategoryOverride(category);
+            ModuleLayerOverride presetOv = _templateLayers != null
+                ? _templateLayers.GetCategoryForPreset(assignment.PresetId, category)
+                : ModuleLayerOverride.Auto;
+            ModuleLayerOverride globalOv = _templateLayers != null
+                ? _templateLayers.GetCategory(category)
+                : ModuleLayerOverride.Auto;
 
             GUILayout.BeginHorizontal();
-            bool tactical = GUILayout.Toggle(assignment.PaintTactical, UiLocale.T("Tactical", "Тактика"));
-            bool foregrips = GUILayout.Toggle(assignment.PaintForegrips, UiLocale.T("Foregrip", "Рукоятка"));
-            GUILayout.EndHorizontal();
+            GUILayout.Label(label, GUILayout.Width(64f));
 
-            if (optics != assignment.PaintOptics ||
-                muzzles != assignment.PaintMuzzles ||
-                mags != assignment.PaintMagazines ||
-                tactical != assignment.PaintTactical ||
-                foregrips != assignment.PaintForegrips)
+            Color prevBg = GUI.backgroundColor;
+            DrawCategoryOverrideButton(assignment, category, label, ModuleLayerOverride.Auto, localOv, presetOv, globalOv, UiLocale.T("Auto", "Авто"));
+            DrawCategoryOverrideButton(assignment, category, label, ModuleLayerOverride.Layer1, localOv, presetOv, globalOv, UiLocale.T("L1", "С1"));
+            DrawCategoryOverrideButton(assignment, category, label, ModuleLayerOverride.Layer2, localOv, presetOv, globalOv, UiLocale.T("L2", "С2"));
+            DrawCategoryOverrideButton(assignment, category, label, ModuleLayerOverride.Layer3, localOv, presetOv, globalOv, UiLocale.T("L3", "С3"));
+            DrawCategoryOverrideButton(assignment, category, label, ModuleLayerOverride.Stock, localOv, presetOv, globalOv, UiLocale.T("Stock", "Сток"));
+            GUI.backgroundColor = prevBg;
+
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawCategoryOverrideButton(
+            WeaponCamoAssignment assignment,
+            AttachmentCategory category,
+            string categoryLabel,
+            ModuleLayerOverride option,
+            ModuleLayerOverride localOv,
+            ModuleLayerOverride presetOv,
+            ModuleLayerOverride globalOv,
+            string btnLabel)
+        {
+            if (localOv != ModuleLayerOverride.Auto && option == localOv)
+                GUI.backgroundColor = new Color(0.85f, 0.55f, 0.15f);
+            else if (localOv == ModuleLayerOverride.Auto && presetOv != ModuleLayerOverride.Auto && option == presetOv)
+                GUI.backgroundColor = new Color(0.68f, 0.36f, 0.90f);
+            else if (localOv == ModuleLayerOverride.Auto && presetOv == ModuleLayerOverride.Auto && globalOv != ModuleLayerOverride.Auto && option == globalOv)
+                GUI.backgroundColor = new Color(0.22f, 0.70f, 0.78f);
+            else if (localOv == ModuleLayerOverride.Auto && presetOv == ModuleLayerOverride.Auto && globalOv == ModuleLayerOverride.Auto && option == ModuleLayerOverride.Auto)
+                GUI.backgroundColor = new Color(0.35f, 0.65f, 0.85f);
+            else
+                GUI.backgroundColor = Color.white;
+
+            if (!GUILayout.Button(btnLabel, GUILayout.Height(19f)))
+                return;
+
+            bool ctrlHeld = Event.current.control || Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            bool shiftHeld = Event.current.shift || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (ctrlHeld)
             {
-                assignment.PaintOptics = optics;
-                assignment.PaintMuzzles = muzzles;
-                assignment.PaintMagazines = mags;
-                assignment.PaintTactical = tactical;
-                assignment.PaintForegrips = foregrips;
-                _pendingCommitAssignment = null;
-                _store.Set(assignment);
+                if (_templateLayers == null || string.IsNullOrEmpty(assignment.PresetId))
+                    return;
+
+                bool presetChanged = _templateLayers.SetCategoryForPreset(assignment.PresetId, category, option);
+                bool clearedLocal = assignment.GetCategoryOverride(category) != ModuleLayerOverride.Auto &&
+                                    assignment.SetCategoryOverride(category, ModuleLayerOverride.Auto);
+                if (clearedLocal)
+                {
+                    _pendingCommitAssignment = null;
+                    _store.Set(assignment);
+                }
+
+                if (!presetChanged && !clearedLocal)
+                    return;
+
                 _session.MarkIconDirty();
-                _materials.RefreshActivePreview();
+                _materials.RefreshAllLiveWeapons();
+                _debugStatus = option == ModuleLayerOverride.Auto
+                    ? UiLocale.F("Camo category cleared: {0}", "Правило категории для камо снято: {0}", categoryLabel)
+                    : UiLocale.F("This camo - {0}: {1}", "Этот камо - {0}: {1}", categoryLabel, btnLabel);
+                return;
             }
+
+            if (shiftHeld)
+            {
+                if (_templateLayers == null)
+                    return;
+
+                bool globalChanged = _templateLayers.SetCategory(category, option);
+                bool clearedLocal = assignment.GetCategoryOverride(category) != ModuleLayerOverride.Auto &&
+                                    assignment.SetCategoryOverride(category, ModuleLayerOverride.Auto);
+                if (clearedLocal)
+                {
+                    _pendingCommitAssignment = null;
+                    _store.Set(assignment);
+                }
+
+                if (!globalChanged && !clearedLocal)
+                    return;
+
+                _session.MarkIconDirty();
+                _materials.RefreshAllLiveWeapons();
+                if (option == ModuleLayerOverride.Auto)
+                {
+                    _debugStatus = UiLocale.F("Global category cleared: {0}", "Глобальное правило категории снято: {0}", categoryLabel);
+                }
+                else
+                {
+                    string baseMsg = UiLocale.F("Global (all camos) {0}: {1}", "Глобально (все камо) {0}: {1}", categoryLabel, btnLabel);
+                    _debugStatus = presetOv != ModuleLayerOverride.Auto
+                        ? baseMsg + UiLocale.T(" (overridden by camo rule)", " (перекрыто правилом камо)")
+                        : baseMsg;
+                }
+                return;
+            }
+
+            if (!assignment.SetCategoryOverride(category, option))
+                return;
+
+            _pendingCommitAssignment = null;
+            _store.Set(assignment);
+            _session.MarkIconDirty();
+            _materials.RefreshActivePreview();
+            _debugStatus = $"{categoryLabel}: {btnLabel}";
         }
 
         private void DrawTextureScaleSlider(Weapon weapon, WeaponCamoAssignment assignment, CamoPreset preset)

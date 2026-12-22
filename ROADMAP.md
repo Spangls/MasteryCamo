@@ -25,6 +25,7 @@ Work is organized into self-contained steps and milestones.
 ### Modular Shader SDK, Addon Packs & Scrolling Camos
 - **Modular Custom Shader SDK & Addons:** Added `MasteryCamoCommon.cginc` and `MasteryCamoAddonTemplate.shader`, self-contained `BepInEx/plugins/MasteryCamo/addons/<AddonName>/` discovery (bundles, presets, textures, stickers), JSON `CustomShader` bindings, and automatic live Editor sliders/color pickers for custom shader properties.
 - **Scrolling Texture Shader & `Cat-Girl Smile`:** Added `MasteryScrollingCamo.shader` (`MasteryCamo/ScrollingTexture`) with native EFT Z-up weapon-space triplanar scrolling, tilt angle, saturation/brightness tuning, and calibrated self-lit emission, plus the built-in `Cat-Girl Smile` preset (`Event` category, unlocked by default).
+- **Per-Camo (`Ctrl+LMB`) & 5-Layer Category Rules:** Upgraded both the **Parts** tab and left-panel attachment categories (`Optics`, `Muzzle`, `Magazine`, `Tactical`, `Foregrip`) to `Auto / L1 / L2 / L3 / Stock` buttons supporting **LMB** (this weapon), **Ctrl+LMB** (this camo), and **Shift+LMB** (all camos) with module-first precedence, server-persisted `CategoryOverrides` (backward-compatible with legacy `Paint*` booleans), and stash icon hash support.
 
 ## Planned Milestones (Post-1.1.0)
 

@@ -34,7 +34,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **3-Layer Weapon Camo System**
   - Separates finishes into **Primary (`L1`)** (receivers, handguards, barrels, chassis, stocks), **Secondary (`L2`)** (buffer tubes, adapters, folding hinges, rubber buttpads, pistol grips, magazines, optics, muzzles, tactical devices, foregrips), and **Hardware (`L3`)** accents.
   - Preserves original Escape from Tarkov surface wear, engravings, and normal/specular details underneath the finish.
-  - Per-category toggles inside the customization window for **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a **Parts** tab to override individual weapon modules (`Auto`, `L1`, `L2`, `L3`, `Stock`) per weapon (**LMB**) or globally across all weapons by module template (**Shift+LMB**) with live 3D hover highlighting and click-on-weapon picking.
+  - 5-layer controls (`Auto`, `L1`, `L2`, `L3`, `Stock`) inside the left panel for **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a **Parts** tab to override individual weapon modules with live 3D hover highlighting and click-on-weapon picking. Both categories and modules support three click scopes: **LMB** (this weapon), **Ctrl+LMB** (this camo across all weapons), and **Shift+LMB** (global across all camos), with module rules taking precedence over category rules.
 - **Built-in Camo Finishes**
   - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Harmonic Breach`, `Solar Nova`.
   - **Event (Unlocked by Default):** `Cat-Girl Smile` (animated diagonally scrolling anime collage wrap on `MasteryCamo/ScrollingTexture` over uniform semi-matte black attachments).
@@ -92,8 +92,8 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 ## Usage
 
 1. Right-click any weapon in your stash or inventory and choose **MASTERY CAMO**.
-2. Use the **Camos** tab to filter by category, search by name, toggle painted attachment categories, and adjust scale, 90° rotation, and X/Y offsets.
-3. Open the **Parts** tab to inspect individual modules (hover to highlight in 3D, or enable **Pick on weapon**) and assign `Auto`, `L1`, `L2`, `L3`, or `Stock` (**LMB** = this weapon, **Shift+LMB** = global rule for that template ID).
+2. Use the **Camos** tab to filter by category, search by name, and adjust scale, 90° rotation, and X/Y offsets. Use the 5-layer attachment category buttons (`Auto`, `L1`, `L2`, `L3`, `Stock`) in the left panel to customize **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**.
+3. Open the **Parts** tab to inspect individual modules (hover to highlight in 3D, or enable **Pick on weapon**) and assign `Auto`, `L1`, `L2`, `L3`, or `Stock`. For both categories and individual modules: **LMB** = this weapon, **Ctrl+LMB** = this camo across all weapons, **Shift+LMB** = global across all camos (module rules take precedence over category rules).
 4. Switch to the **Stickers** tab, select a sticker, and click or drag on the 3D weapon model to place it.
 5. Close the window to save and refresh the stash icon.
 

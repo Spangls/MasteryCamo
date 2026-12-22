@@ -257,6 +257,7 @@ namespace MasteryCamo.Client
         public float TextureOffsetX { get; set; }
         public float TextureOffsetY { get; set; }
         public Dictionary<string, int> ModuleOverrides { get; set; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, int> CategoryOverrides { get; set; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         public List<StickerSlotConfig> Stickers { get; set; } = new List<StickerSlotConfig>();
         public long UpdatedUtcTicks { get; set; }
 
@@ -290,6 +291,87 @@ namespace MasteryCamo.Client
 
             ModuleOverrides[key] = next;
             return true;
+        }
+
+        public ModuleLayerOverride GetCategoryOverride(AttachmentCategory category)
+        {
+            if (category == AttachmentCategory.Core)
+                return ModuleLayerOverride.Auto;
+
+            string key = category.ToString();
+            if (CategoryOverrides != null && CategoryOverrides.TryGetValue(key, out int raw))
+            {
+                if (raw >= (int)ModuleLayerOverride.Auto && raw <= (int)ModuleLayerOverride.Stock)
+                    return (ModuleLayerOverride)raw;
+            }
+
+            switch (category)
+            {
+                case AttachmentCategory.Optic: return PaintOptics ? ModuleLayerOverride.Auto : ModuleLayerOverride.Stock;
+                case AttachmentCategory.Muzzle: return PaintMuzzles ? ModuleLayerOverride.Auto : ModuleLayerOverride.Stock;
+                case AttachmentCategory.Magazine: return PaintMagazines ? ModuleLayerOverride.Auto : ModuleLayerOverride.Stock;
+                case AttachmentCategory.Tactical: return PaintTactical ? ModuleLayerOverride.Auto : ModuleLayerOverride.Stock;
+                case AttachmentCategory.Foregrip: return PaintForegrips ? ModuleLayerOverride.Auto : ModuleLayerOverride.Stock;
+                default: return ModuleLayerOverride.Auto;
+            }
+        }
+
+        public bool SetCategoryOverride(AttachmentCategory category, ModuleLayerOverride value)
+        {
+            if (category == AttachmentCategory.Core)
+                return false;
+
+            string key = category.ToString();
+            if (CategoryOverrides == null)
+                CategoryOverrides = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            ModuleLayerOverride prev = GetCategoryOverride(category);
+            bool dictChanged;
+            if (value == ModuleLayerOverride.Auto)
+            {
+                dictChanged = CategoryOverrides.Remove(key);
+            }
+            else
+            {
+                int next = (int)value;
+                if (CategoryOverrides.TryGetValue(key, out int existing) && existing == next)
+                {
+                    dictChanged = false;
+                }
+                else
+                {
+                    CategoryOverrides[key] = next;
+                    dictChanged = true;
+                }
+            }
+
+            bool paint = value != ModuleLayerOverride.Stock;
+            bool boolChanged = false;
+            switch (category)
+            {
+                case AttachmentCategory.Optic:
+                    boolChanged = PaintOptics != paint;
+                    PaintOptics = paint;
+                    break;
+                case AttachmentCategory.Muzzle:
+                    boolChanged = PaintMuzzles != paint;
+                    PaintMuzzles = paint;
+                    break;
+                case AttachmentCategory.Magazine:
+                    boolChanged = PaintMagazines != paint;
+                    PaintMagazines = paint;
+                    break;
+                case AttachmentCategory.Tactical:
+                    boolChanged = PaintTactical != paint;
+                    PaintTactical = paint;
+                    break;
+                case AttachmentCategory.Foregrip:
+                    boolChanged = PaintForegrips != paint;
+                    PaintForegrips = paint;
+                    break;
+            }
+
+            return dictChanged || boolChanged || prev != value;
         }
 
         public bool HasActiveStickers
