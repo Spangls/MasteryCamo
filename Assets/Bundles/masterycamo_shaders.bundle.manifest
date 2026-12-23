@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 2235203699
+CRC: 4148868097
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 85d390a0dbe00aa3dbee29cd938a9b35
+    Hash: b1fcb14d6db6d97c346e3f53622bf52d
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 85d390a0dbe00aa3dbee29cd938a9b35
+    Hash: b1fcb14d6db6d97c346e3f53622bf52d
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -24,6 +24,7 @@ Assets:
 - Assets/MasteryCamo/Textures/mc_veins_voronoi.png
 - Assets/MasteryCamo/Textures/mc_nebula_noise.png
 - Assets/MasteryCamo/Shaders/MasteryReliefCamo.shader
+- Assets/MasteryCamo/Shaders/MasteryCosmicFlowCamo.shader
 - Assets/MasteryCamo/Shaders/MasteryScrollingCamo.shader
 - Assets/MasteryCamo/Materials/MasteryUberCamo_Default.mat
 - Assets/MasteryCamo/Shaders/MasteryCamoAddonTemplate.shader

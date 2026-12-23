@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 68;
+        private const int CurrentPresetSchemaVersion = 83;
 
         private void EnsureDefaultPresets()
         {
@@ -702,6 +702,66 @@ namespace MasteryCamo.Client
                         {
                             { "_L1ReliefTex", "textures/camos/zircon_scale_l1_relief.png" },
                             { "_L2ReliefTex", "textures/camos/zircon_scale_l2_relief.png" }
+                        }
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "interstellar",
+                    Name = "Interstellar",
+                    Category = CamoCategory.Mastery,
+                    Description = "Animated cosmic nebula in magenta, royal blue, cyan, and solar orange over deep-space twinkling starfield attachments.",
+                    PreviewColorHex = "#C81C8C",
+                    PreviewAccentHex = "#18D0CC",
+                    ThumbnailPath = "textures/camos/interstellar_l1.png",
+                    OriginalDetailStrength = 0.42f,
+                    OriginalGlossStrength = 0.26f,
+                    StudioReflection = 0.62f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 5.3f,
+                    DefaultTextureRotationSteps = 0,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/interstellar_l1.png", Tiling = 1.0f, Metallic = 0.14f, Smoothness = 0.88f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/interstellar_l2.png", Tiling = 0.91f, Metallic = 0.16f, Smoothness = 0.62f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#141620", Metallic = 0.80f, Smoothness = 0.72f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        FresnelColorHex = "#6A38FF",
+                        FresnelPower = 3.2f,
+                        FresnelIntensity = 0.30f
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/CosmicFlow",
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_TexAngle", 26.5f },
+                            { "_FlowSpeedX", 0.035f },
+                            { "_FlowSpeedY", 0.0f },
+                            { "_WarpStrength", 0.08f },
+                            { "_WarpScale", 2.1f },
+                            { "_WarpSharpness", 1.85f },
+                            { "_WarpChaos", 1.8f },
+                            { "_WarpSpeed", 0.0f },
+                            { "_DualLayerMix", 0.0f },
+                            { "_BlackFloor", 0.03f },
+                            { "_L1StarIntensity", 0.52f },
+                            { "_EmissionStrength", 0.60f },
+                            { "_SaturationBoost", 1.06f },
+                            { "_ContrastGain", 1.08f },
+                            { "_L2FlowSpeedX", -0.036f },
+                            { "_L2FlowSpeedY", 0.018f },
+                            { "_L2WarpStrength", 0.08f },
+                            { "_L2WarpScale", 2.1f },
+                            { "_L2WarpSharpness", 1.85f },
+                            { "_L2StarEmission", 1.35f },
+                            { "_L2TwinkleSpeed", 2.6f },
+                            { "_L2BaseLift", 0.14f }
                         }
                     }
                 },

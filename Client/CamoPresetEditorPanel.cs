@@ -1240,6 +1240,12 @@ namespace MasteryCamo.Client
                         max = 2f;
                         step = 0.01f;
                     }
+                    else if (k.IndexOf("FlowSpeed", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        min = -0.5f;
+                        max = 0.5f;
+                        step = 0.005f;
+                    }
                     else
                     {
                         min = val < 0f ? -5f : 0f;
