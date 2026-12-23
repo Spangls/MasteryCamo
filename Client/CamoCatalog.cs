@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 64;
+        private const int CurrentPresetSchemaVersion = 68;
 
         private void EnsureDefaultPresets()
         {
@@ -647,6 +647,62 @@ namespace MasteryCamo.Client
                         QuestId = "5b47891f86f7744d1b23c571",
                         Hint = "Complete quest 'Living High is Not a Crime - Part 1'",
                         HintRu = "Завершить квест «Красиво жить не запретишь. Часть 1»"
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "zircon_scale",
+                    Name = "Zircon Scale",
+                    Category = CamoCategory.Mastery,
+                    Description = "Glossy ruby-red embossed dragon scales over matte charcoal swirl attachments inlaid with metallic crimson veins.",
+                    PreviewColorHex = "#A80A14",
+                    PreviewAccentHex = "#1E2024",
+                    ThumbnailPath = "textures/camos/zircon_scale_l1.png",
+                    OriginalDetailStrength = 0.25f,
+                    OriginalGlossStrength = 0.14f,
+                    StudioReflection = 0.88f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 4.85f,
+                    DefaultTextureRotationSteps = 3,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/zircon_scale_l1.png", Tiling = 1.0f, Metallic = 0.88f, Smoothness = 0.90f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/zircon_scale_l2.png", Tiling = 2.0f, Metallic = 0.08f, Smoothness = 0.30f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#1E2024", Metallic = 0.72f, Smoothness = 0.62f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        FresnelColorHex = "#FF2A3E",
+                        FresnelPower = 3.2f,
+                        FresnelIntensity = 0.35f
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/ReliefMetallic",
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_L1UseReliefTex", 1f },
+                            { "_L1BumpStrength", 0.80f },
+                            { "_L1ReliefClip", 0.62f },
+                            { "_L1CreviceDepth", 0.38f },
+                            { "_L1ColorGain", 1.85f },
+                            { "_L1FresnelStrength", 0.45f },
+                            { "_L2UseReliefTex", 1f },
+                            { "_L2BumpStrength", 0.85f },
+                            { "_L2AccentThreshold", 0.55f },
+                            { "_L2AccentMetallic", 0.90f },
+                            { "_L2AccentSmoothness", 0.84f },
+                            { "_L2BaseBrightness", 1.35f },
+                            { "_L2AccentGain", 1.15f }
+                        },
+                        Textures = new Dictionary<string, string>
+                        {
+                            { "_L1ReliefTex", "textures/camos/zircon_scale_l1_relief.png" },
+                            { "_L2ReliefTex", "textures/camos/zircon_scale_l2_relief.png" }
+                        }
                     }
                 },
                 new CamoPreset
