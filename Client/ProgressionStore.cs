@@ -27,6 +27,7 @@ namespace MasteryCamo.Client
                    (BossKills <= 0 || bossKills >= BossKills);
         }
 
+        [JsonIgnore]
         public bool HasAny => Kills > 0 || Headshots > 0 || PmcKills > 0 || BossKills > 0;
     }
 

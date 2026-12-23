@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 62;
+        private const int CurrentPresetSchemaVersion = 64;
 
         private void EnsureDefaultPresets()
         {
@@ -380,10 +380,10 @@ namespace MasteryCamo.Client
                     ThumbnailPath = "textures/camos/gold_mastery_thumb.png",
                     OriginalDetailStrength = 0.25f,
                     OriginalGlossStrength = 0.14f,
-                    StudioReflection = 0.64f,
+                    StudioReflection = 0.46f,
                     ProjectionMode = 0,
                     TriplanarScale = 4.40f,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#E6C052", TexturePath = "textures/camos/platinum_mw4_primary.png", Tiling = 1.0f, Metallic = 0.97f, Smoothness = 0.85f },
+                    Layer1 = new CamoLayerConfig { ColorHex = "#EAA212", TexturePath = "textures/camos/platinum_mw4_primary.png", Tiling = 1.0f, Metallic = 0.97f, Smoothness = 0.85f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#1B1D22", Metallic = 0.25f, Smoothness = 0.85f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#1B1D22", Metallic = 0.25f, Smoothness = 0.85f },
                     Mastery = new MasteryEffectConfig
@@ -392,7 +392,7 @@ namespace MasteryCamo.Client
                         ApplyToLayer1 = true,
                         ApplyToLayer2 = false,
                         ApplyToLayer3 = false,
-                        FresnelColorHex = "#FFF3BE",
+                        FresnelColorHex = "#FFC933",
                         FresnelPower = 2.6f,
                         FresnelIntensity = 0.42f
                     },
@@ -641,6 +641,12 @@ namespace MasteryCamo.Client
                             { "_SaturationBoost", 1.08f },
                             { "_BrightnessGain", 1.04f }
                         }
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        QuestId = "5b47891f86f7744d1b23c571",
+                        Hint = "Complete quest 'Living High is Not a Crime - Part 1'",
+                        HintRu = "Завершить квест «Красиво жить не запретишь. Часть 1»"
                     }
                 },
                 new CamoPreset

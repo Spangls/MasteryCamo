@@ -32,8 +32,15 @@ Work is organized into self-contained steps and milestones.
 ### Sequential Per-Class Mastery Progression
 - **Per-Class Progression Engine (`ProgressionStore`):** Configurable via `BepInEx/config/MasteryCamo/progression.json` (see [docs/PROGRESSION.md](docs/PROGRESSION.md)), persisted monotonically per profile on the server (`/masterycamo/progression` + `/masterycamo/progression/save`) with automatic native achievement granting via `SaveServer`.
 - **Variant B Defaults:** Strict sequential tracking across 8 core weapon classes + optional `grenadeLauncher` (`Gold`: 60 kills / 20 HS -> `Platinum`: 100 kills / 30 PMCs / 3 bosses -> `Damascus`: 6 Platinum classes + 150 HS -> `Dark Matter`: 150 PMCs / 20 bosses), in-raid `NotificationManager` toast popups, live **Reload** support, and `Global` fallback mode for legacy profiles.
+- **Gold Tuning & `Cat-Girl Smile` Quest Gate:** Baked warmer `gold_mastery` metal values (`#EAA212`, Fresnel `#FFC933`, `StudioReflection: 0.46`) to prevent raid washout, and locked `cat_girl_smile` behind Ragman's *Living High is Not a Crime - Part 1* (`5b47891f86f7744d1b23c571`, level 27).
 
 ## Planned Milestones (Post-1.2.0)
+
+### SPT 5.0.0 Port (Unity 6 / EFT 1.0)
+- Re-verify all quest unlock IDs and localized `Hint`/`HintRu` strings against SPT 5.0 `quests.json` and `locales/global/{en,ru}.json`:
+  - `cat_girl_smile`: `5b47891f86f7744d1b23c571` (in SPT 4.1.6 / EFT 0.16.9: EN `Living High is Not a Crime - Part 1`, RU `Красиво жить не запретишь. Часть 1`; in newer EFT 1.0 RU localization Part 1 was renamed to `Красиво жить не запретишь` and Part 2 `5c1141f386f77430ff393792` became `Любитель старины` - confirm the ID stayed `5b47891f86f7744d1b23c571` and update `HintRu` if `. Часть 1` was dropped).
+  - `harmonic_breach`: `59ca2eb686f77445a80ed049` (*The Punisher - Part 6*).
+  - `solar_nova`: `5c51aac186f77432ea65c552` (*Collector*).
 
 ### Additional Mastery Camos
 - Additional community-requested Mastery finishes.
