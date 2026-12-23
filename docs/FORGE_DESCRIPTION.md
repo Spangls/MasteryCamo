@@ -1,4 +1,4 @@
-# MasteryCamo (`v1.1.0`)
+# MasteryCamo (`v1.2.0`)
 
 ![MasteryCamo](https://raw.githubusercontent.com/Spangls/MasteryCamo/main/docs/media/cover.png)
 
@@ -30,17 +30,22 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 - **3-Layer Weapon Camo System (`L1` / `L2` / `L3`):** Separates primary receiver/handguard/stock finishes, secondary grips/mags/attachments/buffer tubes, and hardware accents while preserving original EFT wear, engravings, and normal/specular details.
 - **Built-in Camo Lineup:**
-  - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Harmonic Breach`, `Solar Nova`.
-  - **Event (Unlocked by Default):** `Cat-Girl Smile` (animated diagonally scrolling wrap over uniform semi-matte black polymer attachments).
+  - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Interstellar`, `Zircon Scale`, `Harmonic Breach`, `Solar Nova`, and more.
+  - **Event:** `Cat-Girl Smile` (animated diagonally scrolling wrap over uniform semi-matte black polymer attachments).
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`).
   - **Tactical & Solid:** `Tactical Two-Tone`, `Matte Black`.
-- **Modular Shaders & Addon Packs:** Drop-in self-contained `addons/<AddonName>/` support for community camos, custom shaders (built on `MasteryCamoCommon.cginc`, including built-in `MasteryCamo/ScrollingTexture`), and stickers, hot-reloadable in-game.
+- **Modular Shaders & Addon Packs:** Drop-in self-contained `addons/<AddonName>/` support for community camos, custom shaders (built on `MasteryCamoCommon.cginc`, including built-in `MasteryCamo/ScrollingTexture`, `MasteryCamo/ReliefMetallic`, and `MasteryCamo/CosmicFlow`), and stickers, hot-reloadable in-game.
 - **Live 3D Preview & Parts Editor:** Right-click any weapon -> **MASTERY CAMO** to tweak scale, 90° rotation, X/Y offsets, 5-layer attachment category buttons (`Auto`, `L1`, `L2`, `L3`, `Stock` for Optics, Muzzles, Magazines, Tactical, Foregrips), or override individual modules with 3D hover highlight & click-on-weapon picking (**LMB** = this weapon, **Ctrl+LMB** = this camo across all weapons, **Shift+LMB** = global across all camos; module rules override category rules).
 - **Killstreak Reactivity:** Animated Mastery camos dynamically ramp up glow, sparkles, halos, and L2 crevice embers as you score kills in raid (preview slider included).
 - **8 Projected 3D Weapon Stickers:** Click and drag directly on the weapon model with scale, rotation, opacity, nudge, opposite-side mirroring, and custom `.png` sticker support (`textures/stickers/custom/`).
-- **4 Native EFT Mastery Achievements & 2 Quest Unlocks:**
-  - *Gold* (`100` kills & `25` headshots), *Platinum* (`300` kills & `50` PMCs), *Damascus* (`500` kills, `100` headshots & `20` bosses), *Dark Matter* (`1000` kills, `200` PMCs & `50` bosses) with raid completion popups and retroactive stat sync.
-  - *Harmonic Breach* (*The Punisher - Part 6*) and *Solar Nova* (*Collector*).
+- **Sequential Per-Class Mastery Progression & Native EFT Achievements:**
+  - Configurable via `BepInEx/config/MasteryCamo/progression.json` (hot-reloadable via **Reload**).
+  - Defaults to **`Sequential`** mode across 8 weapon classes (+ optional Grenade Launchers as bonus):
+    - *Gold* (per class): `60` kills & `20` headshots
+    - *Platinum* (per class, after Gold): `100` kills, `30` PMCs & `3` bosses
+    - *Damascus* (all weapons, after 6 Platinum classes): `150` headshots
+    - *Dark Matter* (all weapons, after Damascus): `150` PMCs & `20` bosses
+  - Grants native EFT Mastery achievements on first unlock per tier, supports legacy `Global` mode and `KeepLegacyAchievementUnlocks` for existing profiles, plus quest unlocks (`Harmonic Breach` via *The Punisher - Part 6*, `Solar Nova` via *Collector*, and more).
 - **Server-Backed Persistence & Insurance Returns:** Saved per profile in `SPT_Runtime/user/MasteryCamo/<profileId>.json` across raids, stash icons, and insurance returns.
 - **Tiered Bot & Boss Camo Spawns:** 12 configurable tiers (`Scav`, `PmcT1`..`PmcT8`, `Raider`, `Guard`, `Boss`) + per-`WildSpawnType` `RoleOverrides` in `BepInEx/config/MasteryCamo/bot_tiers.json`. Unlooted bot guns stay ephemeral in memory; extracting alive promotes looted camo weapons permanently.
 - **Optional Live Preset Editor (`EnablePresetEditor`):** Mode-aware FX controls, HSV color wheel popup, optional tooltips, and debug capture/dump tools.
@@ -54,13 +59,13 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Installation (SPT `~4.1.6`)
 
-1. Download `MasteryCamo-1.1.0.7z` from the release link.
+1. Download `MasteryCamo-1.2.0.7z` from the release link.
 2. Extract with **7-Zip** directly into your SPT root folder (where `EscapeFromTarkov.exe` is located) so it merges:
    - `BepInEx/plugins/MasteryCamo/`
    - `SPT_Runtime/user/mods/MasteryCamo/`
 3. Launch the SPT server and client.
 
-Your saved weapons, global module rules (`template_layers.json`), bot tier config (`bot_tiers.json`), and editor overrides (`camos/overrides/`) live outside the core mod binaries and persist across updates.
+Your saved weapons, global module rules (`template_layers.json`), progression settings (`progression.json`), bot tier config (`bot_tiers.json`), and editor overrides (`camos/overrides/`) live outside the core mod binaries and persist across updates.
 
 ## Configuration (BepInEx F12 Menu)
 
@@ -75,4 +80,5 @@ Your saved weapons, global module rules (`template_layers.json`), bot tier confi
 
 - **Source Code (MIT License):** https://github.com/Spangls/MasteryCamo
 - **Guide to Adding Custom Camos (Textures, JSON Presets & Shaders):** https://github.com/Spangls/MasteryCamo/blob/main/docs/ADDING_CAMOS.md
+- **Mastery Progression Guide (`progression.json`):** https://github.com/Spangls/MasteryCamo/blob/main/docs/PROGRESSION.md
 - **Architecture & Developer/Agent Guide:** https://github.com/Spangls/MasteryCamo/blob/main/ARCHITECTURE.md

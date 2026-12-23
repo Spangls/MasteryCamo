@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 83;
+        private const int CurrentPresetSchemaVersion = 85;
 
         private void EnsureDefaultPresets()
         {
@@ -750,7 +750,7 @@ namespace MasteryCamo.Client
                             { "_WarpSpeed", 0.0f },
                             { "_DualLayerMix", 0.0f },
                             { "_BlackFloor", 0.03f },
-                            { "_L1StarIntensity", 0.52f },
+                            { "_L1StarIntensity", 0.90f },
                             { "_EmissionStrength", 0.60f },
                             { "_SaturationBoost", 1.06f },
                             { "_ContrastGain", 1.08f },
@@ -759,8 +759,8 @@ namespace MasteryCamo.Client
                             { "_L2WarpStrength", 0.08f },
                             { "_L2WarpScale", 2.1f },
                             { "_L2WarpSharpness", 1.85f },
-                            { "_L2StarEmission", 1.35f },
-                            { "_L2TwinkleSpeed", 2.6f },
+                            { "_L2StarEmission", 0.45f },
+                            { "_L2TwinkleSpeed", 1.1f },
                             { "_L2BaseLift", 0.14f }
                         }
                     }

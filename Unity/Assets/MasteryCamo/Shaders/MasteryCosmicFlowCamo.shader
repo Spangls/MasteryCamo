@@ -105,7 +105,7 @@ Shader "MasteryCamo/CosmicFlow"
         _WarpSpeed ("L1 Warp Drift Speed", Float) = 0.0
         _DualLayerMix ("L1 Second Veil Blend", Range(0, 1)) = 0.0
         _BlackFloor ("L1 Black Space Floor", Range(0, 0.25)) = 0.03
-        _L1StarIntensity ("L1 Void Starfield", Range(0, 2.5)) = 0.52
+        _L1StarIntensity ("L1 Void Starfield", Range(0, 2.5)) = 0.90
         _EmissionStrength ("L1 Nebula Glow", Range(0, 2.5)) = 0.60
         _SaturationBoost ("L1 Saturation", Range(0.5, 2.0)) = 1.06
         _ContrastGain ("L1 Contrast / Brightness", Range(0.5, 2.0)) = 1.08
@@ -114,8 +114,8 @@ Shader "MasteryCamo/CosmicFlow"
         _L2WarpStrength ("L2 Organic Warp Strength", Range(0, 0.5)) = 0.08
         _L2WarpScale ("L2 Warp Wave Scale", Range(0.1, 5.0)) = 2.1
         _L2WarpSharpness ("L2 Warp Isolation", Range(0.5, 5.0)) = 1.85
-        _L2StarEmission ("L2 Star Glow", Range(0, 3.0)) = 1.35
-        _L2TwinkleSpeed ("L2 Star Twinkle Speed", Range(0, 6.0)) = 2.6
+        _L2StarEmission ("L2 Star Glow", Range(0, 3.0)) = 0.45
+        _L2TwinkleSpeed ("L2 Star Twinkle Speed", Range(0, 6.0)) = 1.1
         _L2BaseLift ("L2 Space Base Lift", Range(0, 0.35)) = 0.14
     }
 
@@ -282,7 +282,7 @@ Shader "MasteryCamo/CosmicFlow"
             float2 starPos = 0.16 + rnd2 * 0.68;
             float dist = length(f - starPos);
             float core = pow(saturate(1.0 - dist * sizeSharp), powerVal);
-            float tw = 0.72 + 0.28 * sin(twinklePhase + rnd.y * 6.28318 + rnd2.x * 11.0);
+            float tw = 0.88 + 0.12 * sin(twinklePhase + rnd.y * 6.28318 + rnd2.x * 11.0);
             fixed3 tint = lerp(fixed3(0.76, 0.88, 1.0), fixed3(1.0, 0.90, 0.78), rnd.y);
             tint = lerp(tint, fixed3(1.0, 1.0, 1.0), 0.55);
             return tint * (active * core * tw);
@@ -298,7 +298,7 @@ Shader "MasteryCamo/CosmicFlow"
             float angleDeg)
         {
             fixed3 result = fixed3(0.0, 0.0, 0.0);
-            float twPhase = _Time.y * 2.4;
+            float twPhase = _Time.y * 1.1;
             if (_ProjectionMode > 0.5)
             {
                 float2 uvProj = RotateUVAngle(RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale, angleDeg) + _GlobalTextureOffset.xy + uvOffset;
@@ -389,16 +389,16 @@ Shader "MasteryCamo/CosmicFlow"
                 }
 
                 float peakCh = max(neb.r, max(neb.g, neb.b));
-                float peakShimmer = 1.0 + 0.14 * smoothstep(0.55, 0.95, peakCh) * sin(_Time.y * 3.1 + dot(IN.localPos, float3(29.0, 47.0, 19.0)));
-                fixed3 rawEmit = neb * (_EmissionStrength * peakShimmer) + l1Stars;
+                float peakShimmer = 1.0 + 0.04 * smoothstep(0.55, 0.95, peakCh) * sin(_Time.y * 1.6 + dot(IN.localPos, float3(29.0, 47.0, 19.0)));
+                fixed3 rawEmit = neb * (_EmissionStrength * peakShimmer) + l1Stars * 0.35;
                 float pMax = max(rawEmit.r, max(rawEmit.g, rawEmit.b));
-                fixed3 safeEmit = rawEmit / (1.0 + pMax * 0.42) + l1Stars * 0.85;
+                fixed3 safeEmit = rawEmit / (1.0 + pMax * 0.52);
                 fixed3 l1Emit = _Layer1Emission.rgb * _Layer1EmissionIntensity + safeEmit * (envBrightScale * lerp(0.60, 1.0, s.detailAO));
 
                 float coatEdge = pow(1.0 - s.ndotv, max(_FresnelPower, 1.0));
                 fixed3 l1Spec = lerp(fixed3(0.14, 0.15, 0.17), fixed3(0.36, 0.40, 0.46) + saturate(neb) * 0.16, coatEdge * saturate(_FresnelIntensity * 2.5));
 
-                accumAlbedo += saturate(neb * 0.62 + fixed3(0.038, 0.042, 0.048)) * nw1;
+                accumAlbedo += saturate(neb * 0.62 + l1Stars * 0.45 + fixed3(0.038, 0.042, 0.048)) * nw1;
                 accumMetallic += _Layer1Metallic * nw1;
                 accumSmooth += _Layer1Smoothness * nw1;
                 accumEmission += l1Emit * nw1;
@@ -428,11 +428,14 @@ Shader "MasteryCamo/CosmicFlow"
                 float wavePhase = dot(IN.localPos, float3(14.0, -22.0, 18.0)) - _Time.y * _L2TwinkleSpeed;
                 float waveGlow = 0.55 + 0.45 * sin(wavePhase);
                 float starPhase = 0.65 + 0.35 * sin(_Time.y * (_L2TwinkleSpeed * 1.45) + dot(IN.localPos, float3(73.1, 119.7, 57.3)));
-                float tw = lerp(0.45, 1.35, waveGlow * starPhase);
+                float tw = lerp(0.84, 1.04, waveGlow * starPhase);
 
-                fixed3 l2Albedo = saturate(l2Raw + fixed3(_L2BaseLift * 0.96, _L2BaseLift * 0.98, _L2BaseLift * 1.04));
-                float l2EmitScale = lerp(lerp(0.85, 0.80, _InRaid), 1.18, previewLift);
-                fixed3 l2Emit = _Layer2Emission.rgb * _Layer2EmissionIntensity + l2Raw * (starMask * tw * _L2StarEmission * l2EmitScale);
+                fixed3 l2Albedo = saturate(l2Raw * 1.12 + fixed3(_L2BaseLift * 0.96, _L2BaseLift * 0.98, _L2BaseLift * 1.04));
+                float l2EmitScale = lerp(lerp(0.75, 0.70, _InRaid), 1.00, previewLift);
+                fixed3 l2RawEmit = l2Raw * (starMask * tw * _L2StarEmission * l2EmitScale);
+                float l2Max = max(l2RawEmit.r, max(l2RawEmit.g, l2RawEmit.b));
+                fixed3 l2SafeEmit = l2RawEmit / (1.0 + l2Max * 0.65);
+                fixed3 l2Emit = _Layer2Emission.rgb * _Layer2EmissionIntensity + l2SafeEmit;
 
                 accumAlbedo += l2Albedo * nw2;
                 accumMetallic += _Layer2Metallic * nw2;
