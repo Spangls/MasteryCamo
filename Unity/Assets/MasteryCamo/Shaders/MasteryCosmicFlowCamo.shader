@@ -154,44 +154,6 @@ Shader "MasteryCamo/CosmicFlow"
         half _L2TwinkleSpeed;
         half _L2BaseLift;
 
-        float2 RotateUVAngle(float2 uv, float deg)
-        {
-            if (abs(deg) < 0.001) return uv;
-            float r = deg * 0.0174532925;
-            float c = cos(r);
-            float s = sin(r);
-            return float2(uv.x * c + uv.y * s, -uv.x * s + uv.y * c);
-        }
-
-        fixed4 SampleZUpFlow(
-            sampler2D tex,
-            float2 uv,
-            float3 pos,
-            float3 localNormal,
-            float3 triW,
-            float2 layerTiling,
-            float2 uvOffset,
-            float angleDeg)
-        {
-            fixed4 result = fixed4(0.0, 0.0, 0.0, 1.0);
-            if (_ProjectionMode > 0.5)
-            {
-                float2 uvProj = RotateUVAngle(RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale, angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                result = tex2D(tex, uvProj);
-            }
-            else
-            {
-                float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
-                float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float archV = ComputeArchV(pos);
-                float2 uvU = RotateUVAngle(RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                float2 uvY = RotateUVAngle(RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
-                result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
-            }
-            return result;
-        }
-
         float2 SampleWarpField(
             float2 uv,
             float3 pos,
@@ -293,20 +255,17 @@ Shader "MasteryCamo/CosmicFlow"
             float twPhase = _Time.y * 1.1;
             if (_ProjectionMode > 0.5)
             {
-                float2 uvProj = RotateUVAngle(RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale, angleDeg) + _GlobalTextureOffset.xy + uvOffset;
+                float2 uvProj = RotateUVCW(RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale, angleDeg) + _GlobalTextureOffset.xy + uvOffset;
                 result = EvalStarLayer(uvProj, 34.0, 0.14, 5.6, 2.5, twPhase) * 1.15
                        + EvalStarLayer(uvProj + float2(0.37, 0.53), 65.0, 0.16, 5.2, 2.4, twPhase * 1.3) * 0.75;
             }
             else
             {
-                float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
-                float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float archV = ComputeArchV(pos);
-                float2 uvU = RotateUVAngle(RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                float2 uvY = RotateUVAngle(RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
+                float2 uvU, uvY;
+                float wY;
+                EvalArchZUpUV(pos, localNormal, layerTiling * _TriplanarScale * _GlobalTextureScale, angleDeg, uvOffset, 0.0, uvU, uvY, wY);
                 fixed3 sU = EvalStarLayer(uvU, 34.0, 0.14, 5.6, 2.5, twPhase) * 1.15 + EvalStarLayer(uvU + float2(0.37, 0.53), 65.0, 0.16, 5.2, 2.4, twPhase * 1.3) * 0.75;
                 fixed3 sY = EvalStarLayer(uvY, 34.0, 0.14, 5.6, 2.5, twPhase) * 1.15 + EvalStarLayer(uvY + float2(0.37, 0.53), 65.0, 0.16, 5.2, 2.4, twPhase * 1.3) * 0.75;
-                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
                 result = lerp(sU, sY, wY);
             }
             return result;
@@ -347,12 +306,12 @@ Shader "MasteryCamo/CosmicFlow"
                     }
 
                     offA += warp;
-                    fixed3 cA = SampleZUpFlow(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer1Tiling.xy, offA, _TexAngle).rgb;
+                    fixed3 cA = SampleArchTexZUp(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer1Tiling.xy, offA, _TexAngle, 0.0).rgb;
 
                     if (_DualLayerMix > 0.001)
                     {
                         float2 offB = -frac(float2(-_FlowSpeedX * 0.55, _FlowSpeedY * 1.35 + 0.018) * _Time.y) - warp * 0.7 + float2(0.37, 0.61);
-                        fixed3 cB = SampleZUpFlow(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer1Tiling.xy * 1.28, offB, _TexAngle).rgb;
+                        fixed3 cB = SampleArchTexZUp(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer1Tiling.xy * 1.28, offB, _TexAngle, 0.0).rgb;
                         fixed3 dualMix = max(cA, cB * 0.88) * 0.72 + (cA + cB) * 0.24;
                         neb = _Layer1Color.rgb * lerp(cA, dualMix, _DualLayerMix);
                     }
@@ -411,7 +370,7 @@ Shader "MasteryCamo/CosmicFlow"
                                * (_Layer2Tiling.xy * _TriplanarScale * 0.14);
                     }
                     float2 l2Off = -frac(float2(_L2FlowSpeedX, _L2FlowSpeedY) * _Time.y) + l2Warp;
-                    l2Raw = _Layer2Color.rgb * SampleZUpFlow(_Layer2Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer2Tiling.xy, l2Off, 0.0).rgb;
+                    l2Raw = _Layer2Color.rgb * SampleArchTexZUp(_Layer2Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer2Tiling.xy, l2Off, 0.0, 0.0).rgb;
                 }
 
                 float lumMax = max(l2Raw.r, max(l2Raw.g, l2Raw.b));
@@ -437,7 +396,7 @@ Shader "MasteryCamo/CosmicFlow"
             if (nw3 > 0.001)
             {
                 fixed4 l3Sample = (_Layer3UseTex > 0.5)
-                    ? SampleZUpFlow(_Layer3Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer3Tiling.xy, float2(0.0, 0.0), 0.0)
+                    ? SampleArchTexZUp(_Layer3Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer3Tiling.xy, float2(0.0, 0.0), 0.0, 0.0)
                     : fixed4(1.0, 1.0, 1.0, 1.0);
                 fixed3 l3Col = _Layer3Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), l3Sample.rgb, _Layer3TexStrength);
                 fixed3 l3Emit = _Layer3Emission.rgb * _Layer3EmissionIntensity;

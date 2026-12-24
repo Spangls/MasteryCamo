@@ -141,27 +141,6 @@ Shader "MasteryCamo/ReliefMetallic"
         half _L2BaseBrightness;
         half _L2AccentGain;
 
-        fixed4 SampleZUpColor(sampler2D tex, float2 uv, float3 pos, float3 localNormal, float3 triW, float2 layerTiling)
-        {
-            fixed4 result = fixed4(1.0, 1.0, 1.0, 1.0);
-            if (_ProjectionMode > 0.5)
-            {
-                float2 uvProj = RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale + _GlobalTextureOffset.xy;
-                result = tex2D(tex, uvProj);
-            }
-            else
-            {
-                float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
-                float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float archV = ComputeArchV(pos);
-                float2 uvU = RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                float2 uvY = RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
-                result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
-            }
-            return result;
-        }
-
         float SampleReliefShaped(sampler2D tex, float2 uv, float clipHi)
         {
             return smoothstep(0.02, max(clipHi, 0.15), tex2D(tex, uv).r);
@@ -195,12 +174,10 @@ Shader "MasteryCamo/ReliefMetallic"
             {
                 float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float archV = ComputeArchV(pos);
                 float3 tArch = ComputeArchTangent(pos);
-                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
-
-                float2 uvU = RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                float2 uvY = RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                float2 uvU, uvY;
+                float wY;
+                EvalArchZUpUV(pos, localNormal, scale, 0.0, float2(0.0, 0.0), 0.0, uvU, uvY, wY);
 
                 float hUC = tex2D(tex, uvU).r;
                 float hUU1 = SampleReliefShaped(tex, uvU + float2(eps, 0.0), clipHi);
@@ -246,7 +223,7 @@ Shader "MasteryCamo/ReliefMetallic"
             if (nw1 > 0.001)
             {
                 fixed4 l1Sample = (_Layer1UseTex > 0.5)
-                    ? SampleZUpColor(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer1Tiling.xy)
+                    ? SampleArchTexZUp(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer1Tiling.xy, float2(0.0, 0.0), 0.0, 0.0)
                     : fixed4(1.0, 1.0, 1.0, 1.0);
                 fixed3 l1Col = saturate(_Layer1Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), l1Sample.rgb, _Layer1TexStrength) * _L1ColorGain);
                 float l1Met = _Layer1Metallic;
@@ -284,7 +261,7 @@ Shader "MasteryCamo/ReliefMetallic"
             if (nw2 > 0.001)
             {
                 fixed4 l2Sample = (_Layer2UseTex > 0.5)
-                    ? SampleZUpColor(_Layer2Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer2Tiling.xy)
+                    ? SampleArchTexZUp(_Layer2Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer2Tiling.xy, float2(0.0, 0.0), 0.0, 0.0)
                     : fixed4(1.0, 1.0, 1.0, 1.0);
                 fixed3 rawL2 = _Layer2Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), l2Sample.rgb, _Layer2TexStrength);
                 fixed3 l2Col = saturate(rawL2 * _L2BaseBrightness);
@@ -320,7 +297,7 @@ Shader "MasteryCamo/ReliefMetallic"
             if (nw3 > 0.001)
             {
                 fixed4 l3Sample = (_Layer3UseTex > 0.5)
-                    ? SampleZUpColor(_Layer3Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer3Tiling.xy)
+                    ? SampleArchTexZUp(_Layer3Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer3Tiling.xy, float2(0.0, 0.0), 0.0, 0.0)
                     : fixed4(1.0, 1.0, 1.0, 1.0);
                 fixed3 l3Col = _Layer3Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), l3Sample.rgb, _Layer3TexStrength);
                 fixed3 l3Emit = _Layer3Emission.rgb * _Layer3EmissionIntensity;

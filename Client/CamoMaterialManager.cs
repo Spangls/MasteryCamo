@@ -720,8 +720,7 @@ namespace MasteryCamo.Client
                     if (IsMasteryCamoShader(mat))
                     {
                         mat.SetVector(WeaponLengthAxisId, axis);
-                        if (mat.HasProperty(TriplanarWrapOffsetsId))
-                            mat.SetVector(TriplanarWrapOffsetsId, rWrap);
+                        mat.SetVector(TriplanarWrapOffsetsId, rWrap);
                     }
                 }
             }
@@ -1665,8 +1664,7 @@ namespace MasteryCamo.Client
             mat.SetVector(GlobalTextureOffsetId, new Vector4(offX, offY, 0f, 0f));
             mat.SetMatrix(AttachmentToWeaponMatrixId, attachmentToWeapon);
             mat.SetVector(WeaponLengthAxisId, weaponLengthAxis);
-            if (mat.HasProperty(TriplanarWrapOffsetsId))
-                mat.SetVector(TriplanarWrapOffsetsId, triplanarWrapOffsets);
+            mat.SetVector(TriplanarWrapOffsetsId, triplanarWrapOffsets);
 
             if (preset != null)
             {

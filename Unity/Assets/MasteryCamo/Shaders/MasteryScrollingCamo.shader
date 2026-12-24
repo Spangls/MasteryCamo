@@ -124,47 +124,6 @@ Shader "MasteryCamo/ScrollingTexture"
         half _BrightnessGain;
         float _TopEdgeOffset;
 
-        float2 RotateUVAngle(float2 uv, float deg)
-        {
-            if (abs(deg) <= 0.001)
-                return uv;
-
-            float rad = deg * 0.01745329252;
-            float s = sin(rad);
-            float c = cos(rad);
-            return float2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
-        }
-
-        fixed4 SampleScrollingLayerTex(sampler2D tex, float2 uv, float3 pos, float3 localNormal, float3 triW, float2 layerTiling, float2 scrollOffset)
-        {
-            fixed4 result = fixed4(1.0, 1.0, 1.0, 1.0);
-            if (_ProjectionMode > 0.5)
-            {
-                float2 baseUv = RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale;
-                result = tex2D(tex, RotateUVAngle(baseUv, _ScrollAngle) + _GlobalTextureOffset.xy + scrollOffset);
-            }
-            else
-            {
-                float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float archR = (_TriplanarWrapOffsets.z > 0.001) ? _TriplanarWrapOffsets.z : 0.032;
-                float dx = pos.x - _TriplanarWrapOffsets.x;
-                float dz = pos.z - _TriplanarWrapOffsets.y;
-                float archV = (dz >= 0.0)
-                    ? (archR * atan2(dx, max(dz, 1e-5)))
-                    : ((dx < 0.0) ? (-archR * 1.5707963 + dz) : (archR * 1.5707963 - dz));
-                float2 baseU = float2(pos.y, archV + _TopEdgeOffset) * scale;
-                float2 uvU = RotateUVAngle(RotateUV90CW(baseU, _GlobalTextureRotation), _ScrollAngle) + _GlobalTextureOffset.xy + scrollOffset;
-
-                float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
-                float2 baseY = float2(sy * pos.x, pos.z) * scale;
-                float2 uvY = RotateUVAngle(RotateUV90CW(baseY, _GlobalTextureRotation), _ScrollAngle) + _GlobalTextureOffset.xy + scrollOffset;
-
-                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
-                result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
-            }
-            return result;
-        }
-
         void surf(Input IN, inout SurfaceOutputStandardSpecular o)
         {
             MasteryBaseState s = InitMasteryBase(IN);
@@ -172,7 +131,7 @@ Shader "MasteryCamo/ScrollingTexture"
             if (s.masteryMask > 0.001 && _Layer1UseTex > 0.5)
             {
                 float2 scrollOff = -frac(float2(_ScrollSpeedX, _ScrollSpeedY) * _Time.y);
-                fixed4 scSample = SampleScrollingLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, s.triW, _Layer1Tiling.xy, scrollOff);
+                fixed4 scSample = SampleArchTexZUp(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer1Tiling.xy, scrollOff, -_ScrollAngle, _TopEdgeOffset);
                 fixed3 rawCol = _Layer1Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), scSample.rgb, _Layer1TexStrength);
 
                 float luma = dot(rawCol, float3(0.299, 0.587, 0.114));

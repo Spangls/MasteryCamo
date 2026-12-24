@@ -197,6 +197,60 @@ float3 ComputeArchTangent(float3 pos)
         : ((dx < 0.0) ? float3(0.0, 0.0, 1.0) : float3(0.0, 0.0, -1.0));
 }
 
+float2 RotateUVCW(float2 uv, float deg)
+{
+    if (abs(deg) < 0.001) return uv;
+    float r = deg * 0.01745329252;
+    float c = cos(r);
+    float s = sin(r);
+    return float2(uv.x * c + uv.y * s, -uv.x * s + uv.y * c);
+}
+
+void EvalArchZUpUV(
+    float3 pos,
+    float3 localNormal,
+    float2 scale,
+    float angleDegCW,
+    float2 uvOffset,
+    float archVOffset,
+    out float2 uvU,
+    out float2 uvY,
+    out float wY)
+{
+    float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
+    float archV = ComputeArchV(pos) + archVOffset;
+    uvU = RotateUVCW(RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation), angleDegCW) + _GlobalTextureOffset.xy + uvOffset;
+    uvY = RotateUVCW(RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation), angleDegCW) + _GlobalTextureOffset.xy + uvOffset;
+    wY = smoothstep(0.68, 0.92, abs(localNormal.y));
+}
+
+fixed4 SampleArchTexZUp(
+    sampler2D tex,
+    float2 uv,
+    float3 pos,
+    float3 localNormal,
+    float2 layerTiling,
+    float2 uvOffset,
+    float angleDegCW,
+    float archVOffset)
+{
+    fixed4 result = fixed4(1.0, 1.0, 1.0, 1.0);
+    if (_ProjectionMode > 0.5)
+    {
+        float2 baseUv = RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale;
+        result = tex2D(tex, RotateUVCW(baseUv, angleDegCW) + _GlobalTextureOffset.xy + uvOffset);
+    }
+    else
+    {
+        float2 uvU = float2(0.0, 0.0);
+        float2 uvY = float2(0.0, 0.0);
+        float wY = 0.0;
+        EvalArchZUpUV(pos, localNormal, layerTiling * _TriplanarScale * _GlobalTextureScale, angleDegCW, uvOffset, archVOffset, uvU, uvY, wY);
+        result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
+    }
+    return result;
+}
+
 fixed4 SampleArchWrap(sampler2D tex, float3 pos, float3 localNormal, float2 scale, float2 offset)
 {
     float archV = ComputeArchV(pos);

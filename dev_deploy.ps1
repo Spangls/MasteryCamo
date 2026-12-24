@@ -57,6 +57,11 @@ try {
                 $summary | ForEach-Object { Write-Output ('  ' + $_.Line.Trim()) }
             }
         }
+        $builtBundle = Join-Path $repoRoot 'Assets\Bundles\masterycamo_shaders.bundle'
+        $stagedBundleDir = Join-Path $repoRoot 'dist\BepInEx\plugins\MasteryCamo\bundles'
+        if ((Test-Path -LiteralPath $builtBundle) -and (Test-Path -LiteralPath $stagedBundleDir)) {
+            Copy-Item -LiteralPath $builtBundle -Destination (Join-Path $stagedBundleDir 'masterycamo_shaders.bundle') -Force
+        }
         Write-Output ("Shader step finished in {0:N1}s" -f $sw.Elapsed.TotalSeconds)
     }
 
@@ -80,9 +85,22 @@ try {
         $distDll = Join-Path $distPlugins 'MasteryCamo.Client.dll'
         $liveDll = Join-Path $livePlugins 'MasteryCamo.Client.dll'
 
-        if (Test-Path -LiteralPath $distBundle) {
+        $srcBundle = Join-Path $repoRoot 'Assets\Bundles\masterycamo_shaders.bundle'
+        $deployBundle = $null
+        if ((Test-Path -LiteralPath $srcBundle) -and (Test-Path -LiteralPath $distBundle)) {
+            if ((Get-Item -LiteralPath $srcBundle).LastWriteTimeUtc -ge (Get-Item -LiteralPath $distBundle).LastWriteTimeUtc) {
+                Copy-Item -LiteralPath $srcBundle -Destination $distBundle -Force
+            }
+            $deployBundle = $distBundle
+        } elseif (Test-Path -LiteralPath $srcBundle) {
+            $deployBundle = $srcBundle
+        } elseif (Test-Path -LiteralPath $distBundle) {
+            $deployBundle = $distBundle
+        }
+
+        if ($deployBundle) {
             New-Item -ItemType Directory -Force -Path $liveBundleDir | Out-Null
-            Copy-Item -LiteralPath $distBundle -Destination $liveBundle -Force
+            Copy-Item -LiteralPath $deployBundle -Destination $liveBundle -Force
             $bi = Get-Item -LiteralPath $liveBundle
             Write-Output ("Deployed bundle: {0} ({1} bytes, {2:HH:mm:ss})" -f $bi.FullName, $bi.Length, $bi.LastWriteTime)
         } else {
