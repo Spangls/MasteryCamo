@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 85;
+        private const int CurrentPresetSchemaVersion = 87;
 
         private void EnsureDefaultPresets()
         {
@@ -639,7 +639,8 @@ namespace MasteryCamo.Client
                             { "_ScrollAngle", 0.0f },
                             { "_SelfLitStrength", 0.26f },
                             { "_SaturationBoost", 1.08f },
-                            { "_BrightnessGain", 1.04f }
+                            { "_BrightnessGain", 1.04f },
+                            { "_TopEdgeOffset", -0.013f }
                         }
                     },
                     UnlockRequirement = new UnlockRequirement

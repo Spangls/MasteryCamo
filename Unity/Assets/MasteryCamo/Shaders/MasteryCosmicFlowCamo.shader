@@ -55,6 +55,7 @@ Shader "MasteryCamo/CosmicFlow"
 
         [Header(Mastery Shared)]
         _WeaponLengthAxis ("Weapon Length Axis", Vector) = (0, 0, 2.5, 0)
+        _TriplanarWrapOffsets ("Auto Arch Wrap Params (XYZ=cx,cz,R)", Vector) = (0, 0, 0, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 1, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
         _VeinTex ("Seamless Voronoi Veins", 2D) = "black" {}
@@ -180,13 +181,13 @@ Shader "MasteryCamo/CosmicFlow"
             }
             else
             {
-                float sx = (localNormal.x >= 0.0) ? 1.0 : -1.0;
                 float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float2 uvX = RotateUVAngle(RotateUV90CW(float2(-sx * pos.y, pos.z) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
+                float archV = ComputeArchV(pos);
+                float2 uvU = RotateUVAngle(RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
                 float2 uvY = RotateUVAngle(RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                float2 uvZ = RotateUVAngle(RotateUV90CW(float2(pos.y, pos.x) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                result = tex2D(tex, uvX) * triW.x + tex2D(tex, uvY) * triW.y + tex2D(tex, uvZ) * triW.z;
+                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
+                result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
             }
             return result;
         }
@@ -222,35 +223,26 @@ Shader "MasteryCamo/CosmicFlow"
             }
             else
             {
-                float sx = (localNormal.x >= 0.0) ? 1.0 : -1.0;
                 float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
-                float2 baseX = float2(-sx * pos.y, pos.z);
+                float2 baseU = float2(pos.y, ComputeArchV(pos));
                 float2 baseY = float2(sy * pos.x, pos.z);
-                float2 baseZ = float2(pos.y, pos.x);
+                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
 
-                float2 uvX = baseX * warpScale + warpOff;
+                float2 uvU = baseU * warpScale + warpOff;
                 float2 uvY = baseY * warpScale + warpOff;
-                float2 uvZ = baseZ * warpScale + warpOff;
-                float2 rX = float2(uvX.x * c - uvX.y * s, uvX.x * s + uvX.y * c) * aniso;
+                float2 rU = float2(uvU.x * c - uvU.y * s, uvU.x * s + uvU.y * c) * aniso;
                 float2 rY = float2(uvY.x * c - uvY.y * s, uvY.x * s + uvY.y * c) * aniso;
-                float2 rZ = float2(uvZ.x * c - uvZ.y * s, uvZ.x * s + uvZ.y * c) * aniso;
-                nRidge = tex2Dlod(_NoiseTex, float4(rX, 0.0, 1.8)).rg * triW.x
-                       + tex2Dlod(_NoiseTex, float4(rY, 0.0, 1.8)).rg * triW.y
-                       + tex2Dlod(_NoiseTex, float4(rZ, 0.0, 1.8)).rg * triW.z;
+                nRidge = lerp(tex2Dlod(_NoiseTex, float4(rU, 0.0, 1.8)).rg, tex2Dlod(_NoiseTex, float4(rY, 0.0, 1.8)).rg, wY);
 
                 if (_WarpChaos > 0.001)
                 {
                     float bs = warpScale * 1.35;
                     float2 bOff = warpOff + float2(0.37, 0.61);
-                    float2 buX = baseX * bs + bOff;
+                    float2 buU = baseU * bs + bOff;
                     float2 buY = baseY * bs + bOff;
-                    float2 buZ = baseZ * bs + bOff;
-                    float2 bX = float2(buX.x * cb - buX.y * sb, buX.x * sb + buX.y * cb);
+                    float2 bU = float2(buU.x * cb - buU.y * sb, buU.x * sb + buU.y * cb);
                     float2 bY = float2(buY.x * cb - buY.y * sb, buY.x * sb + buY.y * cb);
-                    float2 bZ = float2(buZ.x * cb - buZ.y * sb, buZ.x * sb + buZ.y * cb);
-                    nBlob = tex2Dlod(_NoiseTex, float4(bX, 0.0, 1.5)).rg * triW.x
-                          + tex2Dlod(_NoiseTex, float4(bY, 0.0, 1.5)).rg * triW.y
-                          + tex2Dlod(_NoiseTex, float4(bZ, 0.0, 1.5)).rg * triW.z;
+                    nBlob = lerp(tex2Dlod(_NoiseTex, float4(bU, 0.0, 1.5)).rg, tex2Dlod(_NoiseTex, float4(bY, 0.0, 1.5)).rg, wY);
                 }
             }
 
@@ -307,16 +299,15 @@ Shader "MasteryCamo/CosmicFlow"
             }
             else
             {
-                float sx = (localNormal.x >= 0.0) ? 1.0 : -1.0;
                 float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float2 uvX = RotateUVAngle(RotateUV90CW(float2(-sx * pos.y, pos.z) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
+                float archV = ComputeArchV(pos);
+                float2 uvU = RotateUVAngle(RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
                 float2 uvY = RotateUVAngle(RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                float2 uvZ = RotateUVAngle(RotateUV90CW(float2(pos.y, pos.x) * scale, _GlobalTextureRotation), angleDeg) + _GlobalTextureOffset.xy + uvOffset;
-                fixed3 sX = EvalStarLayer(uvX, 34.0, 0.14, 5.6, 2.5, twPhase) * 1.15 + EvalStarLayer(uvX + float2(0.37, 0.53), 65.0, 0.16, 5.2, 2.4, twPhase * 1.3) * 0.75;
+                fixed3 sU = EvalStarLayer(uvU, 34.0, 0.14, 5.6, 2.5, twPhase) * 1.15 + EvalStarLayer(uvU + float2(0.37, 0.53), 65.0, 0.16, 5.2, 2.4, twPhase * 1.3) * 0.75;
                 fixed3 sY = EvalStarLayer(uvY, 34.0, 0.14, 5.6, 2.5, twPhase) * 1.15 + EvalStarLayer(uvY + float2(0.37, 0.53), 65.0, 0.16, 5.2, 2.4, twPhase * 1.3) * 0.75;
-                fixed3 sZ = EvalStarLayer(uvZ, 34.0, 0.14, 5.6, 2.5, twPhase) * 1.15 + EvalStarLayer(uvZ + float2(0.37, 0.53), 65.0, 0.16, 5.2, 2.4, twPhase * 1.3) * 0.75;
-                result = sX * triW.x + sY * triW.y + sZ * triW.z;
+                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
+                result = lerp(sU, sY, wY);
             }
             return result;
         }

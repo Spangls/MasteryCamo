@@ -169,6 +169,7 @@ Material:
     - _StickerDir5: {r: 1, g: 0, b: 0, a: 0.92}
     - _StickerDir6: {r: 1, g: 0, b: 0, a: 0.92}
     - _StickerDir7: {r: 1, g: 0, b: 0, a: 0.92}
+    - _TriplanarWrapOffsets: {r: 0, g: 0, b: 0, a: 0}
     - _VeinColor: {r: 0.78, g: 0.27999997, b: 1, a: 1}
     - _WeaponLengthAxis: {r: 0, g: 0, b: 2.5, a: 0}
   m_BuildTextureStacks: []

@@ -55,6 +55,7 @@ Shader "MasteryCamo/ReliefMetallic"
 
         [Header(Mastery Shared)]
         _WeaponLengthAxis ("Weapon Length Axis", Vector) = (0, 0, 2.5, 0)
+        _TriplanarWrapOffsets ("Auto Arch Wrap Params (XYZ=cx,cz,R)", Vector) = (0, 0, 0, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 1, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
         _VeinTex ("Seamless Voronoi Veins", 2D) = "black" {}
@@ -150,13 +151,13 @@ Shader "MasteryCamo/ReliefMetallic"
             }
             else
             {
-                float sx = (localNormal.x >= 0.0) ? 1.0 : -1.0;
                 float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float2 uvX = RotateUV90CW(float2(-sx * pos.y, pos.z) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                float archV = ComputeArchV(pos);
+                float2 uvU = RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
                 float2 uvY = RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                float2 uvZ = RotateUV90CW(float2(pos.y, pos.x) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                result = tex2D(tex, uvX) * triW.x + tex2D(tex, uvY) * triW.y + tex2D(tex, uvZ) * triW.z;
+                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
+                result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
             }
             return result;
         }
@@ -192,20 +193,21 @@ Shader "MasteryCamo/ReliefMetallic"
             }
             else
             {
-                float sx = (localNormal.x >= 0.0) ? 1.0 : -1.0;
                 float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
+                float archV = ComputeArchV(pos);
+                float3 tArch = ComputeArchTangent(pos);
+                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
 
-                float2 uvX = RotateUV90CW(float2(-sx * pos.y, pos.z) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                float2 uvU = RotateUV90CW(float2(pos.y, archV) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
                 float2 uvY = RotateUV90CW(float2(sy * pos.x, pos.z) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                float2 uvZ = RotateUV90CW(float2(pos.y, pos.x) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
 
-                float hXC = tex2D(tex, uvX).r;
-                float hXU1 = SampleReliefShaped(tex, uvX + float2(eps, 0.0), clipHi);
-                float hXU0 = SampleReliefShaped(tex, uvX - float2(eps, 0.0), clipHi);
-                float hXV1 = SampleReliefShaped(tex, uvX + float2(0.0, eps), clipHi);
-                float hXV0 = SampleReliefShaped(tex, uvX - float2(0.0, eps), clipHi);
-                float2 gX = RotateGrad90CCW(float2(hXU1 - hXU0, hXV1 - hXV0), _GlobalTextureRotation) * 1.25;
+                float hUC = tex2D(tex, uvU).r;
+                float hUU1 = SampleReliefShaped(tex, uvU + float2(eps, 0.0), clipHi);
+                float hUU0 = SampleReliefShaped(tex, uvU - float2(eps, 0.0), clipHi);
+                float hUV1 = SampleReliefShaped(tex, uvU + float2(0.0, eps), clipHi);
+                float hUV0 = SampleReliefShaped(tex, uvU - float2(0.0, eps), clipHi);
+                float2 gU = RotateGrad90CCW(float2(hUU1 - hUU0, hUV1 - hUV0), _GlobalTextureRotation) * 1.25;
 
                 float hYC = tex2D(tex, uvY).r;
                 float hYU1 = SampleReliefShaped(tex, uvY + float2(eps, 0.0), clipHi);
@@ -214,18 +216,10 @@ Shader "MasteryCamo/ReliefMetallic"
                 float hYV0 = SampleReliefShaped(tex, uvY - float2(0.0, eps), clipHi);
                 float2 gY = RotateGrad90CCW(float2(hYU1 - hYU0, hYV1 - hYV0), _GlobalTextureRotation) * 1.25;
 
-                float hZC = tex2D(tex, uvZ).r;
-                float hZU1 = SampleReliefShaped(tex, uvZ + float2(eps, 0.0), clipHi);
-                float hZU0 = SampleReliefShaped(tex, uvZ - float2(eps, 0.0), clipHi);
-                float hZV1 = SampleReliefShaped(tex, uvZ + float2(0.0, eps), clipHi);
-                float hZV0 = SampleReliefShaped(tex, uvZ - float2(0.0, eps), clipHi);
-                float2 gZ = RotateGrad90CCW(float2(hZU1 - hZU0, hZV1 - hZV0), _GlobalTextureRotation) * 1.25;
-
-                heightVal = hXC * triW.x + hYC * triW.y + hZC * triW.z;
-                float3 gradX = float3(0.0, -sx * gX.x, gX.y);
+                heightVal = lerp(hUC, hYC, wY);
+                float3 gradU = float3(0.0, gU.x, 0.0) + tArch * gU.y;
                 float3 gradY = float3(sy * gY.x, 0.0, gY.y);
-                float3 gradZ = float3(gZ.y, gZ.x, 0.0);
-                gradLocal = gradX * triW.x + gradY * triW.y + gradZ * triW.z;
+                gradLocal = lerp(gradU, gradY, wY);
             }
         }
 

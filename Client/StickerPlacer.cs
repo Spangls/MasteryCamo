@@ -287,7 +287,7 @@ namespace MasteryCamo.Client
             return found;
         }
 
-        private static bool TryGetRendererLocalBounds(Renderer r, out Bounds localBounds)
+        internal static bool TryGetRendererLocalBounds(Renderer r, out Bounds localBounds)
         {
             if (r is MeshRenderer)
             {

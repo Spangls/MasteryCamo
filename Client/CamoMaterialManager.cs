@@ -64,6 +64,8 @@ namespace MasteryCamo.Client
             public readonly Dictionary<int, Matrix4x4> RendererToWeapon = new Dictionary<int, Matrix4x4>();
             public readonly Dictionary<string, Matrix4x4> SlotBoneToWeapon = new Dictionary<string, Matrix4x4>(StringComparer.Ordinal);
             public Vector4 WeaponLengthAxis = new Vector4(0f, 0f, 2.5f, 0f);
+            public Vector4 TriplanarWrapOffsets = Vector4.zero;
+            public readonly Dictionary<int, Vector4> ModuleWrapOffsets = new Dictionary<int, Vector4>();
         }
 
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -90,6 +92,7 @@ namespace MasteryCamo.Client
         private static readonly int GlobalTextureOffsetId = Shader.PropertyToID("_GlobalTextureOffset");
         private static readonly int AttachmentToWeaponMatrixId = Shader.PropertyToID("_AttachmentToWeaponMatrix");
         private static readonly int WeaponLengthAxisId = Shader.PropertyToID("_WeaponLengthAxis");
+        private static readonly int TriplanarWrapOffsetsId = Shader.PropertyToID("_TriplanarWrapOffsets");
 
         private static readonly int Layer1ColorId = Shader.PropertyToID("_Layer1Color");
         private static readonly int Layer1TexId = Shader.PropertyToID("_Layer1Tex");
@@ -693,8 +696,12 @@ namespace MasteryCamo.Client
                 return;
 
             Vector4 axis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
+            Vector4 wrapOffsets = ComputeWeaponWrapOffsets(weaponRootObj, spaceTransform, restCache);
             if (restCache != null)
+            {
                 restCache.WeaponLengthAxis = axis;
+                restCache.TriplanarWrapOffsets = wrapOffsets;
+            }
 
             if (_shaderProvider == null || !_shaderProvider.IsAvailable)
                 return;
@@ -704,11 +711,18 @@ namespace MasteryCamo.Client
                 if (!_patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup) || backup.OwnedInstances == null)
                     continue;
 
+                Vector4 rWrap = (restCache != null && restCache.ModuleWrapOffsets.TryGetValue(backup.OwnerPoolId, out Vector4 modWrap))
+                    ? modWrap
+                    : wrapOffsets;
                 for (int i = 0; i < backup.OwnedInstances.Count; i++)
                 {
                     Material mat = backup.OwnedInstances[i];
                     if (IsMasteryCamoShader(mat))
+                    {
                         mat.SetVector(WeaponLengthAxisId, axis);
+                        if (mat.HasProperty(TriplanarWrapOffsetsId))
+                            mat.SetVector(TriplanarWrapOffsetsId, rWrap);
+                    }
                 }
             }
         }
@@ -1245,6 +1259,7 @@ namespace MasteryCamo.Client
             if (_restPosesByRootKey.TryGetValue(cacheKey, out RestPoseCache existing))
             {
                 existing.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
+                existing.TriplanarWrapOffsets = ComputeWeaponWrapOffsets(weaponRootObj, spaceTransform, existing);
                 return existing;
             }
 
@@ -1267,6 +1282,7 @@ namespace MasteryCamo.Client
                 CollectRestSlotBones(poolObj, visitedPools, worldToWeapon, cache.SlotBoneToWeapon);
 
             cache.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
+            cache.TriplanarWrapOffsets = ComputeWeaponWrapOffsets(weaponRootObj, spaceTransform, cache);
             _restPosesByRootKey[cacheKey] = cache;
             return cache;
         }
@@ -1290,6 +1306,153 @@ namespace MasteryCamo.Client
             }
             float halfZ = Mathf.Max(ext.z, 0.12f);
             return new Vector4(0f, 0f, 1f / halfZ, b.center.z / halfZ);
+        }
+
+        private static readonly string[] TopBoundsExcludeTokens =
+        {
+            "scope", "sight", "mount", "tactical", "flashlight", "laser",
+            "muzzle", "silencer", "magazine", "mag_", "foregrip", "pistol_grip",
+            "stock", "bipod", "charge"
+        };
+
+        private static readonly string[] SeparateArchTokens =
+        {
+            "scope", "sight", "mount", "tactical", "flashlight", "laser",
+            "muzzle", "silencer", "magazine", "mag_", "foregrip", "bipod"
+        };
+
+        private static Vector4 ComputeArchFromBounds(Bounds b, float minArchH, float maxArchH, float minArchR, float maxArchR)
+        {
+            float centerX = b.center.x;
+            float halfW = Mathf.Clamp(b.extents.x * 0.85f, 0.010f, 0.042f);
+            float archH = Mathf.Clamp(Mathf.Max(halfW * 1.35f, b.extents.z * 0.50f), minArchH, maxArchH);
+            float archZ = b.max.z - archH;
+            float archR = Mathf.Clamp(0.5f * (halfW + archH), minArchR, maxArchR);
+            return new Vector4(centerX, archZ, archR, 0f);
+        }
+
+        private static Vector4 ComputeWeaponWrapOffsets(GameObject weaponRootObj, Transform spaceTransform, RestPoseCache restCache)
+        {
+            restCache?.ModuleWrapOffsets.Clear();
+            if (weaponRootObj == null || spaceTransform == null)
+                return Vector4.zero;
+
+            AssetPoolObject rootPool = weaponRootObj.GetComponent<AssetPoolObject>();
+            Renderer[] renderers = weaponRootObj.GetComponentsInChildren<Renderer>(true);
+            Bounds bodyBounds = new Bounds(Vector3.zero, Vector3.zero);
+            bool hasBody = false;
+            var moduleBounds = new Dictionary<int, Bounds>();
+            Matrix4x4 worldToRoot = spaceTransform.worldToLocalMatrix;
+
+            if (renderers != null)
+            {
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Renderer r = renderers[i];
+                    if (r == null || !CamoLayerClassifier.IsPaintableRenderer(r) || !StickerPlacer.TryGetRendererLocalBounds(r, out Bounds lb))
+                        continue;
+
+                    AssetPoolObject ownerPool = r.GetComponentInParent<AssetPoolObject>();
+                    bool isRootPool = rootPool != null && ownerPool == rootPool;
+                    bool isReceiver = false;
+                    bool excluded = false;
+                    bool separateArch = false;
+
+                    Transform cur = r.transform;
+                    while (cur != null && cur != weaponRootObj.transform)
+                    {
+                        string lower = cur.name.ToLowerInvariant();
+                        if (!excluded)
+                        {
+                            for (int t = 0; t < TopBoundsExcludeTokens.Length; t++)
+                            {
+                                if (lower.Contains(TopBoundsExcludeTokens[t]))
+                                {
+                                    excluded = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!separateArch)
+                        {
+                            for (int t = 0; t < SeparateArchTokens.Length; t++)
+                            {
+                                if (lower.Contains(SeparateArchTokens[t]))
+                                {
+                                    separateArch = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (lower.Contains("reciever") || lower.Contains("receiver"))
+                            isReceiver = true;
+                        cur = cur.parent;
+                    }
+
+                    bool includeBody = r.enabled && !excluded && (isRootPool || isReceiver);
+                    bool includeModule = ownerPool != null && ownerPool != rootPool && separateArch;
+                    if (!includeBody && !includeModule)
+                        continue;
+
+                    Transform srcTransform = r is SkinnedMeshRenderer smr && smr.rootBone != null
+                        ? smr.rootBone
+                        : r.transform;
+                    Matrix4x4 toRoot = (restCache != null && restCache.RendererToWeapon.TryGetValue(r.GetInstanceID(), out Matrix4x4 cachedToRoot))
+                        ? cachedToRoot
+                        : (worldToRoot * srcTransform.localToWorldMatrix);
+
+                    Vector3 c = lb.center;
+                    Vector3 e = lb.extents;
+                    int modPoolId = includeModule ? ownerPool.GetInstanceID() : 0;
+                    Bounds modB = new Bounds(Vector3.zero, Vector3.zero);
+                    bool hasMod = includeModule && moduleBounds.TryGetValue(modPoolId, out modB);
+
+                    for (int sx = -1; sx <= 1; sx += 2)
+                    for (int sy = -1; sy <= 1; sy += 2)
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        Vector3 corner = toRoot.MultiplyPoint3x4(c + new Vector3(e.x * sx, e.y * sy, e.z * sz));
+                        if (includeBody)
+                        {
+                            if (!hasBody)
+                            {
+                                bodyBounds = new Bounds(corner, Vector3.zero);
+                                hasBody = true;
+                            }
+                            else
+                            {
+                                bodyBounds.Encapsulate(corner);
+                            }
+                        }
+                        if (includeModule)
+                        {
+                            if (!hasMod)
+                            {
+                                modB = new Bounds(corner, Vector3.zero);
+                                hasMod = true;
+                            }
+                            else
+                            {
+                                modB.Encapsulate(corner);
+                            }
+                        }
+                    }
+
+                    if (includeModule && hasMod)
+                        moduleBounds[modPoolId] = modB;
+                }
+            }
+
+            if (restCache != null)
+            {
+                foreach (var kvp in moduleBounds)
+                    restCache.ModuleWrapOffsets[kvp.Key] = ComputeArchFromBounds(kvp.Value, 0.014f, 0.045f, 0.014f, 0.042f);
+            }
+
+            if (!hasBody)
+                bodyBounds = StickerPlacer.ComputeAggregateLocalBounds(weaponRootObj, spaceTransform);
+
+            return ComputeArchFromBounds(bodyBounds, 0.032f, 0.052f, 0.025f, 0.046f);
         }
 
         private static void CollectRestSlotBones(
@@ -1389,8 +1552,11 @@ namespace MasteryCamo.Client
                 {
                     PaintLayer shaderFallback = preset != null ? effectiveLayer : PaintLayer.None;
                     Vector4 weaponLengthAxis = restCache != null ? restCache.WeaponLengthAxis : new Vector4(0f, 0f, 2.5f, 0f);
+                    Vector4 triplanarWrapOffsets = restCache != null
+                        ? (restCache.ModuleWrapOffsets.TryGetValue(ownerPoolId, out Vector4 modWrap) ? modWrap : restCache.TriplanarWrapOffsets)
+                        : Vector4.zero;
                     float previewLift = isPreview ? 1.0f : (IsHideoutObject(renderer.gameObject) ? 0.75f : 0.0f);
-                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon, weaponLengthAxis, isPreview, previewLift);
+                    inst = CreateUberMaterial(src, assignment, preset, shaderFallback, textureScale, zoneMask, weaponRootTransform != null, attachmentToWeapon, weaponLengthAxis, triplanarWrapOffsets, isPreview, previewLift);
                 }
                 else if (preset != null)
                 {
@@ -1449,6 +1615,7 @@ namespace MasteryCamo.Client
             bool useWeaponSpace,
             Matrix4x4 attachmentToWeapon,
             Vector4 weaponLengthAxis,
+            Vector4 triplanarWrapOffsets,
             bool isPreview,
             float previewLift = 0f)
         {
@@ -1498,6 +1665,8 @@ namespace MasteryCamo.Client
             mat.SetVector(GlobalTextureOffsetId, new Vector4(offX, offY, 0f, 0f));
             mat.SetMatrix(AttachmentToWeaponMatrixId, attachmentToWeapon);
             mat.SetVector(WeaponLengthAxisId, weaponLengthAxis);
+            if (mat.HasProperty(TriplanarWrapOffsetsId))
+                mat.SetVector(TriplanarWrapOffsetsId, triplanarWrapOffsets);
 
             if (preset != null)
             {

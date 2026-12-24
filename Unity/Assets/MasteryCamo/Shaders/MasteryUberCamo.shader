@@ -56,6 +56,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         [Header(Mastery FX)]
         _MasteryMode ("0=Standard 1=DarkMatter 2=Polyatomic 3=MasteryMetal 4=Timascus 5=HarmonicBreach 6=GlossMatte 7=PlatinumRelief 8=DarkMatterBO6", Float) = 0
         _WeaponLengthAxis ("Weapon Length Axis (XYZ/HalfLen, W=Center/HalfLen)", Vector) = (0, 0, 2.5, 0)
+        _TriplanarWrapOffsets ("Auto Arch Wrap Params (XYZ=cx,cz,R)", Vector) = (0, 0, 0, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 0, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
         _VeinTex ("Seamless Voronoi Veins (R=Crack G=Cell B=Stars)", 2D) = "black" {}
@@ -188,6 +189,7 @@ Shader "MasteryCamo/UberWeaponCamo"
 
         half _MasteryMode;
         float4 _WeaponLengthAxis;
+        float4 _TriplanarWrapOffsets;
         float4 _MasteryTargetMask;
         sampler2D _NoiseTex;
         sampler2D _VeinTex;
@@ -312,7 +314,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             sampler2D tex,
             float2 uv,
             float3 pos,
-            float3 triW,
+            float3 localNormal,
             float2 layerTiling,
             out float patternMask,
             out float3 gradLocal,
@@ -333,24 +335,31 @@ Shader "MasteryCamo/UberWeaponCamo"
             else
             {
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float2 uvX = RotateUV90CW(pos.zy * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                float archR = (_TriplanarWrapOffsets.z > 0.001) ? _TriplanarWrapOffsets.z : 0.032;
+                float dx = pos.x - _TriplanarWrapOffsets.x;
+                float dz = pos.z - _TriplanarWrapOffsets.y;
+                float archV = (dz >= 0.0)
+                    ? (archR * atan2(dx, max(dz, 1e-5)))
+                    : ((dx < 0.0) ? (-archR * 1.5707963 + dz) : (archR * 1.5707963 - dz));
+                float3 tArch = (dz >= 0.0)
+                    ? (float3(dz, 0.0, -dx) * rsqrt(max(dx * dx + dz * dz, 1e-8)))
+                    : ((dx < 0.0) ? float3(0.0, 0.0, 1.0) : float3(0.0, 0.0, -1.0));
+                float2 uvU = RotateUV90CW(float2(archV, pos.y) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
                 float2 uvY = RotateUV90CW(pos.xz * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
-                float2 uvZ = RotateUV90CW(pos.xy * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
 
-                fixed4 sX = tex2D(tex, uvX);
+                fixed4 sU = tex2D(tex, uvU);
                 fixed4 sY = tex2D(tex, uvY);
-                fixed4 sZ = tex2D(tex, uvZ);
 
-                patternMask = sX.r * triW.x + sY.r * triW.y + sZ.r * triW.z;
-                microHeight = sX.a * triW.x + sY.a * triW.y + sZ.a * triW.z;
+                patternMask = lerp(sU.r, sY.r, wY);
+                microHeight = lerp(sU.a, sY.a, wY);
 
-                float2 gX = RotateGrad90CCW(float2(sX.g * 2.0 - 1.0, -(sX.b * 2.0 - 1.0)), _GlobalTextureRotation);
+                float2 gU = RotateGrad90CCW(float2(sU.g * 2.0 - 1.0, -(sU.b * 2.0 - 1.0)), _GlobalTextureRotation);
                 float2 gY = RotateGrad90CCW(float2(sY.g * 2.0 - 1.0, -(sY.b * 2.0 - 1.0)), _GlobalTextureRotation);
-                float2 gZ = RotateGrad90CCW(float2(sZ.g * 2.0 - 1.0, -(sZ.b * 2.0 - 1.0)), _GlobalTextureRotation);
 
-                gradLocal = float3(0.0, gX.y, gX.x) * triW.x
-                          + float3(gY.x, 0.0, gY.y) * triW.y
-                          + float3(gZ.x, gZ.y, 0.0) * triW.z;
+                float3 gradU = tArch * gU.x + float3(0.0, gU.y, 0.0);
+                float3 gradY = float3(gY.x, 0.0, gY.y);
+                gradLocal = lerp(gradU, gradY, wY);
                 gradUV = float2(0.0, 0.0);
             }
         }
@@ -366,7 +375,21 @@ Shader "MasteryCamo/UberWeaponCamo"
             return cX * triW.x + cY * triW.y + cZ * triW.z;
         }
 
-        fixed4 SampleLayerTex(sampler2D tex, float2 uv, float3 pos, float3 triW, float2 layerTiling)
+        fixed4 SampleArchWrap(sampler2D tex, float3 pos, float3 localNormal, float2 scale, float2 offset)
+        {
+            float archR = (_TriplanarWrapOffsets.z > 0.001) ? _TriplanarWrapOffsets.z : 0.032;
+            float dx = pos.x - _TriplanarWrapOffsets.x;
+            float dz = pos.z - _TriplanarWrapOffsets.y;
+            float archV = (dz >= 0.0)
+                ? (archR * atan2(dx, max(dz, 1e-5)))
+                : ((dx < 0.0) ? (-archR * 1.5707963 + dz) : (archR * 1.5707963 - dz));
+            float2 uvU = RotateUV90CW(float2(archV, pos.y) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
+            float2 uvY = RotateUV90CW(pos.xz * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
+            float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
+            return lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
+        }
+
+        fixed4 SampleLayerTex(sampler2D tex, float2 uv, float3 pos, float3 localNormal, float2 layerTiling)
         {
             fixed4 result;
             if (_ProjectionMode > 0.5)
@@ -376,7 +399,7 @@ Shader "MasteryCamo/UberWeaponCamo"
             else
             {
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                result = SampleTriplanar(tex, pos, triW, scale, float2(0.0, 0.0));
+                result = SampleArchWrap(tex, pos, localNormal, scale, float2(0.0, 0.0));
             }
             return result;
         }
@@ -987,9 +1010,9 @@ Shader "MasteryCamo/UberWeaponCamo"
             float w1, w2, w3, stockW;
             ComputeLayerWeights(IN.uv_MainTex, w1, w2, w3, stockW);
 
-            fixed4 sample1 = (_Layer1UseTex > 0.5) ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos, triW, _Layer1Tiling.xy) : fixed4(1, 1, 1, 1);
-            fixed4 sample2 = (_Layer2UseTex > 0.5) ? SampleLayerTex(_Layer2Tex, IN.uv_MainTex, IN.localPos, triW, _Layer2Tiling.xy) : fixed4(1, 1, 1, 1);
-            fixed4 sample3 = (_Layer3UseTex > 0.5) ? SampleLayerTex(_Layer3Tex, IN.uv_MainTex, IN.localPos, triW, _Layer3Tiling.xy) : fixed4(1, 1, 1, 1);
+            fixed4 sample1 = (_Layer1UseTex > 0.5) ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos, localNormal, _Layer1Tiling.xy) : fixed4(1, 1, 1, 1);
+            fixed4 sample2 = (_Layer2UseTex > 0.5) ? SampleLayerTex(_Layer2Tex, IN.uv_MainTex, IN.localPos, localNormal, _Layer2Tiling.xy) : fixed4(1, 1, 1, 1);
+            fixed4 sample3 = (_Layer3UseTex > 0.5) ? SampleLayerTex(_Layer3Tex, IN.uv_MainTex, IN.localPos, localNormal, _Layer3Tiling.xy) : fixed4(1, 1, 1, 1);
 
             fixed3 col1 = _Layer1Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), sample1.rgb, _Layer1TexStrength);
             fixed3 col2 = _Layer2Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), sample2.rgb, _Layer2TexStrength);
@@ -1118,10 +1141,10 @@ Shader "MasteryCamo/UberWeaponCamo"
                 {
                     // Mode 4: Timascus / Damascus Parallax Metal
                     fixed3 midSample = (_Layer1UseTex > 0.5)
-                        ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos - viewOffset * 0.65, triW, _Layer1Tiling.xy).rgb
+                        ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos - viewOffset * 0.65, localNormal, _Layer1Tiling.xy).rgb
                         : paintAlbedo;
                     fixed3 deepSample = (_Layer1UseTex > 0.5)
-                        ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos - viewOffset * 1.45, triW, _Layer1Tiling.xy).rgb
+                        ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos - viewOffset * 1.45, localNormal, _Layer1Tiling.xy).rgb
                         : paintAlbedo;
                     fixed4 deepNoise = SampleTriplanar(_NoiseTex, IN.localPos - viewOffset * 1.7, triW, baseScale * 1.8, float2(0.0, 0.0));
 
@@ -1271,9 +1294,9 @@ Shader "MasteryCamo/UberWeaponCamo"
                     if (hasTex > 0.5)
                     {
                         if (useL1Tex > 0.5)
-                            SampleReliefMap(_Layer1Tex, IN.uv_MainTex, IN.localPos, triW, _Layer1Tiling.xy, rawMask, gradLocal, gradUV, microHeight);
+                            SampleReliefMap(_Layer1Tex, IN.uv_MainTex, IN.localPos, localNormal, _Layer1Tiling.xy, rawMask, gradLocal, gradUV, microHeight);
                         else
-                            SampleReliefMap(_Layer2Tex, IN.uv_MainTex, IN.localPos, triW, _Layer2Tiling.xy, rawMask, gradLocal, gradUV, microHeight);
+                            SampleReliefMap(_Layer2Tex, IN.uv_MainTex, IN.localPos, localNormal, _Layer2Tiling.xy, rawMask, gradLocal, gradUV, microHeight);
                     }
 
                     // Data map alpha holds micro-relief height, not transparency; keep paint opaque where Mode 7 applies.

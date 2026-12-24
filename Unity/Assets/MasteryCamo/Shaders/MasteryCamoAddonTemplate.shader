@@ -55,6 +55,7 @@ Shader "MasteryCamo/AddonTemplate"
 
         [Header(Mastery Shared)]
         _WeaponLengthAxis ("Weapon Length Axis", Vector) = (0, 0, 2.5, 0)
+        _TriplanarWrapOffsets ("Auto Arch Wrap Params (XYZ=cx,cz,R)", Vector) = (0, 0, 0, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 0, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
         _VeinTex ("Seamless Voronoi Veins", 2D) = "black" {}

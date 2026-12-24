@@ -55,6 +55,7 @@ Shader "MasteryCamo/ScrollingTexture"
 
         [Header(Mastery Shared)]
         _WeaponLengthAxis ("Weapon Length Axis", Vector) = (0, 0, 2.5, 0)
+        _TriplanarWrapOffsets ("Auto Arch Wrap Params (XYZ=cx,cz,R)", Vector) = (0, 0, 0, 0)
         _MasteryTargetMask ("Mastery Layer Weights (XYZ=L1,L2,L3)", Vector) = (1, 0, 0, 0)
         _NoiseTex ("Seamless Nebula Noise", 2D) = "gray" {}
         _VeinTex ("Seamless Voronoi Veins", 2D) = "black" {}
@@ -101,6 +102,7 @@ Shader "MasteryCamo/ScrollingTexture"
         _SelfLitStrength ("Self-Lit Emission Strength", Range(0, 2)) = 0.26
         _SaturationBoost ("Color Saturation", Range(0.5, 1.8)) = 1.08
         _BrightnessGain ("Albedo Brightness", Range(0.5, 1.8)) = 1.04
+        _TopEdgeOffset ("Manual Top Seam Shift (m)", Range(-0.15, 0.15)) = 0.0
     }
 
     SubShader
@@ -120,6 +122,7 @@ Shader "MasteryCamo/ScrollingTexture"
         half _SelfLitStrength;
         half _SaturationBoost;
         half _BrightnessGain;
+        float _TopEdgeOffset;
 
         float2 RotateUVAngle(float2 uv, float deg)
         {
@@ -142,16 +145,22 @@ Shader "MasteryCamo/ScrollingTexture"
             }
             else
             {
-                float sx = (localNormal.x >= 0.0) ? 1.0 : -1.0;
-                float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
                 float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
-                float2 baseX = float2(-sx * pos.y, pos.z) * scale;
+                float archR = (_TriplanarWrapOffsets.z > 0.001) ? _TriplanarWrapOffsets.z : 0.032;
+                float dx = pos.x - _TriplanarWrapOffsets.x;
+                float dz = pos.z - _TriplanarWrapOffsets.y;
+                float archV = (dz >= 0.0)
+                    ? (archR * atan2(dx, max(dz, 1e-5)))
+                    : ((dx < 0.0) ? (-archR * 1.5707963 + dz) : (archR * 1.5707963 - dz));
+                float2 baseU = float2(pos.y, archV + _TopEdgeOffset) * scale;
+                float2 uvU = RotateUVAngle(RotateUV90CW(baseU, _GlobalTextureRotation), _ScrollAngle) + _GlobalTextureOffset.xy + scrollOffset;
+
+                float sy = (localNormal.y >= 0.0) ? 1.0 : -1.0;
                 float2 baseY = float2(sy * pos.x, pos.z) * scale;
-                float2 baseZ = float2(pos.y, pos.x) * scale;
-                float2 uvX = RotateUVAngle(RotateUV90CW(baseX, _GlobalTextureRotation), _ScrollAngle) + _GlobalTextureOffset.xy + scrollOffset;
                 float2 uvY = RotateUVAngle(RotateUV90CW(baseY, _GlobalTextureRotation), _ScrollAngle) + _GlobalTextureOffset.xy + scrollOffset;
-                float2 uvZ = RotateUVAngle(RotateUV90CW(baseZ, _GlobalTextureRotation), _ScrollAngle) + _GlobalTextureOffset.xy + scrollOffset;
-                result = tex2D(tex, uvX) * triW.x + tex2D(tex, uvY) * triW.y + tex2D(tex, uvZ) * triW.z;
+
+                float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
+                result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
             }
             return result;
         }

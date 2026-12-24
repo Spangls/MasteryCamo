@@ -38,6 +38,7 @@ namespace MasteryCamo.Client
         private string _texSearchQuery = string.Empty;
         private Vector2 _texListScroll;
         private List<string> _cachedTextureFiles;
+        private readonly Dictionary<string, Vector2> _customSliderBounds = new Dictionary<string, Vector2>(StringComparer.OrdinalIgnoreCase);
 
         public Rect ColorPickerRect => _colorPicker.IsOpen ? _colorPicker.PopupRect : Rect.zero;
 
@@ -227,6 +228,7 @@ namespace MasteryCamo.Client
             if (!string.Equals(_lastPresetId, preset.Id, StringComparison.Ordinal))
             {
                 _lastPresetId = preset.Id ?? string.Empty;
+                _customSliderBounds.Clear();
                 _colorPicker.Close();
             }
 
@@ -252,6 +254,7 @@ namespace MasteryCamo.Client
             {
                 if (_catalog.ReloadPresetFromDisk(preset.Id, out string loadedPath))
                 {
+                    _customSliderBounds.Clear();
                     _session.MarkIconDirty();
                     _materials.RefreshActivePreview();
                     statusMessage = UiLocale.F("Reverted from {0}", "Откачено из {0}", _catalog.GetDisplayRelativePath(loadedPath));
@@ -294,7 +297,7 @@ namespace MasteryCamo.Client
             string studioTip = UiLocale.T(
                 "StudioReflection (0.00-2.00)\nAdds virtual studio softbox highlights so dark metallics and gloss black plastics stay readable in dim EFT lighting.\n0.00 = off (EFT world reflections only)\n0.30-0.85 = soft showroom sheen\n1.50-2.00 = bright mirror specular bands",
                 "StudioReflection (0.00-2.00)\nДобавляет виртуальные студийные блики (софтбоксы), чтобы тёмные металлы и глянцевый пластик читались в полумраке EFT.\n0.00 = выкл (только свет сцены EFT)\n0.30-0.85 = мягкий студийный блик\n1.50-2.00 = яркий зеркальный блеск");
-            if (DrawFloatSlider(UiLocale.T("Studio refl.", "Студийный блик"), ref studioRefl, 0f, 2f, 0.02f, studioTip, captureHover, ref hoveredTooltip))
+            if (DrawFloatSlider(UiLocale.T("Studio refl.", "Студийный блик"), ref studioRefl, 0f, 2f, 0.01f, studioTip, captureHover, ref hoveredTooltip))
             {
                 preset.StudioReflection = studioRefl;
                 dirty = true;
@@ -388,7 +391,7 @@ namespace MasteryCamo.Client
             string emitTip = UiLocale.T(
                 "Layer Emission Intensity (0.00-3.00)\nSelf-illumination glow visible in dark rooms and night raids (uses Emit color below).\n0.00 = no glow\n0.50 = subtle neon accent\n2.00-3.00 = bright bloom glow",
                 "Интенсивность свечения слоя (0.00-3.00)\nСамосвечение слоя, заметное в темноте и ночных рейдах (цвет задаётся ниже).\n0.00 = без свечения\n0.50 = мягкая подсветка\n2.00-3.00 = яркое свечение с блумом");
-            if (DrawFloatSlider(UiLocale.T("Emission", "Свечение"), ref emitInt, 0f, 3f, 0.02f, emitTip, captureHover, ref hoveredTooltip))
+            if (DrawFloatSlider(UiLocale.T("Emission", "Свечение"), ref emitInt, 0f, 3f, 0.01f, emitTip, captureHover, ref hoveredTooltip))
             {
                 layer.EmissionIntensity = emitInt;
                 dirty = true;
@@ -527,7 +530,7 @@ namespace MasteryCamo.Client
                     string fIntTip = UiLocale.T(
                         "Fresnel Intensity (0.00-2.00)\nStrength of the grazing-angle colored rim iridescence along weapon edges.\n0.00 = no rim shift\n0.60-1.00 = noticeable edge sheen\n2.00 = strong neon rim glow",
                         "Сила эффекта Френеля (0.00-2.00)\nЯркость цветного перелива по краям и граням под острым углом.\n0.00 = выкл\n0.60-1.00 = заметный перелив граней\n2.00 = сильное неоновое свечение краёв");
-                    if (DrawFloatSlider(UiLocale.T("Fresnel str.", "Френель сила"), ref fInt, 0f, 2f, 0.02f, fIntTip, captureHover, ref hoveredTooltip))
+                    if (DrawFloatSlider(UiLocale.T("Fresnel str.", "Френель сила"), ref fInt, 0f, 2f, 0.01f, fIntTip, captureHover, ref hoveredTooltip))
                     {
                         m.FresnelIntensity = fInt;
                         dirty = true;
@@ -583,7 +586,7 @@ namespace MasteryCamo.Client
                         : UiLocale.T(
                             "Vein Intensity (0.00-3.00)\nBrightness of glowing plasma veins / crystal cell edges (Modes 1, 2).\n0.00 = hidden veins\n1.00-2.00 = bright emissive veins\n3.00 = maximum overdrive glow",
                             "Интенсивность жил / граней (0.00-3.00)\nЯркость светящихся прожилок и границ кристаллов (режимы 1, 2).\n0.00 = скрыть жилы\n1.00-2.00 = яркие светящиеся линии\n3.00 = максимальное свечение");
-                    if (DrawFloatSlider(veinLabel, ref veinInt, 0f, 3f, 0.02f, veinTip, captureHover, ref hoveredTooltip))
+                    if (DrawFloatSlider(veinLabel, ref veinInt, 0f, 3f, 0.01f, veinTip, captureHover, ref hoveredTooltip))
                     {
                         m.VeinIntensity = veinInt;
                         dirty = true;
@@ -601,7 +604,7 @@ namespace MasteryCamo.Client
                             "Sparkle Intensity (0.00-2.00)\nBrightness of twinkling micro-stars and metallic glitter flakes (Mode 1).\n0.00 = no sparkles\n0.50-1.25 = starry shimmer\n2.00 = intense glitter",
                             "Яркость искр / звёзд (0.00-2.00)\nМерцающие микрозвёзды и металлические блёстки (режим 1).\n0.00 = без искр\n0.50-1.25 = звёздное мерцание\n2.00 = яркие блёстки");
                     string sparkleLabel = isDarkMatterBo6 ? UiLocale.T("Glitter", "Блёстки") : UiLocale.T("Sparkles", "Искры");
-                    if (DrawFloatSlider(sparkleLabel, ref sparkle, 0f, 2f, 0.02f, sparkleTip, captureHover, ref hoveredTooltip))
+                    if (DrawFloatSlider(sparkleLabel, ref sparkle, 0f, 2f, 0.01f, sparkleTip, captureHover, ref hoveredTooltip))
                     {
                         m.SparkleIntensity = sparkle;
                         dirty = true;
@@ -681,7 +684,7 @@ namespace MasteryCamo.Client
             float gTwInt = m.GlitterTwinkleIntensity;
             if (DrawFloatSlider(
                 UiLocale.T("Twinkle str.", "Сила мерцания"),
-                ref gTwInt, 0f, 1.5f, 0.02f,
+                ref gTwInt, 0f, 1.5f, 0.01f,
                 UiLocale.T("Twinkle Intensity (0.00-1.50)\nAmplitude of individual flake brightness modulation and specular glint flashes.", "Интенсивность мерцания (0.00-1.50)\nГлубина индивидуального перелива яркости и вспышек бликов."),
                 captureHover, ref hoveredTooltip))
             {
@@ -703,7 +706,7 @@ namespace MasteryCamo.Client
             float gDef = m.GlitterDeformation;
             if (DrawFloatSlider(
                 UiLocale.T("Glitter deform", "Деформ. блёсток"),
-                ref gDef, 0f, 2f, 0.02f,
+                ref gDef, 0f, 2f, 0.01f,
                 UiLocale.T("Glitter Deformation (0.00-2.00)\nLimits how strongly fluid swirls nudge/warp flake coordinates without stretching them into stripes.", "Сила деформации блёсток (0.00-2.00)\nОграничивает влияние завихрений жидкости на форму блёсток (0.25 = без вытягивания в полосы)."),
                 captureHover, ref hoveredTooltip))
             {
@@ -943,7 +946,7 @@ namespace MasteryCamo.Client
                 float nInt = Mathf.Clamp01(m.NebulaIntensity);
                 if (DrawFloatSlider(
                     UiLocale.T("Tint strength", "Сила окраш."),
-                    ref nInt, 0f, 1f, 0.02f,
+                    ref nInt, 0f, 1f, 0.01f,
                     UiLocale.T("Tint Strength (0.00-1.00)\nHow strongly the cosmic nebula color mask shifts the hue of fluid streams while preserving luminance and contrast.", "Сила окрашивания (0.00-1.00)\nНасколько сильно цветовая маска туманности меняет оттенок потоков материи с сохранением яркости и контраста."),
                     captureHover, ref hoveredTooltip))
                 {
@@ -976,7 +979,7 @@ namespace MasteryCamo.Client
                 float nSpeed = m.NebulaSpeed;
                 if (DrawFloatSlider(
                     UiLocale.T("Nebula speed", "Скор. туман."),
-                    ref nSpeed, 0f, 1.5f, 0.02f,
+                    ref nSpeed, 0f, 1.5f, 0.01f,
                     UiLocale.T("Nebula Speed (0.00-1.50)\nIndependent slow cloud drift speed (0.20 = ~15-25% of fluid speed).", "Скорость туманности (0.00-1.50)\nНезависимая скорость дрейфа облаков (0.20 = ~15-25% от скорости материи)."),
                     captureHover, ref hoveredTooltip))
                 {
@@ -1120,9 +1123,14 @@ namespace MasteryCamo.Client
             ref string hoveredTooltip)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"{label}: {value:0.00}", GUILayout.Width(134f));
+            string valueText = step < 0.009f
+                ? value.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)
+                : value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            GUILayout.Label($"{label}: {valueText}", GUILayout.Width(134f));
             float raw = GUILayout.HorizontalSlider(value, min, max);
             float snapped = Mathf.Clamp(Mathf.Round(raw / step) * step, min, max);
+            if (Mathf.Abs(snapped) < step * 0.25f)
+                snapped = 0f;
             GUILayout.EndHorizontal();
 
             Rect rowRect = GUILayoutUtility.GetLastRect();
@@ -1228,29 +1236,93 @@ namespace MasteryCamo.Client
                     float min;
                     float max;
                     float step;
-                    if (k.IndexOf("Angle", StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (ContainsIgnoreCase(k, "Angle"))
                     {
                         min = -180f;
                         max = 180f;
-                        step = 1f;
+                        step = 0.5f;
                     }
-                    else if (k.IndexOf("Scroll", StringComparison.OrdinalIgnoreCase) >= 0)
+                    else if (ContainsIgnoreCase(k, "Offset"))
                     {
-                        min = -2f;
-                        max = 2f;
-                        step = 0.01f;
+                        min = -0.10f;
+                        max = 0.10f;
+                        step = 0.001f;
                     }
-                    else if (k.IndexOf("FlowSpeed", StringComparison.OrdinalIgnoreCase) >= 0)
+                    else if (ContainsIgnoreCase(k, "FlowSpeed"))
                     {
                         min = -0.5f;
                         max = 0.5f;
                         step = 0.005f;
                     }
+                    else if (ContainsIgnoreCase(k, "Scroll"))
+                    {
+                        min = -1f;
+                        max = 1f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Twinkle"))
+                    {
+                        min = 0f;
+                        max = 3f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "WarpStrength"))
+                    {
+                        min = 0f;
+                        max = 0.5f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Speed"))
+                    {
+                        min = -1f;
+                        max = 1f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Scale") || ContainsIgnoreCase(k, "Sharpness") || ContainsIgnoreCase(k, "Chaos"))
+                    {
+                        min = 0f;
+                        max = 5f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Use"))
+                    {
+                        min = 0f;
+                        max = 1f;
+                        step = 1f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Clip") || ContainsIgnoreCase(k, "Depth") || ContainsIgnoreCase(k, "Threshold")
+                        || ContainsIgnoreCase(k, "Metallic") || ContainsIgnoreCase(k, "Smoothness") || ContainsIgnoreCase(k, "Floor")
+                        || ContainsIgnoreCase(k, "Lift") || ContainsIgnoreCase(k, "Mix"))
+                    {
+                        min = 0f;
+                        max = 1f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Gain") || ContainsIgnoreCase(k, "Brightness"))
+                    {
+                        min = 0f;
+                        max = 3f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Saturation") || ContainsIgnoreCase(k, "Strength") || ContainsIgnoreCase(k, "Intensity")
+                        || ContainsIgnoreCase(k, "Emission") || ContainsIgnoreCase(k, "Glow"))
+                    {
+                        min = 0f;
+                        max = 2f;
+                        step = 0.01f;
+                    }
                     else
                     {
-                        min = val < 0f ? -5f : 0f;
-                        max = val < 0f ? 5f : (val <= 1f ? 2f : (val <= 5f ? 10f : Mathf.Max(20f, val * 2f)));
-                        step = max <= 2f ? 0.02f : (max <= 10f ? 0.05f : 0.1f);
+                        if (!_customSliderBounds.TryGetValue(k, out Vector2 bounds))
+                        {
+                            float bMin = val < 0f ? -2f : 0f;
+                            float bMax = val < 0f ? 2f : (val <= 2f ? 2f : Mathf.Ceil(val * 1.5f));
+                            bounds = new Vector2(bMin, bMax);
+                            _customSliderBounds[k] = bounds;
+                        }
+                        min = bounds.x;
+                        max = bounds.y;
+                        step = 0.01f;
                     }
                     string shortLabel = k.TrimStart('_');
                     if (DrawFloatSlider(shortLabel, ref val, min, max, step, k, captureHover, ref hoveredTooltip))
@@ -1277,6 +1349,11 @@ namespace MasteryCamo.Client
                     }
                 }
             }
+        }
+
+        private static bool ContainsIgnoreCase(string text, string value)
+        {
+            return text != null && text.IndexOf(value, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private bool DrawColorRow(string fieldKey, string label, string popupTitle, ref string hex)

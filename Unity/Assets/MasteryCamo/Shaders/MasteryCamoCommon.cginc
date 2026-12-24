@@ -37,6 +37,7 @@ float4 _GlobalTextureOffset;
 
 float4x4 _AttachmentToWeaponMatrix;
 float4 _WeaponLengthAxis;
+float4 _TriplanarWrapOffsets;
 float4 _MasteryTargetMask;
 
 fixed4 _Layer1Color;
@@ -177,13 +178,41 @@ fixed4 SampleTriplanar(sampler2D tex, float3 pos, float3 triW, float2 scale, flo
     return tex2D(tex, uvX) * triW.x + tex2D(tex, uvY) * triW.y + tex2D(tex, uvZ) * triW.z;
 }
 
-fixed4 SampleLayerTex(sampler2D tex, float2 uv, float3 pos, float3 triW, float2 layerTiling)
+float ComputeArchV(float3 pos)
+{
+    float archR = (_TriplanarWrapOffsets.z > 0.001) ? _TriplanarWrapOffsets.z : 0.032;
+    float dx = pos.x - _TriplanarWrapOffsets.x;
+    float dz = pos.z - _TriplanarWrapOffsets.y;
+    return (dz >= 0.0)
+        ? (archR * atan2(dx, max(dz, 1e-5)))
+        : ((dx < 0.0) ? (-archR * 1.5707963 + dz) : (archR * 1.5707963 - dz));
+}
+
+float3 ComputeArchTangent(float3 pos)
+{
+    float dx = pos.x - _TriplanarWrapOffsets.x;
+    float dz = pos.z - _TriplanarWrapOffsets.y;
+    return (dz >= 0.0)
+        ? (float3(dz, 0.0, -dx) * rsqrt(max(dx * dx + dz * dz, 1e-8)))
+        : ((dx < 0.0) ? float3(0.0, 0.0, 1.0) : float3(0.0, 0.0, -1.0));
+}
+
+fixed4 SampleArchWrap(sampler2D tex, float3 pos, float3 localNormal, float2 scale, float2 offset)
+{
+    float archV = ComputeArchV(pos);
+    float2 uvU = RotateUV90CW(float2(archV, pos.y) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
+    float2 uvY = RotateUV90CW(pos.xz * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
+    float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
+    return lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
+}
+
+fixed4 SampleLayerTex(sampler2D tex, float2 uv, float3 pos, float3 localNormal, float2 layerTiling)
 {
     fixed4 result = fixed4(1.0, 1.0, 1.0, 1.0);
     if (_ProjectionMode > 0.5)
         result = tex2D(tex, RotateUV90CW(uv, _GlobalTextureRotation) * layerTiling * _GlobalTextureScale + _GlobalTextureOffset.xy);
     else
-        result = SampleTriplanar(tex, pos, triW, layerTiling * _TriplanarScale * _GlobalTextureScale, float2(0.0, 0.0));
+        result = SampleArchWrap(tex, pos, localNormal, layerTiling * _TriplanarScale * _GlobalTextureScale, float2(0.0, 0.0));
     return result;
 }
 
@@ -383,9 +412,9 @@ MasteryBaseState InitMasteryBase(Input IN)
 
     ComputeLayerWeights(IN.uv_MainTex, s.w1, s.w2, s.w3, s.stockW);
 
-    fixed4 sample1 = (_Layer1UseTex > 0.5) ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.triW, _Layer1Tiling.xy) : fixed4(1, 1, 1, 1);
-    fixed4 sample2 = (_Layer2UseTex > 0.5) ? SampleLayerTex(_Layer2Tex, IN.uv_MainTex, IN.localPos, s.triW, _Layer2Tiling.xy) : fixed4(1, 1, 1, 1);
-    fixed4 sample3 = (_Layer3UseTex > 0.5) ? SampleLayerTex(_Layer3Tex, IN.uv_MainTex, IN.localPos, s.triW, _Layer3Tiling.xy) : fixed4(1, 1, 1, 1);
+    fixed4 sample1 = (_Layer1UseTex > 0.5) ? SampleLayerTex(_Layer1Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer1Tiling.xy) : fixed4(1, 1, 1, 1);
+    fixed4 sample2 = (_Layer2UseTex > 0.5) ? SampleLayerTex(_Layer2Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer2Tiling.xy) : fixed4(1, 1, 1, 1);
+    fixed4 sample3 = (_Layer3UseTex > 0.5) ? SampleLayerTex(_Layer3Tex, IN.uv_MainTex, IN.localPos, s.localNormal, _Layer3Tiling.xy) : fixed4(1, 1, 1, 1);
 
     fixed3 col1 = _Layer1Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), sample1.rgb, _Layer1TexStrength);
     fixed3 col2 = _Layer2Color.rgb * lerp(fixed3(1.0, 1.0, 1.0), sample2.rgb, _Layer2TexStrength);
