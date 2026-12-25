@@ -1,4 +1,4 @@
-# MasteryCamo (`v1.2.0`)
+# MasteryCamo (`v1.3.0`)
 
 ![MasteryCamo](https://raw.githubusercontent.com/Spangls/MasteryCamo/main/docs/media/cover.png)
 
@@ -30,12 +30,12 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 - **3-Layer Weapon Camo System (`L1` / `L2` / `L3`):** Separates primary receiver/handguard/stock finishes, secondary grips/mags/attachments/buffer tubes, and hardware accents while preserving original EFT wear, engravings, and normal/specular details.
 - **Built-in Camo Lineup:**
-  - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter`, `Interstellar`, `Zircon Scale`, `Harmonic Breach`, `Solar Nova`, and more.
+  - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter (BO6)`, `Dark Matter (Custom)`, `Pearl`, `Interstellar`, `Zircon Scale`, `Harmonic Breach`, `Solar Nova (Custom)`, and more.
   - **Event:** `Cat-Girl Smile` (animated diagonally scrolling wrap over uniform semi-matte black polymer attachments).
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`).
   - **Tactical & Solid:** `Tactical Two-Tone`, `Matte Black`.
-- **Modular Shaders & Addon Packs:** Drop-in self-contained `addons/<AddonName>/` support for community camos, custom shaders (built on `MasteryCamoCommon.cginc`, including built-in `MasteryCamo/ScrollingTexture`, `MasteryCamo/ReliefMetallic`, and `MasteryCamo/CosmicFlow`), and stickers, hot-reloadable in-game.
-- **Live 3D Preview & Parts Editor:** Right-click any weapon -> **MASTERY CAMO** to tweak scale, 90° rotation, X/Y offsets, 5-layer attachment category buttons (`Auto`, `L1`, `L2`, `L3`, `Stock` for Optics, Muzzles, Magazines, Tactical, Foregrips), or override individual modules with 3D hover highlight & click-on-weapon picking (**LMB** = this weapon, **Ctrl+LMB** = this camo across all weapons, **Shift+LMB** = global across all camos; module rules override category rules).
+- **Modular Shaders & Addon Packs:** Drop-in self-contained `addons/<AddonName>/` support for community camos, custom shaders (built on `MasteryCamoCommon.cginc`, including built-in `MasteryCamo/DarkMatterBO6`, `MasteryCamo/DarkMatterCustom`, `MasteryCamo/HarmonicBreach`, `MasteryCamo/PlatinumRelief`, `MasteryCamo/AnisotropicMetal`, `MasteryCamo/ScrollingTexture`, `MasteryCamo/ReliefMetallic`, and `MasteryCamo/CosmicFlow`), and stickers, hot-reloadable in-game.
+- **Live 3D Preview & Parts Editor:** Right-click any weapon -> **MASTERY CAMO** to tweak scale, 90° rotation, X/Y offsets, preview lighting (**Stock** / **Studio**, default **Studio**), 5-layer attachment category buttons (`Auto`, `L1`, `L2`, `L3`, `Stock` for Optics, Muzzles, Magazines, Tactical, Foregrips), or override individual modules with 3D hover highlight & click-on-weapon picking (**LMB** = this weapon, **Ctrl+LMB** = this camo across all weapons, **Shift+LMB** = global across all camos; module rules override category rules).
 - **Killstreak Reactivity:** Animated Mastery camos dynamically ramp up glow, sparkles, halos, and L2 crevice embers as you score kills in raid (preview slider included).
 - **8 Projected 3D Weapon Stickers:** Click and drag directly on the weapon model with scale, rotation, opacity, nudge, opposite-side mirroring, and custom `.png` sticker support (`textures/stickers/custom/`).
 - **Sequential Per-Class Mastery Progression & Native EFT Achievements:**
@@ -59,7 +59,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Installation (SPT `~4.1.6`)
 
-1. Download `MasteryCamo-1.2.0.7z` from the release link.
+1. Download `MasteryCamo-1.3.0.7z` from the release link.
 2. Extract with **7-Zip** directly into your SPT root folder (where `EscapeFromTarkov.exe` is located) so it merges:
    - `BepInEx/plugins/MasteryCamo/`
    - `SPT_Runtime/user/mods/MasteryCamo/`
@@ -70,9 +70,9 @@ Your saved weapons, global module rules (`template_layers.json`), progression se
 ## Configuration (BepInEx F12 Menu)
 
 - **General:** `Language` (`Auto` / `English` / `Russian`)
-- **Preview:** `HighlightColor`
+- **Preview:** `HighlightColor`, `LightingMode` (`Studio` default / `Stock`)
 - **Progression:** `UnlockAll` (`false` default)
-- **Reactivity:** `EnableKillstreakReactivity` (`true`), `KillsForMaxReactivity` (`6`), `MaxReactiveLevel` (`2.0`)
+- **Reactivity:** `EnableKillstreakReactivity` (`true`), `KillsForMaxReactivity` (`12`), `MaxReactiveLevel` (`2.0`)
 - **BotCamos:** `EnableBotCamos` (`true`), `PersistLootedBotCamos` (`true`), per-tier spawn chances (`Scav: 5%`, `PMC T1-T8: 12%`, `Raider/Guard: 25%`, `Boss: 75%`)
 - **Debug:** `EnablePresetEditor` (`false`), `ShowEditorTooltips` (`false`), `CaptureScreenshotKey` (`F10`)
 
