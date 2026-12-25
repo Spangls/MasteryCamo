@@ -42,25 +42,6 @@ namespace MasteryCamo.Client
 
         public Rect ColorPickerRect => _colorPicker.IsOpen ? _colorPicker.PopupRect : Rect.zero;
 
-        private static string GetMasteryModeName(int idx)
-        {
-            switch (idx)
-            {
-                case 0: return UiLocale.T("0: Off", "0: Выкл");
-                case 1: return "1: DarkMatter";
-                case 2: return "2: Polyatomic";
-                case 3: return "3: Metal";
-                case 4: return "4: Timascus";
-                case 5: return "5: HarmonicBreach";
-                case 6: return UiLocale.T("6: Gloss/Matte", "6: Глянец/Мат");
-                case 7: return UiLocale.T("7: Platinum Relief", "7: Рельефная платина");
-                case 8: return "8: DarkMatter BO6";
-                default: return idx.ToString();
-            }
-        }
-
-        private const int MasteryModeCount = 9;
-
         [Flags]
         private enum MasteryColorMask
         {
@@ -82,7 +63,8 @@ namespace MasteryCamo.Client
             Parallax = 1 << 2,
             VeinIntensity = 1 << 3,
             Sparkles = 1 << 4,
-            DarkMatterBo6Glitter = 1 << 5
+            DarkMatterBo6Glitter = 1 << 5,
+            WaveCenterOffset = 1 << 6
         }
 
         private readonly struct MasteryModeUiSpec
@@ -112,35 +94,13 @@ namespace MasteryCamo.Client
         {
             switch (mode)
             {
-                case 0:
-                    return new MasteryModeUiSpec(false, MasteryColorMask.None, MasterySliderMask.None);
-                case 1:
-                    return new MasteryModeUiSpec(
-                        true,
-                        MasteryColorMask.All,
-                        MasterySliderMask.Fresnel | MasterySliderMask.ScrollSpeed | MasterySliderMask.Parallax | MasterySliderMask.VeinIntensity | MasterySliderMask.Sparkles);
-                case 2:
-                    return new MasteryModeUiSpec(
-                        true,
-                        MasteryColorMask.All,
-                        MasterySliderMask.Fresnel | MasterySliderMask.ScrollSpeed | MasterySliderMask.Parallax | MasterySliderMask.VeinIntensity);
                 case 3:
                     return new MasteryModeUiSpec(true, MasteryColorMask.Fresnel, MasterySliderMask.Fresnel);
-                case 4:
-                    return new MasteryModeUiSpec(
-                        true,
-                        MasteryColorMask.Deep | MasteryColorMask.Mid | MasteryColorMask.High | MasteryColorMask.Fresnel,
-                        MasterySliderMask.Fresnel | MasterySliderMask.Parallax);
                 case 5:
                     return new MasteryModeUiSpec(
                         true,
                         MasteryColorMask.All,
-                        MasterySliderMask.Fresnel | MasterySliderMask.ScrollSpeed);
-                case 6:
-                    return new MasteryModeUiSpec(
-                        true,
-                        MasteryColorMask.Deep | MasteryColorMask.Mid | MasteryColorMask.High,
-                        MasterySliderMask.None);
+                        MasterySliderMask.Fresnel | MasterySliderMask.ScrollSpeed | MasterySliderMask.WaveCenterOffset);
                 case 7:
                     return new MasteryModeUiSpec(
                         true,
@@ -152,10 +112,28 @@ namespace MasteryCamo.Client
                         MasteryColorMask.All,
                         MasterySliderMask.Fresnel | MasterySliderMask.ScrollSpeed | MasterySliderMask.Parallax | MasterySliderMask.VeinIntensity | MasterySliderMask.Sparkles | MasterySliderMask.DarkMatterBo6Glitter);
                 default:
-                    return new MasteryModeUiSpec(
-                        true,
-                        MasteryColorMask.All,
-                        MasterySliderMask.Fresnel | MasterySliderMask.ScrollSpeed | MasterySliderMask.Parallax | MasterySliderMask.VeinIntensity | MasterySliderMask.Sparkles);
+                    return new MasteryModeUiSpec(false, MasteryColorMask.None, MasterySliderMask.None);
+            }
+        }
+
+        private static string ResolveEditorShaderHeader(CamoPreset preset)
+        {
+            CustomShaderConfig cfg = preset?.CustomShader;
+            if (cfg != null && !string.IsNullOrWhiteSpace(cfg.ShaderName))
+            {
+                return string.IsNullOrWhiteSpace(cfg.BundlePath)
+                    ? cfg.ShaderName
+                    : $"{cfg.ShaderName} ({System.IO.Path.GetFileName(cfg.BundlePath)})";
+            }
+
+            int mode = preset?.Mastery != null ? preset.Mastery.Mode : 0;
+            switch (mode)
+            {
+                case 3: return "MasteryCamo/AnisotropicMetal";
+                case 5: return "MasteryCamo/HarmonicBreach";
+                case 7: return "MasteryCamo/PlatinumRelief";
+                case 8: return "MasteryCamo/DarkMatterCustom";
+                default: return "MasteryCamo/UberWeaponCamo";
             }
         }
 
@@ -427,41 +405,19 @@ namespace MasteryCamo.Client
                     statusMessage = UiLocale.T("Texture cache cleared.", "Кэш текстур обновлён.");
             }
 
-            // Mastery FX block
+            // Unified Shader settings block
             GUILayout.Space(8f);
-            if (preset.Mastery == null)
-            {
-                if (GUILayout.Button(UiLocale.T("Enable Mastery FX", "Включить Mastery FX"), GUILayout.Height(24f)))
-                {
-                    preset.Mastery = new MasteryEffectConfig { Mode = 3, ApplyToLayer1 = true };
-                    dirty = true;
-                }
-            }
-            else
-            {
-                MasteryEffectConfig m = preset.Mastery;
-                GUILayout.BeginHorizontal();
-                int modeIdx = Mathf.Clamp(m.Mode, 0, MasteryModeCount - 1);
-                GUILayout.Label("Mastery FX:", GUILayout.Width(76f));
-                if (GUILayout.Button(GetMasteryModeName(modeIdx), GUILayout.Height(20f)))
-                {
-                    m.Mode = (m.Mode + 1) % MasteryModeCount;
-                    modeIdx = m.Mode;
-                    _colorPicker.Close();
-                    dirty = true;
-                }
-                GUILayout.EndHorizontal();
+            GUILayout.Label(UiLocale.F("Shader: {0}", "Шейдер: {0}", ResolveEditorShaderHeader(preset)));
 
-                Rect modeRowRect = GUILayoutUtility.GetLastRect();
-                if (captureHover && Event.current.type == EventType.Repaint && _mouseInScrollView && modeRowRect.Contains(Event.current.mousePosition))
-                {
-                    hoveredTooltip = UiLocale.T(
-                        "Mastery Shader Mode (click to cycle)\n0: Off = standard 3-layer camo\n1: DarkMatter = cosmic nebula + veins + stars\n2: Polyatomic = Voronoi crystal facets\n3: Metal = anisotropic metallic sheen\n4: Timascus = dual-depth parallax bands\n5: HarmonicBreach = converging animated mosaic\n6: Gloss/Matte = etched chrome/gloss (Mid + High) over matte base (Deep)\n7: Platinum Relief = light-responsive etched platinum metal (L1) + gloss-contour/pebbled-matte polymer (L2)\n8: DarkMatter BO6 = viscous fluid flow + stardust + reactive glitters & halos",
-                        "Режим Mastery-шейдера (клик переключает)\n0: Выкл = обычный 3-слойный камо\n1: DarkMatter = космос + жилы + звёзды\n2: Polyatomic = кристаллы Вороного\n3: Metal = усиленный металлик-перелив\n4: Timascus = двухслойный параллакс\n5: HarmonicBreach = сходящаяся анимация плиток\n6: Глянец/Мат = травление/хром (Mid + High) по матовой базе (Deep)\n7: Рельефная платина = светозависимая платина с контурами (L1) + глянцевые линии/фактурный мат (L2)\n8: DarkMatter BO6 = вязкая материя + звёзды + реактивные блёстки и ореолы");
-                }
+            bool hasCustomShader = preset.CustomShader != null && !string.IsNullOrWhiteSpace(preset.CustomShader.ShaderName);
+            MasteryEffectConfig m = preset.Mastery;
+            MasteryModeUiSpec spec = (!hasCustomShader && m != null)
+                ? GetModeUiSpec(m.Mode)
+                : new MasteryModeUiSpec(false, MasteryColorMask.None, MasterySliderMask.None);
 
-                MasteryModeUiSpec spec = GetModeUiSpec(modeIdx);
-                bool isDarkMatterBo6 = modeIdx == 8;
+            if (!hasCustomShader && m != null && (spec.ShowLayers || spec.Colors != MasteryColorMask.None || spec.Sliders != MasterySliderMask.None))
+            {
+                bool isDarkMatterBo6 = m.Mode == 8;
 
                 if (spec.ShowLayers)
                 {
@@ -560,6 +516,19 @@ namespace MasteryCamo.Client
                     }
                 }
 
+                if ((spec.Sliders & MasterySliderMask.WaveCenterOffset) != 0)
+                {
+                    float centerOff = m.WaveCenterOffset;
+                    string centerTip = UiLocale.T(
+                        "Convergence Center Offset (-2.00 to +2.00)\nShifts the wave convergence point along the weapon length in half-length units.\n0.00 = auto-centered\n+ = shift toward muzzle\n- = shift toward stock",
+                        "Сдвиг центра схождения (-2.00..+2.00)\nСмещает точку схождения волн вдоль длины оружия (в долях половины длины).\n0.00 = авто-центр\n+ = сдвиг к стволу\n- = сдвиг к прикладу");
+                    if (DrawFloatSlider(UiLocale.T("Center offset", "Сдвиг центра"), ref centerOff, -2f, 2f, 0.01f, centerTip, captureHover, ref hoveredTooltip))
+                    {
+                        m.WaveCenterOffset = centerOff;
+                        dirty = true;
+                    }
+                }
+
                 if ((spec.Sliders & MasterySliderMask.Parallax) != 0)
                 {
                     float parallax = m.ParallaxDepth;
@@ -620,8 +589,13 @@ namespace MasteryCamo.Client
                     _colorPicker.Close();
                 }
             }
+            else if (IsColorPickerOpenFor(FieldMasteryColor) || IsMode8ColorPickerOpen())
+            {
+                _colorPicker.Close();
+            }
 
-            DrawCustomShaderControls(preset, captureHover, ref hoveredTooltip, ref dirty);
+            if (hasCustomShader)
+                DrawCustomShaderControls(preset, captureHover, ref hoveredTooltip, ref dirty);
 
             GUILayout.EndScrollView();
             Rect scrollRect = GUILayoutUtility.GetLastRect();
@@ -1219,12 +1193,6 @@ namespace MasteryCamo.Client
             if (cfg == null || string.IsNullOrWhiteSpace(cfg.ShaderName))
                 return;
 
-            GUILayout.Space(8f);
-            string header = string.IsNullOrWhiteSpace(cfg.BundlePath)
-                ? cfg.ShaderName
-                : $"{cfg.ShaderName} ({System.IO.Path.GetFileName(cfg.BundlePath)})";
-            GUILayout.Label(UiLocale.F("Shader: {0}", "Шейдер: {0}", header));
-
             if (cfg.Floats != null && cfg.Floats.Count > 0)
             {
                 var keys = new List<string>(cfg.Floats.Keys);
@@ -1272,6 +1240,12 @@ namespace MasteryCamo.Client
                         max = 0.5f;
                         step = 0.01f;
                     }
+                    else if (ContainsIgnoreCase(k, "Refract"))
+                    {
+                        min = 0f;
+                        max = 0.4f;
+                        step = 0.005f;
+                    }
                     else if (ContainsIgnoreCase(k, "Speed"))
                     {
                         min = -1f;
@@ -1302,6 +1276,12 @@ namespace MasteryCamo.Client
                     {
                         min = 0f;
                         max = 3f;
+                        step = 0.01f;
+                    }
+                    else if (ContainsIgnoreCase(k, "Density"))
+                    {
+                        min = 0f;
+                        max = 2.5f;
                         step = 0.01f;
                     }
                     else if (ContainsIgnoreCase(k, "Saturation") || ContainsIgnoreCase(k, "Strength") || ContainsIgnoreCase(k, "Intensity")

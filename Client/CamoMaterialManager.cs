@@ -124,7 +124,6 @@ namespace MasteryCamo.Client
         private static readonly int Layer3EmissionId = Shader.PropertyToID("_Layer3Emission");
         private static readonly int Layer3EmissionIntensityId = Shader.PropertyToID("_Layer3EmissionIntensity");
 
-        private static readonly int MasteryModeId = Shader.PropertyToID("_MasteryMode");
         private static readonly int MasteryTargetMaskId = Shader.PropertyToID("_MasteryTargetMask");
         private static readonly int NoiseTexId = Shader.PropertyToID("_NoiseTex");
         private static readonly int VeinTexId = Shader.PropertyToID("_VeinTex");
@@ -461,6 +460,7 @@ namespace MasteryCamo.Client
 
             Dictionary<Transform, ResolvedPartInfo> slotLookup = BuildSlotLookup(weaponRootObj);
             float textureScale = NormalizeTextureScale(assignment.TextureScale);
+            var paintedL1Ids = new HashSet<int>();
 
             foreach (Renderer renderer in weaponRootObj.GetComponentsInChildren<Renderer>(true))
             {
@@ -479,6 +479,9 @@ namespace MasteryCamo.Client
                 if (layer == PaintLayer.None)
                     continue;
 
+                if (layer == PaintLayer.Layer1)
+                    paintedL1Ids.Add(renderer.GetInstanceID());
+
                 string partTpl = part.Item != null ? part.Item.StringTemplateId : weapon.StringTemplateId;
                 AssetPoolObject ownerPool = renderer.GetComponentInParent<AssetPoolObject>();
                 int ownerPoolId = ownerPool != null ? ownerPool.GetInstanceID() : fallbackOwnerId;
@@ -496,6 +499,9 @@ namespace MasteryCamo.Client
                     isPreview: isPreview,
                     isExplicitOverride: isExplicitOverride);
             }
+
+            if (paintedL1Ids.Count > 0)
+                RefreshWeaponLengthAxis(weaponRootObj, spaceTransform, restCache, paintedL1Ids, refreshWrapOffsets: false, preset: preset);
         }
 
         public void OnSetupMod(Firearms firearms, Slot slot, GameObject modObject)
@@ -512,13 +518,14 @@ namespace MasteryCamo.Client
             GameObject weaponRootObj = firearms.WeaponPrefab.gameObject;
             Transform spaceTransform = ResolveWeaponSpaceTransform(weaponRootObj);
             _restPosesByRootKey.TryGetValue(rootPoolId, out RestPoseCache restCache);
-            RefreshWeaponLengthAxis(weaponRootObj, spaceTransform, restCache);
 
             WeaponCamoAssignment assignment = _store.Get(rootWeaponId);
+            CamoPreset preset = assignment != null && assignment.HasAnyEffect ? _catalog.FindById(assignment.PresetId) : null;
+            RefreshWeaponLengthAxis(weaponRootObj, spaceTransform, restCache, preset: preset);
+
             if (assignment == null || !assignment.HasAnyEffect)
                 return;
 
-            CamoPreset preset = _catalog.FindById(assignment.PresetId);
             bool hasStickers = assignment.HasActiveStickers && _shaderProvider != null && _shaderProvider.IsAvailable;
             if (preset == null && !hasStickers)
                 return;
@@ -690,17 +697,35 @@ namespace MasteryCamo.Client
         private static bool IsMasteryCamoShader(Material mat) =>
             mat != null && mat.shader != null && mat.shader.name.StartsWith("MasteryCamo/", StringComparison.Ordinal);
 
-        private void RefreshWeaponLengthAxis(GameObject weaponRootObj, Transform spaceTransform, RestPoseCache restCache)
+        private static Vector4 ApplyWaveCenterOffset(Vector4 axis, CamoPreset preset)
+        {
+            float delta = preset?.Mastery != null ? Mathf.Clamp(preset.Mastery.WaveCenterOffset, -2f, 2f) : 0f;
+            if (Mathf.Abs(delta) > 1e-4f)
+                axis.w += delta;
+            return axis;
+        }
+
+        private void RefreshWeaponLengthAxis(
+            GameObject weaponRootObj,
+            Transform spaceTransform,
+            RestPoseCache restCache,
+            HashSet<int> paintedL1RendererIds = null,
+            bool refreshWrapOffsets = true,
+            CamoPreset preset = null)
         {
             if (weaponRootObj == null || spaceTransform == null)
                 return;
 
-            Vector4 axis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
-            Vector4 wrapOffsets = ComputeWeaponWrapOffsets(weaponRootObj, spaceTransform, restCache);
+            Vector4 axis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform, restCache, paintedL1RendererIds);
+            Vector4 matAxis = ApplyWaveCenterOffset(axis, preset);
+            Vector4 wrapOffsets = refreshWrapOffsets
+                ? ComputeWeaponWrapOffsets(weaponRootObj, spaceTransform, restCache)
+                : (restCache != null ? restCache.TriplanarWrapOffsets : Vector4.zero);
             if (restCache != null)
             {
                 restCache.WeaponLengthAxis = axis;
-                restCache.TriplanarWrapOffsets = wrapOffsets;
+                if (refreshWrapOffsets)
+                    restCache.TriplanarWrapOffsets = wrapOffsets;
             }
 
             if (_shaderProvider == null || !_shaderProvider.IsAvailable)
@@ -719,8 +744,9 @@ namespace MasteryCamo.Client
                     Material mat = backup.OwnedInstances[i];
                     if (IsMasteryCamoShader(mat))
                     {
-                        mat.SetVector(WeaponLengthAxisId, axis);
-                        mat.SetVector(TriplanarWrapOffsetsId, rWrap);
+                        mat.SetVector(WeaponLengthAxisId, matAxis);
+                        if (refreshWrapOffsets)
+                            mat.SetVector(TriplanarWrapOffsetsId, rWrap);
                     }
                 }
             }
@@ -960,11 +986,14 @@ namespace MasteryCamo.Client
 
         public static bool SupportsReactivity(CamoPreset preset)
         {
+            if (preset?.CustomShader != null && preset.CustomShader.Reactive)
+                return true;
+
             MasteryEffectConfig m = preset?.Mastery;
             if (m == null)
                 return false;
 
-            if (m.Mode != 1 && m.Mode != 2 && m.Mode != 5 && m.Mode != 8)
+            if (m.Mode != 5 && m.Mode != 8)
                 return false;
 
             return m.ApplyToLayer1 || m.ApplyToLayer2 || m.ApplyToLayer3;
@@ -1257,7 +1286,7 @@ namespace MasteryCamo.Client
 
             if (_restPosesByRootKey.TryGetValue(cacheKey, out RestPoseCache existing))
             {
-                existing.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
+                existing.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform, existing);
                 existing.TriplanarWrapOffsets = ComputeWeaponWrapOffsets(weaponRootObj, spaceTransform, existing);
                 return existing;
             }
@@ -1280,30 +1309,102 @@ namespace MasteryCamo.Client
             foreach (AssetPoolObject poolObj in weaponRootObj.GetComponentsInChildren<AssetPoolObject>(true))
                 CollectRestSlotBones(poolObj, visitedPools, worldToWeapon, cache.SlotBoneToWeapon);
 
-            cache.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform);
+            cache.WeaponLengthAxis = ComputeWeaponLengthAxis(weaponRootObj, spaceTransform, cache);
             cache.TriplanarWrapOffsets = ComputeWeaponWrapOffsets(weaponRootObj, spaceTransform, cache);
             _restPosesByRootKey[cacheKey] = cache;
             return cache;
         }
 
-        private static Vector4 ComputeWeaponLengthAxis(GameObject weaponRootObj, Transform spaceTransform)
+        private static Vector4 ComputeWeaponLengthAxis(
+            GameObject weaponRootObj,
+            Transform spaceTransform,
+            RestPoseCache restCache = null,
+            HashSet<int> paintedL1RendererIds = null)
         {
             if (weaponRootObj == null || spaceTransform == null)
                 return new Vector4(0f, 0f, 2.5f, 0f);
 
-            Bounds b = StickerPlacer.ComputeAggregateLocalBounds(weaponRootObj, spaceTransform);
+            Bounds l1Bounds = new Bounds(Vector3.zero, Vector3.zero);
+            Bounds allBounds = new Bounds(Vector3.zero, Vector3.zero);
+            bool hasL1 = false;
+            bool hasAll = false;
+            Matrix4x4 worldToRoot = spaceTransform.worldToLocalMatrix;
+
+            Renderer[] renderers = weaponRootObj.GetComponentsInChildren<Renderer>(true);
+            if (renderers != null)
+            {
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Renderer r = renderers[i];
+                    if (r == null || !r.enabled || IsLowerLodName(r.name) ||
+                        !CamoLayerClassifier.IsPaintableRenderer(r) ||
+                        !StickerPlacer.TryGetRendererLocalBounds(r, out Bounds lb))
+                        continue;
+
+                    int rid = r.GetInstanceID();
+                    bool isL1 = paintedL1RendererIds != null && paintedL1RendererIds.Contains(rid);
+
+                    Transform srcTransform = r is SkinnedMeshRenderer smr && smr.rootBone != null
+                        ? smr.rootBone
+                        : r.transform;
+                    Matrix4x4 toRoot = (restCache != null && restCache.RendererToWeapon.TryGetValue(rid, out Matrix4x4 cachedToRoot))
+                        ? cachedToRoot
+                        : (worldToRoot * srcTransform.localToWorldMatrix);
+
+                    Vector3 c = lb.center;
+                    Vector3 e = lb.extents;
+                    for (int sx = -1; sx <= 1; sx += 2)
+                    for (int sy = -1; sy <= 1; sy += 2)
+                    for (int sz = -1; sz <= 1; sz += 2)
+                    {
+                        Vector3 corner = toRoot.MultiplyPoint3x4(c + new Vector3(e.x * sx, e.y * sy, e.z * sz));
+                        if (!hasAll)
+                        {
+                            allBounds = new Bounds(corner, Vector3.zero);
+                            hasAll = true;
+                        }
+                        else
+                        {
+                            allBounds.Encapsulate(corner);
+                        }
+
+                        if (isL1)
+                        {
+                            if (!hasL1)
+                            {
+                                l1Bounds = new Bounds(corner, Vector3.zero);
+                                hasL1 = true;
+                            }
+                            else
+                            {
+                                l1Bounds.Encapsulate(corner);
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!hasAll && !hasL1)
+                return new Vector4(0f, 0f, 2.5f, 0f);
+
+            Bounds b = hasL1 ? l1Bounds : allBounds;
             Vector3 ext = b.extents;
+            if (ext.y >= 0.04f)
+            {
+                float halfY = Mathf.Max(ext.y, 0.04f);
+                return new Vector4(0f, 1f / halfY, 0f, b.center.y / halfY);
+            }
             if (ext.x >= ext.y && ext.x >= ext.z)
             {
-                float halfLen = Mathf.Max(ext.x, 0.12f);
+                float halfLen = Mathf.Max(ext.x, 0.04f);
                 return new Vector4(1f / halfLen, 0f, 0f, b.center.x / halfLen);
             }
             if (ext.y >= ext.x && ext.y >= ext.z)
             {
-                float halfLen = Mathf.Max(ext.y, 0.12f);
+                float halfLen = Mathf.Max(ext.y, 0.04f);
                 return new Vector4(0f, 1f / halfLen, 0f, b.center.y / halfLen);
             }
-            float halfZ = Mathf.Max(ext.z, 0.12f);
+            float halfZ = Mathf.Max(ext.z, 0.04f);
             return new Vector4(0f, 0f, 1f / halfZ, b.center.z / halfZ);
         }
 
@@ -1663,7 +1764,7 @@ namespace MasteryCamo.Client
             float offY = (preset != null ? preset.DefaultTextureOffsetY : 0f) + (assignment != null ? assignment.TextureOffsetY : 0f);
             mat.SetVector(GlobalTextureOffsetId, new Vector4(offX, offY, 0f, 0f));
             mat.SetMatrix(AttachmentToWeaponMatrixId, attachmentToWeapon);
-            mat.SetVector(WeaponLengthAxisId, weaponLengthAxis);
+            mat.SetVector(WeaponLengthAxisId, ApplyWaveCenterOffset(weaponLengthAxis, preset));
             mat.SetVector(TriplanarWrapOffsetsId, triplanarWrapOffsets);
 
             if (preset != null)
@@ -1692,7 +1793,6 @@ namespace MasteryCamo.Client
                 bool hasCustomShader = preset.CustomShader != null && !string.IsNullOrWhiteSpace(preset.CustomShader.ShaderName);
                 if (mastery != null && (mastery.Mode > 0 || hasCustomShader))
                 {
-                    mat.SetFloat(MasteryModeId, mastery.Mode);
                     mat.SetVector(MasteryTargetMaskId, new Vector4(
                         mastery.ApplyToLayer1 ? 1f : 0f,
                         mastery.ApplyToLayer2 ? 1f : 0f,
@@ -1763,14 +1863,6 @@ namespace MasteryCamo.Client
                     mat.SetFloat(L2EmberStrengthId, Mathf.Clamp(mastery.L2EmberStrength, 0f, 3f));
                     mat.SetFloat(ReactiveLevelId, isPreview ? _previewReactiveLevel : _raidReactiveLevel);
                 }
-                else
-                {
-                    mat.SetFloat(MasteryModeId, 0f);
-                }
-            }
-            else
-            {
-                mat.SetFloat(MasteryModeId, 0f);
             }
 
             BindCustomShaderProperties(mat, preset);

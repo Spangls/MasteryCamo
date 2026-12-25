@@ -438,6 +438,17 @@ struct MasteryBaseState
     fixed3 customSpecColor;
     float2 procBumpTS;
     float procBumpWeight;
+    float detailAORaidLift;
+    float extraGlossOverride;
+    float highMetalSignal;
+    float normalKeepTarget;
+    float normalKeepBlend;
+    float studioEnvScale;
+    float studioEnvDamp;
+    float studioEnvMinMetalFloor;
+    float raidReflectorMin;
+    float raidEnvLumaScale;
+    fixed3 extraPreStickerEmission;
 };
 
 MasteryBaseState InitMasteryBase(Input IN)
@@ -448,6 +459,17 @@ MasteryBaseState InitMasteryBase(Input IN)
     s.customSpecColor = fixed3(0.0, 0.0, 0.0);
     s.procBumpTS = float2(0.0, 0.0);
     s.procBumpWeight = 0.0;
+    s.detailAORaidLift = 0.0;
+    s.extraGlossOverride = 0.0;
+    s.highMetalSignal = 0.0;
+    s.normalKeepTarget = 1.0;
+    s.normalKeepBlend = 0.0;
+    s.studioEnvScale = 1.0;
+    s.studioEnvDamp = 1.0;
+    s.studioEnvMinMetalFloor = 0.0;
+    s.raidReflectorMin = 0.0;
+    s.raidEnvLumaScale = 1.0;
+    s.extraPreStickerEmission = fixed3(0.0, 0.0, 0.0);
 
     s.origTex = tex2D(_MainTex, IN.uv_MainTex);
     s.origNormal = UnpackScaleNormal(tex2D(_BumpMap, IN.uv_MainTex), _BumpScale);
@@ -492,12 +514,21 @@ MasteryBaseState InitMasteryBase(Input IN)
     return s;
 }
 
+float3 ComputeFinalMasteryNormal(MasteryBaseState s, float finalMetallic, float effectivePaintWeight)
+{
+    float highMetalKeep = max(s.highMetalSignal, saturate((finalMetallic - 0.80) * 5.0) * effectivePaintWeight);
+    float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), highMetalKeep);
+    normalKeep = lerp(normalKeep, s.normalKeepTarget, s.normalKeepBlend);
+    return normalize(float3(s.origNormal.xy * normalKeep + s.procBumpTS * s.procBumpWeight * effectivePaintWeight, max(s.origNormal.z, 0.001)));
+}
+
 void FinalizeMasterySurface(Input IN, MasteryBaseState s, inout SurfaceOutputStandardSpecular o)
 {
-    fixed3 finalPaintedAlbedo = s.paintAlbedo * s.detailAO;
+    float effectiveDetailAO = lerp(s.detailAO, max(s.detailAO, 0.88), s.detailAORaidLift);
+    fixed3 finalPaintedAlbedo = s.paintAlbedo * effectiveDetailAO;
     float preservedGloss = s.paintSmooth * (0.45 + s.origTex.a * 0.85);
     float metallicGlossOverride = saturate((s.paintMetallic - 0.75) * 4.0) * s.masteryMask;
-    float effectiveGlossKeep = _OriginalGlossStrength * lerp(1.0, 0.10, metallicGlossOverride);
+    float effectiveGlossKeep = _OriginalGlossStrength * lerp(1.0, 0.10, max(metallicGlossOverride, s.extraGlossOverride));
     float finalPaintedSmooth = lerp(s.paintSmooth, saturate(preservedGloss), effectiveGlossKeep);
 
     float effectivePaintWeight = saturate((1.0 - s.stockW) * s.texAlpha);
@@ -506,9 +537,7 @@ void FinalizeMasterySurface(Input IN, MasteryBaseState s, inout SurfaceOutputSta
     float finalSmoothness = lerp(s.origTex.a, finalPaintedSmooth, effectivePaintWeight);
     fixed3 finalEmission = min(s.paintEmission * effectivePaintWeight, fixed3(3.2, 3.2, 3.2));
 
-    float highMetalKeep = saturate((finalMetallic - 0.80) * 5.0) * effectivePaintWeight;
-    float normalKeep = lerp(1.0, lerp(0.55, 1.0, _OriginalDetailStrength), highMetalKeep);
-    o.Normal = normalize(float3(s.origNormal.xy * normalKeep + s.procBumpTS * s.procBumpWeight * effectivePaintWeight, max(s.origNormal.z, 0.001)));
+    o.Normal = ComputeFinalMasteryNormal(s, finalMetallic, effectivePaintWeight);
 
     float preSmoothSat = saturate(finalSmoothness);
     float preMetalSat = saturate(finalMetallic);
@@ -516,7 +545,7 @@ void FinalizeMasterySurface(Input IN, MasteryBaseState s, inout SurfaceOutputSta
     fixed3 preBaseSpec = lerp(unity_ColorSpaceDielectricSpec.rgb * preMatteAtten, finalAlbedo, preMetalSat);
     fixed3 preSpecColor = lerp(preBaseSpec, s.customSpecColor, s.customSpecWeight * effectivePaintWeight);
 
-    float envStrength = saturate(_StudioReflection * 0.22) * (1.0 - _InRaid);
+    float envStrength = saturate(_StudioReflection * 0.22 * s.studioEnvScale) * (1.0 - _InRaid) * s.studioEnvDamp;
     if (envStrength > 0.001)
     {
         float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
@@ -530,13 +559,14 @@ void FinalizeMasterySurface(Input IN, MasteryBaseState s, inout SurfaceOutputSta
         fixed3 envSample = lerp(envBlur, envSharp, preSmoothSat * preSmoothSat);
         float isReflector = max(preMetalSat, s.customMetalMask * effectivePaintWeight);
         float grazing = pow(1.0 - s.ndotv, 4.0);
-        fixed3 envSpecWeight = lerp(preSpecColor * (0.06 + 0.94 * grazing), preSpecColor, isReflector);
+        fixed3 envSpecColor = max(preSpecColor, fixed3(0.16, 0.17, 0.20) * (s.studioEnvMinMetalFloor * step(0.80, preMetalSat)));
+        fixed3 envSpecWeight = lerp(envSpecColor * (0.06 + 0.94 * grazing), envSpecColor, isReflector);
         fixed3 rawEnv = (envSample * envSpecWeight * lerp(0.55, 1.0, preSmoothSat)) * envStrength;
         finalEmission = min(finalEmission + rawEnv / (fixed3(1.0, 1.0, 1.0) + rawEnv * 1.60), fixed3(3.2, 3.2, 3.2));
     }
 
     float raidEnvWeight = saturate(_StudioReflection * 0.95) * _InRaid;
-    float raidReflector = smoothstep(0.35, 0.75, max(preMetalSat, s.customMetalMask * effectivePaintWeight));
+    float raidReflector = max(smoothstep(0.35, 0.75, max(preMetalSat, s.customMetalMask * effectivePaintWeight)), s.raidReflectorMin);
     if (raidEnvWeight * raidReflector * s.raidEnvBright > 0.001)
     {
         float3 envRefl = normalize(WorldReflectionVector(IN, o.Normal));
@@ -545,10 +575,12 @@ void FinalizeMasterySurface(Input IN, MasteryBaseState s, inout SurfaceOutputSta
         float skyT = smoothstep(-0.22, 0.55, envRefl.y);
         float sharpLuma = lerp(0.06, 0.52, skyT) + exp(-abs(envRefl.y - 0.05) * 6.5) * 0.48 + exp(-abs(envRefl.y - 0.38) * 4.5) * 0.22 + pow(saturate(dot(envRefl, sunDir)), 8.0) * 0.85 + pow(saturate(dot(envRefl, fillDir)), 6.0) * 0.35 + pow(1.0 - s.ndotv, 2.8) * 0.38;
         float blurLuma = lerp(0.18, 0.48, envRefl.y * 0.5 + 0.5) + pow(1.0 - s.ndotv, 2.8) * 0.15;
-        float envLuma = lerp(blurLuma, sharpLuma, preSmoothSat * preSmoothSat);
+        float envLuma = lerp(blurLuma, sharpLuma, preSmoothSat * preSmoothSat) * s.raidEnvLumaScale;
         fixed3 rawRaidEnv = (s.raidSkyHue * envLuma) * preSpecColor * (lerp(0.50, 1.0, preSmoothSat) * s.raidEnvBright * raidEnvWeight * raidReflector);
         finalEmission = min(finalEmission + rawRaidEnv / (fixed3(1.0, 1.0, 1.0) + rawRaidEnv * 0.90), fixed3(3.2, 3.2, 3.2));
     }
+
+    finalEmission = min(finalEmission + s.extraPreStickerEmission, fixed3(3.2, 3.2, 3.2));
 
     ApplyAllProjectedStickers(IN.localPos, s.localNormal, s.detailAO, finalAlbedo, finalEmission, finalMetallic, finalSmoothness, s.customSpecWeight);
 

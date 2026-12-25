@@ -120,7 +120,7 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
   - `UnlockAll` (`false`): unlocks all camos and preset stickers regardless of achievements or kill requirements.
 - **Reactivity**
   - `EnableKillstreakReactivity` (`true`): scales Mastery camo glow, sparkles, and crevice embers with raid killstreaks.
-  - `KillsForMaxReactivity` (`6`, range `1-20`): kills needed to reach full reactivity.
+  - `KillsForMaxReactivity` (`12`, range `1-20`): kills needed to reach full reactivity.
   - `MaxReactiveLevel` (`2.0`, range `0.5-2.5`): maximum `_ReactiveLevel` multiplier.
 - **BotCamos**
   - `EnableBotCamos` (`true`): enables tiered weapon camos on AI bots at spawn (`Player.Init`).

@@ -17,10 +17,12 @@ namespace MasteryCamo.Client
         private float _waitStartedRealtime;
         private bool _iconRefreshPending;
         private PreviewPartHighlighter _partHighlighter;
+        private PreviewLightingController _lightingController;
 
         public event Action BeforeCloseOrSwitch;
 
         public Profile ActiveProfile { get; private set; }
+        public PreviewLightingMode LightingMode => _lightingController?.CurrentMode ?? (Plugin.Instance?.PreviewLighting?.Value ?? PreviewLightingMode.Studio);
 
         public bool IsWaitingForPreview { get; private set; }
         public bool IsOpen { get; private set; }
@@ -106,8 +108,18 @@ namespace MasteryCamo.Client
             PreviewCamera = previewCamera;
             _partHighlighter?.Dispose();
             _partHighlighter = new PreviewPartHighlighter(previewCamera);
+            _lightingController?.Dispose();
+            PreviewLightingMode mode = Plugin.Instance?.PreviewLighting?.Value ?? PreviewLightingMode.Studio;
+            _lightingController = new PreviewLightingController(previewCamera, rotator, previewObj, stockLightsRoot, mode);
             CaptureWeaponAxes(previewObj, previewCamera);
             return true;
+        }
+
+        public void SetLightingMode(PreviewLightingMode mode)
+        {
+            if (Plugin.Instance?.PreviewLighting != null)
+                Plugin.Instance.PreviewLighting.Value = mode;
+            _lightingController?.SetMode(mode);
         }
 
         public void SetHoveredModule(string slotPath, IReadOnlyList<Renderer> renderers)
@@ -159,6 +171,8 @@ namespace MasteryCamo.Client
             BeforeCloseOrSwitch?.Invoke();
             _partHighlighter?.Dispose();
             _partHighlighter = null;
+            _lightingController?.Dispose();
+            _lightingController = null;
             FlushIconRefresh();
             Plugin.Instance?.Materials?.SetPreviewReactiveLevel(0f);
             IsWaitingForPreview = false;

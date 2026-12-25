@@ -31,6 +31,7 @@ namespace MasteryCamo.Client
 
         public ConfigEntry<UiLanguageMode> Language { get; private set; }
         public ConfigEntry<Color> PreviewHighlightColor { get; private set; }
+        public ConfigEntry<PreviewLightingMode> PreviewLighting { get; private set; }
         public ConfigEntry<bool> UnlockAll { get; private set; }
         public ConfigEntry<bool> EnablePresetEditor { get; private set; }
         public ConfigEntry<bool> ShowEditorTooltips { get; private set; }
@@ -78,6 +79,12 @@ namespace MasteryCamo.Client
                 new Color(1.0f, 0.72f, 0.14f, 1.0f),
                 "Highlight color for hovered weapon modules in the Parts tab (mesh tint and 3D boundary outline).");
 
+            PreviewLighting = Config.Bind(
+                "Preview",
+                "LightingMode",
+                PreviewLightingMode.Studio,
+                "Lighting preset used inside the MasteryCamo weapon preview (Stock, Studio).");
+
             UnlockAll = Config.Bind(
                 "Progression",
                 "UnlockAll",
@@ -111,7 +118,7 @@ namespace MasteryCamo.Client
             KillsForMaxReactivity = Config.Bind(
                 "Reactivity",
                 "KillsForMaxReactivity",
-                6,
+                12,
                 new ConfigDescription("Number of raid kills needed to reach maximum reactivity.", new AcceptableValueRange<int>(1, 20)));
 
             MaxReactiveLevel = Config.Bind(

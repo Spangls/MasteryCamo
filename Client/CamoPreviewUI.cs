@@ -132,7 +132,7 @@ namespace MasteryCamo.Client
             var rightPanelRect = new Rect(Screen.width - rightWidth - 16f, 56f, rightWidth, rightHeight);
 
             float leftWidth = Mathf.Clamp(Screen.width * 0.23f, 315f, 380f);
-            float leftHeight = Mathf.Clamp(rightHeight * 0.48f, 375f, 440f);
+            float leftHeight = Mathf.Clamp(rightHeight * 0.50f, 405f, 470f);
             var leftPanelRect = new Rect(16f, 56f, leftWidth, leftHeight);
 
             var screenMouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
@@ -167,6 +167,8 @@ namespace MasteryCamo.Client
             GUILayout.BeginVertical();
 
             DrawHeader(weapon, currentAssignment, activePreset);
+            GUILayout.Space(4f);
+            DrawLightingModeSelector();
             GUILayout.Space(4f);
             DrawCategoryToggles(currentAssignment);
             DrawTextureScaleSlider(weapon, currentAssignment, activePreset);
@@ -288,6 +290,28 @@ namespace MasteryCamo.Client
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
+        }
+
+        private void DrawLightingModeSelector()
+        {
+            PreviewLightingMode current = _session.LightingMode;
+            Color prevBg = GUI.backgroundColor;
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(UiLocale.T("Light:", "Свет:"), GUILayout.Width(44f));
+
+            DrawLightingButton(PreviewLightingMode.Stock, current, UiLocale.T("Stock", "Сток"));
+            DrawLightingButton(PreviewLightingMode.Studio, current, UiLocale.T("Studio", "Студия"));
+
+            GUI.backgroundColor = prevBg;
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawLightingButton(PreviewLightingMode mode, PreviewLightingMode current, string label)
+        {
+            GUI.backgroundColor = current == mode ? new Color(0.85f, 0.55f, 0.15f) : Color.white;
+            if (GUILayout.Button(label, GUILayout.Height(22f)) && current != mode)
+                _session.SetLightingMode(mode);
         }
 
         private void DrawModeTabs(WeaponCamoAssignment assignment)

@@ -280,7 +280,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 87;
+        private const int CurrentPresetSchemaVersion = 108;
 
         private void EnsureDefaultPresets()
         {
@@ -298,7 +298,7 @@ namespace MasteryCamo.Client
                 {
                     PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "dark_matter",
-                    Name = "Dark Matter",
+                    Name = "Dark Matter (Custom)",
                     Category = CamoCategory.Mastery,
                     Description = "BO6-style viscous curl-advected cosmic liquid with cobalt, royal purple, magenta swirls, crisp stardust, and reactive fiery orange embers.",
                     PreviewColorHex = "#6214F0",
@@ -310,7 +310,7 @@ namespace MasteryCamo.Client
                     ProjectionMode = 0,
                     TriplanarScale = 3.85f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/dark_matter_fluid.png", Tiling = 1.0f, Metallic = 0.12f, Smoothness = 0.88f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#1D2025", TexturePath = "textures/camos/dark_matter_obsidian_l2.png", Tiling = 1.0f, Metallic = 0.24f, Smoothness = 0.84f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#1D2025", TexturePath = "textures/camos/dark_matter_obsidian_bo6.png", Tiling = 1.0f, Metallic = 0.24f, Smoothness = 0.84f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.82f, Smoothness = 0.68f },
                     Mastery = new MasteryEffectConfig
                     {
@@ -359,6 +359,83 @@ namespace MasteryCamo.Client
                         NebulaColorAHex = "#273BFF",
                         NebulaColorBHex = "#7955FF",
                         NebulaColorCHex = "#ED42C4"
+                    },
+                    UnlockRequirement = new UnlockRequirement
+                    {
+                        AchievementId = "6a7b8c9d0000000000000004",
+                        ProgressionTier = "DarkMatter",
+                        Hint = "Achievement 'Mastery: Dark Matter' (1000 kills, 200 PMCs & 50 bosses)",
+                        HintRu = "Ачивка «Мастерство: Тёмная материя» (1000 убийств, 200 ЧВК и 50 боссов)"
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "dark_matter_bo6",
+                    Name = "Dark Matter (BO6)",
+                    Category = CamoCategory.Mastery,
+                    Description = "BO6-authentic marbled cosmic nebula flowing across crumpled obsidian relief with drifting glossy black folds, crisp stardust, and reactive incandescent flakes.",
+                    PreviewColorHex = "#5A4AF2",
+                    PreviewAccentHex = "#FF8E2B",
+                    ThumbnailPath = "textures/camos/dark_matter_bo6_glow.png",
+                    OriginalDetailStrength = 0.52f,
+                    OriginalGlossStrength = 0.28f,
+                    StudioReflection = 0.44f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.85f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/dark_matter_bo6_glow.png", Tiling = 1.0f, Metallic = 0.12f, Smoothness = 0.88f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#1D2025", TexturePath = "textures/camos/dark_matter_obsidian_bo6.png", Tiling = 1.0f, Metallic = 0.24f, Smoothness = 0.84f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.82f, Smoothness = 0.68f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        ParallaxDepth = 0.055f,
+                        FresnelColorHex = "#7A70FF",
+                        FresnelPower = 3.4f,
+                        FresnelIntensity = 0.28f
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/DarkMatterBO6",
+                        Reactive = true,
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_VeilStrength", 0.75f },
+                            { "_VeilContrast", 0.85f },
+                            { "_VeilScale", 0.82f },
+                            { "_VeilSpeedX", 0.135f },
+                            { "_VeilSpeedY", -0.022f },
+                            { "_FlowSpeedX", 0.145f },
+                            { "_FlowSpeedY", 0.054f },
+                            { "_WarpStrength", 0.055f },
+                            { "_WarpScale", 1.8f },
+                            { "_L1ReliefStrength", 0.76f },
+                            { "_L1ReliefSpeed", 0.5f },
+                            { "_RefractStrength", 0.075f },
+                            { "_ValleyDepth", 0.35f },
+                            { "_ChasmStrength", 0.85f },
+                            { "_ChasmThreshold", 0.76f },
+                            { "_ChasmScale", 2.8f },
+                            { "_ChasmSpeed", 0.095f },
+                            { "_EmissionStrength", 0.78f },
+                            { "_SaturationBoost", 1.12f },
+                            { "_ContrastGain", 1.06f },
+                            { "_StarIntensity", 0.25f },
+                            { "_EmberIntensity", 1.15f },
+                            { "_EmberDensity", 1.0f },
+                            { "_EmberScale", 1.0f },
+                            { "_EmberSpeed", 1.15f },
+                            { "_L2WaveSpeed", 1.0f },
+                            { "_L2BumpStrength", 0.94f }
+                        },
+                        Textures = new Dictionary<string, string>
+                        {
+                            { "_VeilTex", "textures/camos/dark_matter_bo6_veil.png" }
+                        }
                     },
                     UnlockRequirement = new UnlockRequirement
                     {
@@ -447,7 +524,7 @@ namespace MasteryCamo.Client
                 {
                     PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "solar_nova",
-                    Name = "Solar Nova",
+                    Name = "Solar Nova (Custom)",
                     Category = CamoCategory.Mastery,
                     Description = "Molten solar corona fluid with chaotic plasma vortices, blazing white-gold flares, warm stardust, smoldering volcanic basalt attachments, and blued bronze accents.",
                     PreviewColorHex = "#C42304",
@@ -577,7 +654,7 @@ namespace MasteryCamo.Client
                     ProjectionMode = 0,
                     TriplanarScale = 2.0f,
                     DefaultTextureRotationSteps = 1,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#14161D", TexturePath = "textures/camos/harmonic_breach_map.png", Tiling = 4.5f, Metallic = 0.96f, Smoothness = 0.96f },
+                    Layer1 = new CamoLayerConfig { ColorHex = "#14161D", TexturePath = "textures/camos/harmonic_breach_map.png", Tiling = 2.2f, Metallic = 0.96f, Smoothness = 0.96f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#101218", Metallic = 0.14f, Smoothness = 0.86f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.88f, Smoothness = 0.84f },
                     Mastery = new MasteryEffectConfig
@@ -763,6 +840,72 @@ namespace MasteryCamo.Client
                             { "_L2StarEmission", 0.45f },
                             { "_L2TwinkleSpeed", 1.1f },
                             { "_L2BaseLift", 0.14f }
+                        }
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "pearl",
+                    Name = "Pearl",
+                    Category = CamoCategory.Mastery,
+                    Description = "Iridescent mother-of-pearl liquid flowing over crisp crystal relief with dark obsidian sculpted attachments.",
+                    PreviewColorHex = "#E48CE8",
+                    PreviewAccentHex = "#6CF0E4",
+                    ThumbnailPath = "textures/camos/pearl_l1.png",
+                    OriginalDetailStrength = 0.50f,
+                    OriginalGlossStrength = 0.28f,
+                    StudioReflection = 0.48f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.85f,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/pearl_l1.png", Tiling = 1.0f, Metallic = 0.14f, Smoothness = 0.90f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#1D2025", TexturePath = "textures/camos/pearl_relief.png", Tiling = 1.0f, Metallic = 0.24f, Smoothness = 0.84f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#181B22", Metallic = 0.82f, Smoothness = 0.68f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false,
+                        ParallaxDepth = 0.055f,
+                        FresnelColorHex = "#E8D4FF",
+                        FresnelPower = 3.2f,
+                        FresnelIntensity = 0.32f
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/DarkMatterBO6",
+                        Reactive = false,
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_VeilStrength", 0.0f },
+                            { "_VeilContrast", 0.0f },
+                            { "_VeilScale", 0.82f },
+                            { "_VeilSpeedX", 0.0f },
+                            { "_VeilSpeedY", 0.0f },
+                            { "_FlowSpeedX", 0.045f },
+                            { "_FlowSpeedY", 0.018f },
+                            { "_WarpStrength", 0.085f },
+                            { "_WarpScale", 1.6f },
+                            { "_L1ReliefStrength", 0.70f },
+                            { "_L1ReliefSpeed", 0.45f },
+                            { "_RefractStrength", 0.085f },
+                            { "_ValleyDepth", 0.34f },
+                            { "_ChasmStrength", 0.0f },
+                            { "_ChasmThreshold", 0.78f },
+                            { "_ChasmScale", 2.8f },
+                            { "_ChasmSpeed", 0.095f },
+                            { "_EmissionStrength", 0.72f },
+                            { "_SaturationBoost", 1.05f },
+                            { "_ContrastGain", 1.04f },
+                            { "_StarIntensity", 0.0f },
+                            { "_EmberIntensity", 0.0f },
+                            { "_EmberDensity", 0.0f },
+                            { "_EmberScale", 1.0f },
+                            { "_EmberSpeed", 1.0f },
+                            { "_L2WaveSpeed", 1.0f },
+                            { "_L2BumpStrength", 0.94f }
                         }
                     }
                 },
@@ -982,6 +1125,15 @@ namespace MasteryCamo.Client
                 string pt = NormalizeRelPath(existing.ThumbnailPath);
                 if (!string.IsNullOrEmpty(pt))
                     existingTexturePaths.Add(pt);
+                if (existing.CustomShader?.Textures != null)
+                {
+                    foreach (string customTex in existing.CustomShader.Textures.Values)
+                    {
+                        string pc = NormalizeRelPath(customTex);
+                        if (!string.IsNullOrEmpty(pc))
+                            existingTexturePaths.Add(pc);
+                    }
+                }
             }
 
             string[] images = Directory.GetFiles(camosTexDir, "*.*", SearchOption.AllDirectories)

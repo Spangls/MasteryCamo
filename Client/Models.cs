@@ -137,6 +137,7 @@ namespace MasteryCamo.Client
         public float ScrollAy { get; set; } = 0.04f;
         public float ScrollBx { get; set; } = -0.04f;
         public float ScrollBy { get; set; } = 0.07f;
+        public float WaveCenterOffset { get; set; }
         public float ParallaxDepth { get; set; } = 0.035f;
         public string VeinColorHex { get; set; } = "#C747FF";
         public float VeinIntensity { get; set; } = 1.45f;
@@ -187,6 +188,7 @@ namespace MasteryCamo.Client
     {
         public string BundlePath { get; set; } = string.Empty;
         public string ShaderName { get; set; } = string.Empty;
+        public bool Reactive { get; set; }
         public Dictionary<string, float> Floats { get; set; } = new Dictionary<string, float>();
         public Dictionary<string, string> Colors { get; set; } = new Dictionary<string, string>();
         public Dictionary<string, float[]> Vectors { get; set; } = new Dictionary<string, float[]>();

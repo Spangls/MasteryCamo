@@ -43,7 +43,7 @@ namespace MasteryCamo.Client
                 return;
 
             CurrentRaidKills++;
-            int targetKills = Math.Max(1, _killsForMax != null ? _killsForMax() : 6);
+            int targetKills = Math.Max(1, _killsForMax != null ? _killsForMax() : 12);
             float cap = Mathf.Clamp(_maxLevel != null ? _maxLevel() : 2.0f, 0.2f, 2.5f);
             float t = Mathf.Clamp01((float)CurrentRaidKills / targetKills);
             CurrentReactiveLevel = t * cap;

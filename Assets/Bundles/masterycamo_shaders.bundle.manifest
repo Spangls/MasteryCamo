@@ -1,15 +1,15 @@
 ManifestFileVersion: 0
-CRC: 1871621537
+CRC: 8391861
 Hashes:
   AssetFileHash:
     serializedVersion: 2
-    Hash: 24a2cb8cc797b93f7413e85865585495
+    Hash: d94da9a2e00ce92982df6691bad2dd75
   TypeTreeHash:
     serializedVersion: 2
     Hash: b30fce1a9ad74efb72be6c308c56e365
   IncrementalBuildHash:
     serializedVersion: 2
-    Hash: 24a2cb8cc797b93f7413e85865585495
+    Hash: d94da9a2e00ce92982df6691bad2dd75
 HashAppended: 0
 ClassTypes:
 - Class: 21
@@ -20,12 +20,17 @@ ClassTypes:
   Script: {instanceID: 0}
 SerializeReferenceClassIdentifiers: []
 Assets:
+- Assets/MasteryCamo/Shaders/MasteryMetalCamo.shader
 - Assets/MasteryCamo/Shaders/MasteryUberCamo.shader
 - Assets/MasteryCamo/Textures/mc_veins_voronoi.png
+- Assets/MasteryCamo/Shaders/MasteryPlatinumCamo.shader
+- Assets/MasteryCamo/Shaders/MasteryDarkMatterBo6Camo.shader
 - Assets/MasteryCamo/Textures/mc_nebula_noise.png
 - Assets/MasteryCamo/Shaders/MasteryReliefCamo.shader
+- Assets/MasteryCamo/Shaders/MasteryDarkMatterBo6RealCamo.shader
 - Assets/MasteryCamo/Shaders/MasteryCosmicFlowCamo.shader
 - Assets/MasteryCamo/Shaders/MasteryScrollingCamo.shader
 - Assets/MasteryCamo/Materials/MasteryUberCamo_Default.mat
 - Assets/MasteryCamo/Shaders/MasteryCamoAddonTemplate.shader
+- Assets/MasteryCamo/Shaders/MasteryHarmonicBreachCamo.shader
 Dependencies: []

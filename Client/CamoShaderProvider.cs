@@ -78,26 +78,22 @@ namespace MasteryCamo.Client
         {
             CustomShaderConfig cfg = preset?.CustomShader;
             if (cfg == null || string.IsNullOrWhiteSpace(cfg.ShaderName))
+            {
+                int mode = preset?.Mastery != null ? preset.Mastery.Mode : 0;
+                if (mode == 3)
+                    return ResolveCoreShader("MasteryCamo/AnisotropicMetal", preset?.Id) ?? UberShader;
+                if (mode == 5)
+                    return ResolveCoreShader("MasteryCamo/HarmonicBreach", preset?.Id) ?? UberShader;
+                if (mode == 7)
+                    return ResolveCoreShader("MasteryCamo/PlatinumRelief", preset?.Id) ?? UberShader;
+                if (mode == 8)
+                    return ResolveCoreShader("MasteryCamo/DarkMatterCustom", preset?.Id) ?? UberShader;
                 return UberShader;
+            }
 
             string targetName = cfg.ShaderName.Trim();
             if (string.IsNullOrWhiteSpace(cfg.BundlePath))
-            {
-                string coreKey = "core|" + targetName;
-                if (_extraShaders.TryGetValue(coreKey, out Shader cachedCore))
-                    return cachedCore ?? UberShader;
-
-                Shader coreShader = FindShaderInBundle(_bundle, null, targetName);
-                if (coreShader != null && coreShader.isSupported)
-                {
-                    _extraShaders[coreKey] = coreShader;
-                    return coreShader;
-                }
-
-                _extraShaders[coreKey] = null;
-                _logger.LogWarning($"Custom shader '{targetName}' not found/supported in core bundle for preset '{preset.Id}'. Falling back to UberShader.");
-                return UberShader;
-            }
+                return ResolveCoreShader(targetName, preset?.Id) ?? UberShader;
 
             string fullBundlePath = ResolveBundlePath(cfg.BundlePath, preset.BaseDir);
             if (string.IsNullOrEmpty(fullBundlePath) || !File.Exists(fullBundlePath))
@@ -128,6 +124,24 @@ namespace MasteryCamo.Client
             _extraShaders[cacheKey] = null;
             _logger.LogWarning($"Custom shader '{targetName}' not found/supported in '{fullBundlePath}' for preset '{preset.Id}'. Falling back to UberShader.");
             return UberShader;
+        }
+
+        private Shader ResolveCoreShader(string targetName, string presetId)
+        {
+            string coreKey = "core|" + targetName;
+            if (_extraShaders.TryGetValue(coreKey, out Shader cachedCore))
+                return cachedCore;
+
+            Shader coreShader = FindShaderInBundle(_bundle, null, targetName);
+            if (coreShader != null && coreShader.isSupported)
+            {
+                _extraShaders[coreKey] = coreShader;
+                return coreShader;
+            }
+
+            _extraShaders[coreKey] = null;
+            _logger.LogWarning($"Shader '{targetName}' not found/supported in core bundle for preset '{presetId}'. Falling back to UberShader.");
+            return null;
         }
 
         public void Dispose()
