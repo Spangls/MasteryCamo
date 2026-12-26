@@ -13,44 +13,62 @@ using EFT.InventoryLogic;
 using EFT.UI;
 using EFT.UI.WeaponModding;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Il2Cpp;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace MasteryCamo.Client
 {
     internal static class PatchHooks
     {
+        private static void TryEnable(ModulePatch patch, ref int ok, ref int total)
+        {
+            total++;
+            try
+            {
+                patch.Enable();
+                ok++;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Instance?.LogWarning($"Failed to enable patch {patch.GetType().Name}: {ex.Message}");
+            }
+        }
+
         public static void EnableAll()
         {
-            new ItemUiContextInteractionsPatch().Enable();
-            new WeaponModdingCreateModSlotViewsPatch().Enable();
-            new WeaponModdingClosePatch().Enable();
-            new WeaponPreviewSetupPatch().Enable();
-            new WeaponPreviewRotatePatch().Enable();
-            new ScrollTriggerOnScrollPatch().Enable();
-            new CursorVisibilityPatch().Enable();
+            int ok = 0;
+            int total = 0;
+            TryEnable(new ItemUiContextInteractionsPatch(), ref ok, ref total);
+            TryEnable(new WeaponModdingCreateModSlotViewsPatch(), ref ok, ref total);
+            TryEnable(new WeaponModdingClosePatch(), ref ok, ref total);
+            TryEnable(new WeaponPreviewSetupPatch(), ref ok, ref total);
+            TryEnable(new WeaponPreviewRotatePatch(), ref ok, ref total);
+            TryEnable(new WeaponPreviewZoomPatch(), ref ok, ref total);
+            TryEnable(new CursorVisibilityPatch(), ref ok, ref total);
 
-            new ObjectsFactoryCreateItemAsyncPatch().Enable();
-            new FirearmsSetupModPatch().Enable();
-            new FirearmsRemoveModPatch().Enable();
-            new AssetPoolObjectReturnToPoolPatch().Enable();
-            new AssetPoolObjectOnDestroyPatch().Enable();
-            new ItemExtensionsCloneItemPatch().Enable();
-            new HotObjectSetTemperaturePatch().Enable();
-            new RainCondensatorOnEnablePatch().Enable();
-            new RainCondensatorUpdateValuesPatch().Enable();
-            new RainCondensatorOnDisablePatch().Enable();
-            new IconsHashGetItemHashPatch().Enable();
-            new IconsHashHashForItemPatch().Enable();
-            new ShaderReplacerReplacePatch().Enable();
+            TryEnable(new ObjectsFactoryCreateItemAsyncPatch(), ref ok, ref total);
+            TryEnable(new FirearmsSetupModPatch(), ref ok, ref total);
+            TryEnable(new FirearmsRemoveModPatch(), ref ok, ref total);
+            TryEnable(new AssetPoolObjectReturnToPoolPatch(), ref ok, ref total);
+            TryEnable(new AssetPoolObjectOnDestroyPatch(), ref ok, ref total);
+            TryEnable(new ItemExtensionsCloneItemPatch(), ref ok, ref total);
+            TryEnable(new HotObjectSetTemperaturePatch(), ref ok, ref total);
+            TryEnable(new RainCondensatorOnEnablePatch(), ref ok, ref total);
+            TryEnable(new RainCondensatorUpdateValuesPatch(), ref ok, ref total);
+            TryEnable(new RainCondensatorOnDisablePatch(), ref ok, ref total);
+            TryEnable(new IconsHashGetItemHashPatch(), ref ok, ref total);
+            TryEnable(new IconsHashHashForItemPatch(), ref ok, ref total);
+            TryEnable(new ShaderReplacerReplacePatch(), ref ok, ref total);
 
-            new GameWorldOnGameStartedPatch().Enable();
-            new GameWorldDisposePatch().Enable();
-            new PlayerInitBotCamoPatch().Enable();
-            new PlayerOnGameSessionEndPatch().Enable();
-            new PlayerOnBeenKilledByAggressorPatch().Enable();
-            new ChatScreenShowPatch().Enable();
-            new TransferItemsScreenShowPatch().Enable();
+            TryEnable(new GameWorldOnGameStartedPatch(), ref ok, ref total);
+            TryEnable(new GameWorldDisposePatch(), ref ok, ref total);
+            TryEnable(new PlayerInitBotCamoPatch(), ref ok, ref total);
+            TryEnable(new PlayerOnGameSessionEndPatch(), ref ok, ref total);
+            TryEnable(new PlayerOnBeenKilledByAggressorPatch(), ref ok, ref total);
+            TryEnable(new ChatScreenShowPatch(), ref ok, ref total);
+            TryEnable(new TransferItemsScreenShowPatch(), ref ok, ref total);
+            Plugin.Instance?.LogInfo($"Enabled {ok}/{total} client patch(es).");
         }
     }
 
@@ -81,7 +99,8 @@ namespace MasteryCamo.Client
             if (__result == null || __instance == null || itemContext == null || inRaid)
                 return;
 
-            if (!(itemContext.Item is Weapon weapon) || !AllowedViewTypes.Contains(itemContext.ViewType))
+            Weapon weapon = Il2CppCast.TryAs<Weapon>(itemContext.Item);
+            if (weapon == null || !AllowedViewTypes.Contains(itemContext.ViewType))
                 return;
 
             if (Plugin.Instance?.Store != null && !Plugin.Instance.Store.HasSyncedFromServer)
@@ -96,14 +115,17 @@ namespace MasteryCamo.Client
             dynamicDict[InteractionKey] = new DynamicContextInteraction(
                 $"mastery_camo_{weapon.Id}",
                 InteractionKey,
-                () =>
+                (Il2CppSystem.Action)(() =>
                 {
-                    if (__result is BaseItemContextInteractions baseInteractions)
+                    BaseItemContextInteractions baseInteractions = Il2CppCast.TryAs<BaseItemContextInteractions>(__result);
+                    if (baseInteractions != null)
                         baseInteractions._onCloseAction?.Invoke();
 
                     Plugin.Instance?.Session?.OpenForWeapon(__instance, weapon);
-                },
-                Plugin.Instance?.ContextMenuIcon);
+                }),
+                Plugin.Instance?.ContextMenuIcon,
+                null,
+                null);
         }
     }
 
@@ -142,31 +164,33 @@ namespace MasteryCamo.Client
 
     internal sealed class WeaponPreviewSetupPatch : ModulePatch
     {
-        private static readonly AccessTools.FieldRef<WeaponPreview, Item> CurrentItemRef =
-            AccessTools.FieldRefAccess<WeaponPreview, Item>("_currentItem");
-
-        private static readonly AccessTools.FieldRef<WeaponPreview, GameObject> OriginalObjectRef =
-            AccessTools.FieldRefAccess<WeaponPreview, GameObject>("_originalObject");
-
-        private static readonly AccessTools.FieldRef<WeaponPreview, GameObject> PreviewLightsRef =
-            AccessTools.FieldRefAccess<WeaponPreview, GameObject>("_weaponPreviewLights");
-
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(WeaponPreview.CG_SetupItemPreview), "method_1");
+            Type nested = typeof(WeaponPreview.__c__DisplayClass23_0);
+            MethodInfo exact = AccessTools.Method(nested, "Method_Internal_Void_Token_IEasyBundle_0");
+            if (exact != null)
+                return exact;
+
+            foreach (MethodInfo m in nested.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                ParameterInfo[] ps = m.GetParameters();
+                if (ps.Length == 1 && ps[0].ParameterType.Name.IndexOf("Token", StringComparison.Ordinal) >= 0)
+                    return m;
+            }
+            return null;
         }
 
         [PatchPostfix]
-        private static void Postfix(WeaponPreview.CG_SetupItemPreview __instance)
+        private static void Postfix(WeaponPreview.__c__DisplayClass23_0 __instance)
         {
             PreviewSession session = Plugin.Instance?.Session;
-            if (session == null || !session.IsWaitingForPreview || __instance?.weaponPreview_0 == null)
+            WeaponPreview preview = __instance?.__4__this;
+            if (session == null || !session.IsWaitingForPreview || preview == null)
                 return;
 
-            WeaponPreview preview = __instance.weaponPreview_0;
-            Item currentItem = CurrentItemRef(preview);
-            GameObject originalObj = OriginalObjectRef(preview);
-            GameObject stockLights = PreviewLightsRef(preview);
+            Item currentItem = preview._currentItem;
+            GameObject originalObj = preview._originalObject;
+            GameObject stockLights = preview._weaponPreviewLights;
             if (session.TryAcceptPreview(currentItem, originalObj, preview.Rotator, preview.WeaponPreviewCamera, stockLights))
                 Plugin.Instance?.Materials?.ApplyToWeaponObject(originalObj, session.CurrentWeapon, isPreview: true);
         }
@@ -187,11 +211,11 @@ namespace MasteryCamo.Client
         }
     }
 
-    internal sealed class ScrollTriggerOnScrollPatch : ModulePatch
+    internal sealed class WeaponPreviewZoomPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(ScrollTrigger), nameof(ScrollTrigger.OnScroll));
+            return AccessTools.Method(typeof(WeaponPreview), nameof(WeaponPreview.Zoom), new[] { typeof(float) });
         }
 
         [PatchPrefix]
@@ -227,21 +251,22 @@ namespace MasteryCamo.Client
             return AccessTools.Method(
                 typeof(ObjectsFactory),
                 nameof(ObjectsFactory.CreateItemAsync),
-                new[] { typeof(Item), typeof(ECameraType), typeof(IPlayer), typeof(bool), typeof(YieldDelegate), typeof(CancellationToken) });
+                new[] { typeof(Item), typeof(ECameraType), typeof(IPlayer), typeof(bool), typeof(YieldDelegate), typeof(Il2CppSystem.Threading.CancellationToken) });
         }
 
         [PatchPostfix]
-        private static void Postfix(ref Task<GameObject> __result, Item item)
+        private static void Postfix(ref Il2CppSystem.Threading.Tasks.Task<GameObject> __result, Item item)
         {
-            if (__result == null || !(item is Weapon weapon))
+            Weapon weapon = Il2CppCast.TryAs<Weapon>(item);
+            if (__result == null || weapon == null)
                 return;
 
-            __result = WrapCreateItemAsync(__result, weapon);
+            __result = WrapCreateItemAsync(__result, weapon).ToIl2Cpp();
         }
 
-        private static async Task<GameObject> WrapCreateItemAsync(Task<GameObject> innerTask, Weapon weapon)
+        private static async Task<GameObject> WrapCreateItemAsync(Il2CppSystem.Threading.Tasks.Task<GameObject> innerTask, Weapon weapon)
         {
-            GameObject go = await innerTask;
+            GameObject go = await innerTask.AsManaged();
             if (go != null)
             {
                 try
@@ -332,7 +357,7 @@ namespace MasteryCamo.Client
         [PatchPostfix]
         private static void Postfix(Item __result, Item originalItem)
         {
-            if (__result != null && originalItem is Weapon)
+            if (__result != null && Il2CppCast.Is<Weapon>(originalItem))
                 Plugin.Instance?.Materials?.RegisterClonedItem(__result.Id, originalItem.Id);
         }
     }
@@ -345,9 +370,9 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static bool Prefix(Renderer ____renderer)
+        private static bool Prefix(HotObject __instance)
         {
-            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(__instance?._renderer) ?? false);
         }
     }
 
@@ -359,9 +384,9 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static bool Prefix(Renderer ____renderer)
+        private static bool Prefix(RainCondensator __instance)
         {
-            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(__instance?._renderer) ?? false);
         }
     }
 
@@ -373,9 +398,9 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static bool Prefix(Renderer ____renderer)
+        private static bool Prefix(RainCondensator __instance)
         {
-            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(__instance?._renderer) ?? false);
         }
     }
 
@@ -387,9 +412,9 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static bool Prefix(Renderer ____renderer)
+        private static bool Prefix(RainCondensator __instance)
         {
-            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(____renderer) ?? false);
+            return !(Plugin.Instance?.Materials?.IsPatchedRenderer(__instance?._renderer) ?? false);
         }
     }
 
@@ -397,7 +422,8 @@ namespace MasteryCamo.Client
     {
         public static void MixWeaponCamoHash(Item item, ref int hash)
         {
-            if (!(item is Weapon weapon))
+            Weapon weapon = Il2CppCast.TryAs<Weapon>(item);
+            if (weapon == null)
                 return;
 
             Plugin plugin = Plugin.Instance;
@@ -648,7 +674,7 @@ namespace MasteryCamo.Client
         [PatchPostfix]
         private static void Postfix(Player __instance, IPlayer aggressor, DamageInfo damageInfo, EBodyPart bodyPart)
         {
-            if (aggressor == null || !aggressor.IsYourPlayer || ReferenceEquals(__instance, aggressor))
+            if (aggressor == null || !aggressor.IsYourPlayer || (__instance != null && string.Equals(__instance.ProfileId, aggressor.ProfileId, StringComparison.Ordinal)))
                 return;
 
             Plugin.Instance?.Killstreaks?.OnLocalPlayerKill(damageInfo.Weapon);

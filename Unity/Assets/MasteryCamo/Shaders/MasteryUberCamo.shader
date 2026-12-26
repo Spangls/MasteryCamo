@@ -75,6 +75,7 @@ Shader "MasteryCamo/UberWeaponCamo"
         _StudioReflection ("Studio Softbox Reflection", Range(0, 2)) = 0
         _InRaid ("Active Raid Lighting Calibration (0=Preview/Hideout 1=Raid)", Range(0, 1)) = 0
         _PreviewLift ("Preview/Hideout Brightness Calibration (0=Menu/Raid 1=Editor)", Range(0, 1)) = 0
+        [HideInInspector] _MasteryStencilType ("Stencil Type (0=Static, 1=Characters, 2=Hands)", Float) = 2
 
         [Header(Weapon Stickers)]
         _StickerCount ("Active Sticker Count (0-8)", Float) = 0
@@ -100,6 +101,14 @@ Shader "MasteryCamo/UberWeaponCamo"
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "DisableBatching" = "True" }
         LOD 300
+
+        Stencil
+        {
+            Ref [_MasteryStencilType]
+            WriteMask 3
+            Comp Always
+            Pass Replace
+        }
 
         CGPROGRAM
         #pragma surface surf StandardSpecular vertex:vert nolightmap nodynlightmap nometa nofog

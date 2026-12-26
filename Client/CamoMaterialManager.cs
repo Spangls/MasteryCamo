@@ -161,6 +161,8 @@ namespace MasteryCamo.Client
         private static readonly int StudioReflectionId = Shader.PropertyToID("_StudioReflection");
         private static readonly int InRaidId = Shader.PropertyToID("_InRaid");
         private static readonly int PreviewLiftId = Shader.PropertyToID("_PreviewLift");
+        private static readonly int StencilTypeId = Shader.PropertyToID("_StencilType");
+        private static readonly int MasteryStencilTypeId = Shader.PropertyToID("_MasteryStencilType");
         private static readonly int RaidSkyGlobalId = Shader.PropertyToID("_MasteryRaidSky");
         private static readonly int RaidSunDirGlobalId = Shader.PropertyToID("_MasteryRaidSunDir");
         private static bool _loggedTextureFormat;
@@ -306,7 +308,7 @@ namespace MasteryCamo.Client
                     segments.Add(cur.ID);
 
                 Item parentItem = cur.ParentItem;
-                if (parentItem == null || parentItem is Weapon)
+                if (parentItem == null || Il2CppCast.Is<Weapon>(parentItem))
                     break;
 
                 cur = parentItem.Parent?.Container;
@@ -570,7 +572,8 @@ namespace MasteryCamo.Client
                 Matrix4x4? overrideMatrix = null;
                 if (hasRestAnchor && liveAnchorBone != null)
                 {
-                    Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
+                    SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(renderer);
+                    Transform srcTransform = smr != null && smr.rootBone != null
                         ? smr.rootBone
                         : renderer.transform;
                     overrideMatrix = restAnchorToWeapon * (liveAnchorBone.worldToLocalMatrix * srcTransform.localToWorldMatrix);
@@ -630,7 +633,8 @@ namespace MasteryCamo.Client
             Item cur = item;
             for (int hop = 0; hop < 12 && cur != null; hop++)
             {
-                if (cur is Weapon weapon)
+                Weapon weapon = Il2CppCast.TryAs<Weapon>(cur);
+                if (weapon != null)
                     return weapon;
                 cur = cur.Parent?.Container?.ParentItem;
             }
@@ -662,9 +666,10 @@ namespace MasteryCamo.Client
 
             // Newly mounted sub-slot branch: derive its rest matrix from the nearest cached ancestor slot.
             Item parentItem = slot.ParentItem;
-            for (int hop = 0; hop < 12 && parentItem != null && !(parentItem is Weapon); hop++)
+            for (int hop = 0; hop < 12 && parentItem != null && !Il2CppCast.Is<Weapon>(parentItem); hop++)
             {
-                if (!(parentItem.Parent?.Container is Slot ancestorSlot))
+                Slot ancestorSlot = Il2CppCast.TryAs<Slot>(parentItem.Parent?.Container as Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase);
+                if (ancestorSlot == null)
                     break;
 
                 string ancestorPath = BuildSlotPath(ancestorSlot, out _);
@@ -1056,8 +1061,10 @@ namespace MasteryCamo.Client
                 Color targetSkyColor = new Color(0.88f, 0.90f, 0.94f);
                 Vector3 targetSunDir = new Vector3(0.42f, 0.68f, 0.58f);
 
-                bool hasTod = TOD_Sky.Instantiated && TOD_Sky.Instance != null;
-                if (hasTod)
+                bool hasLegacyTod = TOD_Sky.Instantiated && TOD_Sky.Instance != null;
+                bool hasSkyProvider = !hasLegacyTod && TODSkyProvider.IsAvailable && TODSkyProvider.Instance != null;
+                bool hasTod = hasLegacyTod || hasSkyProvider;
+                if (hasLegacyTod)
                 {
                     TOD_Sky sky = TOD_Sky.Instance;
                     float dayT = Mathf.Clamp01(sky.LerpValue);
@@ -1084,9 +1091,44 @@ namespace MasteryCamo.Client
                     targetBright = isIndoor ? indoorBright : outdoorBright;
                     targetDaySky = isIndoor ? 0.0f : Mathf.SmoothStep(0.15f, 0.65f, dayT);
                 }
+                else if (hasSkyProvider)
+                {
+                    ITODSky sky = TODSkyProvider.Instance;
+                    Light sunLight = sky.LightObject;
+                    float sunVis = Mathf.Clamp01(sky.SunVisibility);
+                    float lightInt = sunLight != null ? Mathf.Clamp01(sunLight.intensity) : sunVis;
+                    float dayT = sunVis > 0.01f ? sunVis : (sky.IsDay ? Mathf.Max(lightInt, 0.25f) : 0.0f);
+                    Color amb = RenderSettings.ambientSkyColor;
+                    if (Mathf.Max(amb.r, Mathf.Max(amb.g, amb.b)) < 0.02f)
+                        amb = RenderSettings.ambientEquatorColor;
+                    Color sunCol = sunLight != null ? sunLight.color : Color.white;
+                    Vector3 dir = sky.SunDirection;
+                    if (dir.sqrMagnitude <= 0.001f && sunLight != null)
+                        dir = -sunLight.transform.forward;
+                    if (dir.sqrMagnitude > 0.001f)
+                    {
+                        targetSunDir = dir.normalized;
+                        if (targetSunDir.y < 0.22f)
+                            targetSunDir.y = 0.22f;
+                        targetSunDir.Normalize();
+                    }
+
+                    Color rawSky = Color.Lerp(amb, Color.Lerp(amb, sunCol, 0.35f), lightInt);
+                    float rawMax = Mathf.Max(rawSky.r, Mathf.Max(rawSky.g, rawSky.b));
+                    targetSkyColor = rawMax > 0.02f
+                        ? new Color(rawSky.r / rawMax, rawSky.g / rawMax, rawSky.b / rawMax, 1f)
+                        : Color.white;
+
+                    float outdoorBright = Mathf.Lerp(0.04f, 0.92f, Mathf.Pow(dayT, 0.72f)) * Mathf.Lerp(0.78f, 1.0f, lightInt);
+                    float indoorBright = Mathf.Lerp(0.24f, 0.44f, dayT);
+                    targetBright = isIndoor ? indoorBright : outdoorBright;
+                    targetDaySky = isIndoor ? 0.0f : Mathf.SmoothStep(0.15f, 0.65f, dayT);
+                }
                 else
                 {
                     Color amb = RenderSettings.ambientSkyColor;
+                    if (Mathf.Max(amb.r, Mathf.Max(amb.g, amb.b)) < 0.02f)
+                        amb = RenderSettings.ambientEquatorColor;
                     float ambLum = amb.r * 0.299f + amb.g * 0.587f + amb.b * 0.114f;
                     targetBright = Mathf.Clamp(Mathf.Max(ambLum * 1.4f, 0.38f), 0.22f, 0.65f);
                     targetDaySky = 0.0f;
@@ -1103,10 +1145,11 @@ namespace MasteryCamo.Client
                 Shader.SetGlobalVector(RaidSkyGlobalId, new Vector4(_smoothedRaidSkyColor.r, _smoothedRaidSkyColor.g, _smoothedRaidSkyColor.b, _smoothedRaidBright));
                 Shader.SetGlobalVector(RaidSunDirGlobalId, new Vector4(_smoothedSunDir.x, _smoothedSunDir.y, _smoothedSunDir.z, _smoothedDaySky));
 
-                if (!_loggedRaidLightDiag)
+                if (!_loggedRaidLightDiag && hasTod)
                 {
                     _loggedRaidLightDiag = true;
-                    _logger.LogInfo($"Raid lighting sync: tod={hasTod}, indoor={isIndoor}, bright={_smoothedRaidBright:F2}, daySky={_smoothedDaySky:F2}, skyHue=({_smoothedRaidSkyColor.r:F2},{_smoothedRaidSkyColor.g:F2},{_smoothedRaidSkyColor.b:F2})");
+                    string skySrc = hasLegacyTod ? "TOD_Sky" : "TODSkyProvider";
+                    _logger.LogDebug($"Raid lighting sync ({skySrc}): indoor={isIndoor}, bright={_smoothedRaidBright:F2}, daySky={_smoothedDaySky:F2}, skyHue=({_smoothedRaidSkyColor.r:F2},{_smoothedRaidSkyColor.g:F2},{_smoothedRaidSkyColor.b:F2})");
                 }
             }
             catch (Exception ex)
@@ -1138,6 +1181,126 @@ namespace MasteryCamo.Client
             return obj.GetComponentInParent<Player>() != null;
         }
 
+        private static bool IsWinterSnowAllowed()
+        {
+            return Plugin.Instance?.AllowWinterSnowOnWeapons?.Value == true;
+        }
+
+        private static float ResolveWeaponStencilType(Material src, bool allowSnow)
+        {
+            if (allowSnow)
+                return 0f;
+
+            if (src != null && src.HasProperty(StencilTypeId))
+            {
+                float srcStencil = src.GetFloat(StencilTypeId);
+                if (srcStencil > 0.5f)
+                    return srcStencil;
+            }
+
+            return 2f; // AmbientHighlight.StencilType.Hands
+        }
+
+        public void RefreshWinterSnowState()
+        {
+            if (_shaderProvider == null || !_shaderProvider.IsAvailable)
+                return;
+
+            bool allowSnow = IsWinterSnowAllowed();
+            var visitedMatIds = new HashSet<int>();
+            int ownedUpdated = 0;
+            int sharedUpdated = 0;
+            int extraPlayerUpdated = 0;
+
+            foreach (var kvp in _patchedRenderers)
+            {
+                RendererBackup backup = kvp.Value;
+                if (backup == null || backup.Renderer == null)
+                    continue;
+
+                if (backup.OwnedInstances != null)
+                {
+                    for (int i = 0; i < backup.OwnedInstances.Count; i++)
+                    {
+                        Material mat = backup.OwnedInstances[i];
+                        if (!IsMasteryCamoShader(mat) || !mat.HasProperty(MasteryStencilTypeId))
+                            continue;
+
+                        if (!visitedMatIds.Add(mat.GetInstanceID()))
+                            continue;
+
+                        Material origMat = (backup.OriginalSharedMaterials != null && i < backup.OriginalSharedMaterials.Length)
+                            ? backup.OriginalSharedMaterials[i]
+                            : null;
+                        mat.SetFloat(MasteryStencilTypeId, ResolveWeaponStencilType(origMat, allowSnow));
+                        ownedUpdated++;
+                    }
+                }
+
+                Material[] curMats = backup.Renderer.sharedMaterials;
+                if (curMats == null || curMats.Length == 0)
+                    continue;
+
+                bool touchedRenderer = false;
+                for (int i = 0; i < curMats.Length; i++)
+                {
+                    Material mat = curMats[i];
+                    if (!IsMasteryCamoShader(mat) || !mat.HasProperty(MasteryStencilTypeId))
+                        continue;
+
+                    touchedRenderer = true;
+                    if (!visitedMatIds.Add(mat.GetInstanceID()))
+                        continue;
+
+                    Material origMat = (backup.OriginalSharedMaterials != null && i < backup.OriginalSharedMaterials.Length)
+                        ? backup.OriginalSharedMaterials[i]
+                        : null;
+                    mat.SetFloat(MasteryStencilTypeId, ResolveWeaponStencilType(origMat, allowSnow));
+                    sharedUpdated++;
+                }
+
+                if (touchedRenderer)
+                    backup.Renderer.sharedMaterials = curMats;
+            }
+
+            if (Singleton<GameWorld>.Instantiated && Singleton<GameWorld>.Instance?.MainPlayer != null)
+            {
+                foreach (Renderer renderer in Singleton<GameWorld>.Instance.MainPlayer.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (renderer == null)
+                        continue;
+
+                    Material[] curMats = renderer.sharedMaterials;
+                    if (curMats == null || curMats.Length == 0)
+                        continue;
+
+                    _patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup);
+                    bool touchedRenderer = false;
+                    for (int i = 0; i < curMats.Length; i++)
+                    {
+                        Material mat = curMats[i];
+                        if (!IsMasteryCamoShader(mat) || !mat.HasProperty(MasteryStencilTypeId))
+                            continue;
+
+                        touchedRenderer = true;
+                        if (!visitedMatIds.Add(mat.GetInstanceID()))
+                            continue;
+
+                        Material origMat = (backup?.OriginalSharedMaterials != null && i < backup.OriginalSharedMaterials.Length)
+                            ? backup.OriginalSharedMaterials[i]
+                            : null;
+                        mat.SetFloat(MasteryStencilTypeId, ResolveWeaponStencilType(origMat, allowSnow));
+                        extraPlayerUpdated++;
+                    }
+
+                    if (touchedRenderer)
+                        renderer.sharedMaterials = curMats;
+                }
+            }
+
+            _logger.LogInfo($"Winter snow on weapons {(allowSnow ? "enabled" : "disabled")} (updated {ownedUpdated} owned, {sharedUpdated} active shared, {extraPlayerUpdated} player-only materials).");
+        }
+
         private void PushReactiveLevel(bool targetIsPreview, float level)
         {
             PushFloatToLiveWeapons(targetIsPreview, ReactiveLevelId, level);
@@ -1162,14 +1325,28 @@ namespace MasteryCamo.Client
 
                 foreach (Renderer renderer in kvp.Value.RootObj.GetComponentsInChildren<Renderer>(true))
                 {
-                    if (!_patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup) || backup.OwnedInstances == null)
+                    if (renderer == null)
                         continue;
 
-                    for (int i = 0; i < backup.OwnedInstances.Count; i++)
+                    if (_patchedRenderers.TryGetValue(renderer.GetInstanceID(), out RendererBackup backup) && backup.OwnedInstances != null)
                     {
-                        Material mat = backup.OwnedInstances[i];
-                        if (IsMasteryCamoShader(mat))
-                            mat.SetFloat(propertyId, value);
+                        for (int i = 0; i < backup.OwnedInstances.Count; i++)
+                        {
+                            Material mat = backup.OwnedInstances[i];
+                            if (IsMasteryCamoShader(mat))
+                                mat.SetFloat(propertyId, value);
+                        }
+                    }
+
+                    Material[] curMats = renderer.sharedMaterials;
+                    if (curMats != null)
+                    {
+                        for (int i = 0; i < curMats.Length; i++)
+                        {
+                            Material mat = curMats[i];
+                            if (IsMasteryCamoShader(mat))
+                                mat.SetFloat(propertyId, value);
+                        }
                     }
                 }
             }
@@ -1299,7 +1476,8 @@ namespace MasteryCamo.Client
                 if (!CamoLayerClassifier.IsPaintableRenderer(renderer))
                     continue;
 
-                Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
+                SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(renderer);
+                Transform srcTransform = smr != null && smr.rootBone != null
                     ? smr.rootBone
                     : renderer.transform;
                 cache.RendererToWeapon[renderer.GetInstanceID()] = worldToWeapon * srcTransform.localToWorldMatrix;
@@ -1344,7 +1522,8 @@ namespace MasteryCamo.Client
                     int rid = r.GetInstanceID();
                     bool isL1 = paintedL1RendererIds != null && paintedL1RendererIds.Contains(rid);
 
-                    Transform srcTransform = r is SkinnedMeshRenderer smr && smr.rootBone != null
+                    SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(r);
+                    Transform srcTransform = smr != null && smr.rootBone != null
                         ? smr.rootBone
                         : r.transform;
                     Matrix4x4 toRoot = (restCache != null && restCache.RendererToWeapon.TryGetValue(rid, out Matrix4x4 cachedToRoot))
@@ -1494,7 +1673,8 @@ namespace MasteryCamo.Client
                     if (!includeBody && !includeModule)
                         continue;
 
-                    Transform srcTransform = r is SkinnedMeshRenderer smr && smr.rootBone != null
+                    SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(r);
+                    Transform srcTransform = smr != null && smr.rootBone != null
                         ? smr.rootBone
                         : r.transform;
                     Matrix4x4 toRoot = (restCache != null && restCache.RendererToWeapon.TryGetValue(r.GetInstanceID(), out Matrix4x4 cachedToRoot))
@@ -1604,7 +1784,8 @@ namespace MasteryCamo.Client
             if (originals == null || originals.Length == 0)
                 return;
 
-            Transform srcTransform = renderer is SkinnedMeshRenderer smr && smr.rootBone != null
+            SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(renderer);
+            Transform srcTransform = smr != null && smr.rootBone != null
                 ? smr.rootBone
                 : renderer.transform;
             Matrix4x4 attachmentToWeapon;
@@ -1752,6 +1933,11 @@ namespace MasteryCamo.Client
             bool activeRaidMat = !isPreview && IsActiveRaid();
             mat.SetFloat(InRaidId, activeRaidMat ? 1.0f : 0.0f);
             mat.SetFloat(PreviewLiftId, Mathf.Clamp01(previewLift));
+            bool allowSnow = IsWinterSnowAllowed();
+            float stencilVal = ResolveWeaponStencilType(src, allowSnow);
+            if (mat.HasProperty(MasteryStencilTypeId))
+                mat.SetFloat(MasteryStencilTypeId, stencilVal);
+
             if (activeRaidMat && !_loggedRaidLightDiag)
                 UpdateRaidLightingGlobals(immediate: true, deltaTime: 0f);
             mat.SetFloat(UseWeaponSpaceId, useWeaponSpace ? 1.0f : 0.0f);
@@ -2091,7 +2277,7 @@ namespace MasteryCamo.Client
             {
                 byte[] bytes = File.ReadAllBytes(fullPath);
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true, true);
-                if (ImageConversion.LoadImage(tex, bytes, false))
+                if (Il2CppCast.LoadImageBytes(tex, bytes, markNonReadable: false))
                 {
                     tex.wrapMode = TextureWrapMode.Clamp;
                     tex.filterMode = FilterMode.Bilinear;
@@ -2148,7 +2334,7 @@ namespace MasteryCamo.Client
             {
                 byte[] bytes = File.ReadAllBytes(fullPath);
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-                if (ImageConversion.LoadImage(tex, bytes, true))
+                if (Il2CppCast.LoadImageBytes(tex, bytes, markNonReadable: true))
                 {
                     if (!_loggedTextureFormat)
                     {

@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using BepInEx.Logging;
+using System.Text.Json.Serialization;
 using EFT;
 using EFT.Communications;
 using EFT.InventoryLogic;
-using Newtonsoft.Json;
-using SPT.Common.Http;
+using SPTushonka.Common.Http;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -144,7 +144,7 @@ namespace MasteryCamo.Client
                 }
 
                 string json = File.ReadAllText(_configPath);
-                ProgressionConfigFile parsed = JsonConvert.DeserializeObject<ProgressionConfigFile>(json);
+                ProgressionConfigFile parsed = JsonHelper.Deserialize<ProgressionConfigFile>(json);
                 if (parsed == null)
                 {
                     Config = new ProgressionConfigFile();
@@ -179,7 +179,7 @@ namespace MasteryCamo.Client
                 if (!string.IsNullOrEmpty(dir))
                     Directory.CreateDirectory(dir);
 
-                File.WriteAllText(_configPath, JsonConvert.SerializeObject(Config, Formatting.Indented));
+                File.WriteAllText(_configPath, JsonHelper.Serialize(Config, indented: true));
             }
             catch (Exception ex)
             {
@@ -207,7 +207,7 @@ namespace MasteryCamo.Client
 
             try
             {
-                ClientMasteryProgressionData parsed = JsonConvert.DeserializeObject<ClientMasteryProgressionData>(File.ReadAllText(path));
+                ClientMasteryProgressionData parsed = JsonHelper.Deserialize<ClientMasteryProgressionData>(File.ReadAllText(path));
                 if (parsed != null)
                 {
                     parsed.Classes = parsed.Classes != null
@@ -248,7 +248,7 @@ namespace MasteryCamo.Client
                 if (string.IsNullOrWhiteSpace(raw))
                     return false;
 
-                ClientMasteryProgressionData serverData = JsonConvert.DeserializeObject<ClientMasteryProgressionData>(raw);
+                ClientMasteryProgressionData serverData = JsonHelper.Deserialize<ClientMasteryProgressionData>(raw);
                 if (serverData == null)
                     return false;
 
@@ -291,7 +291,7 @@ namespace MasteryCamo.Client
 
                 _dirty = false;
                 _pushInFlight = true;
-                payloadJson = JsonConvert.SerializeObject(new SetProgressionRequest { Progression = _data });
+                payloadJson = JsonHelper.Serialize(new SetProgressionRequest { Progression = _data });
             }
 
             Task.Run(() =>
@@ -314,7 +314,8 @@ namespace MasteryCamo.Client
 
         public void RecordKill(Player victim, Item weaponItem, EBodyPart bodyPart)
         {
-            if (!IsSequentialMode || !(weaponItem is Weapon weapon))
+            Weapon weapon = Il2CppCast.TryAs<Weapon>(weaponItem);
+            if (!IsSequentialMode || weapon == null)
                 return;
 
             string sessionId = SanitizeProfileId(RequestHandler.SessionId);
@@ -661,7 +662,7 @@ namespace MasteryCamo.Client
             try
             {
                 Directory.CreateDirectory(_profilesDir);
-                File.WriteAllText(tmp, JsonConvert.SerializeObject(_data, Formatting.Indented));
+                File.WriteAllText(tmp, JsonHelper.Serialize(_data, indented: true));
                 if (File.Exists(path))
                 {
                     File.Copy(tmp, path, overwrite: true);
@@ -686,7 +687,8 @@ namespace MasteryCamo.Client
                     message,
                     ENotificationDurationType.Long,
                     ENotificationIconType.Achievement,
-                    new Color(1.0f, 0.78f, 0.22f, 1.0f));
+                    new Color(1.0f, 0.78f, 0.22f, 1.0f),
+                    false);
             }
             catch
             {

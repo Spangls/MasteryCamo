@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MasteryCamo.Client
 {
@@ -31,27 +31,19 @@ namespace MasteryCamo.Client
         Solid
     }
 
-    internal sealed class CamoCategoryConverter : JsonConverter
+    internal sealed class CamoCategoryConverter : JsonConverter<CamoCategory>
     {
-        public override bool CanConvert(Type objectType)
+        public override CamoCategory Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            return objectType == typeof(CamoCategory) || objectType == typeof(CamoCategory?);
-        }
-
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
-        {
-            if (reader.TokenType == JsonToken.Null)
+            if (reader.TokenType == JsonTokenType.Null)
                 return CamoCategory.Special;
 
-            if (reader.TokenType == JsonToken.Integer)
-            {
-                int val = Convert.ToInt32(reader.Value);
+            if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int val))
                 return Enum.IsDefined(typeof(CamoCategory), val) ? (CamoCategory)val : CamoCategory.Special;
-            }
 
-            if (reader.TokenType == JsonToken.String)
+            if (reader.TokenType == JsonTokenType.String)
             {
-                string raw = (reader.Value as string)?.Trim() ?? string.Empty;
+                string raw = reader.GetString()?.Trim() ?? string.Empty;
                 if (string.Equals(raw, "Military", StringComparison.OrdinalIgnoreCase))
                     return CamoCategory.Solid;
                 if (string.Equals(raw, "SprayPaint", StringComparison.OrdinalIgnoreCase))
@@ -65,9 +57,9 @@ namespace MasteryCamo.Client
             return CamoCategory.Special;
         }
 
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void Write(Utf8JsonWriter writer, CamoCategory value, JsonSerializerOptions options)
         {
-            writer.WriteValue(value != null ? value.ToString() : CamoCategory.Special.ToString());
+            writer.WriteStringValue(value.ToString());
         }
     }
 
@@ -400,7 +392,7 @@ namespace MasteryCamo.Client
     {
         public int SchemaVersion { get; set; } = 1;
         public string ProfileId { get; set; } = string.Empty;
-        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool LoadFailed { get; set; }
         public Dictionary<string, WeaponCamoAssignment> Weapons { get; set; } = new Dictionary<string, WeaponCamoAssignment>(StringComparer.Ordinal);
     }

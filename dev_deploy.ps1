@@ -3,7 +3,7 @@ param(
     [switch]$Client,
     [switch]$Deploy,
     [switch]$Server,
-    [string]$SptRoot = 'd:\SPT'
+    [string]$SptRoot = 'D:\SPT_5'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,7 +67,7 @@ try {
 
     if ($Client) {
         $swClient = [System.Diagnostics.Stopwatch]::StartNew()
-        & powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'build.ps1')
+        & powershell -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'build.ps1') -SptRoot $SptRoot
         $buildExit = $LASTEXITCODE
         $swClient.Stop()
         if ($buildExit -ne 0) {

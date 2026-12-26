@@ -4,7 +4,8 @@ using EFT;
 using EFT.Counters;
 using EFT.InventoryLogic;
 using EFT.Quests;
-using SPT.Reflection.Utils;
+using SPTushonka.Reflection.Il2Cpp;
+using SPTushonka.Reflection.Utils;
 
 namespace MasteryCamo.Client
 {
@@ -334,7 +335,7 @@ namespace MasteryCamo.Client
 
             for (int i = 0; i < profile.QuestsData.Count; i++)
             {
-                QuestDataClass q = profile.QuestsData[i];
+                QuestStatusData q = profile.QuestsData[i];
                 if (q != null &&
                     string.Equals(q.Id, questId, StringComparison.OrdinalIgnoreCase) &&
                     q.Status == EQuestStatus.Success)
@@ -367,7 +368,7 @@ namespace MasteryCamo.Client
         {
             try
             {
-                return profile.EftStats?.OverallCounters?.GetAllInt(new object[] { tag }) ?? 0;
+                return profile.EftStats?.OverallCounters?.GetAllInt(new Il2CppSystem.Object[] { Il2CppConversions.BoxIl2Cpp(tag) }) ?? 0;
             }
             catch
             {

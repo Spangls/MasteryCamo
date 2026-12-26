@@ -57,7 +57,7 @@ namespace MasteryCamo.Client
             if (renderer == null)
                 return false;
 
-            if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
+            if (!Il2CppCast.Is<MeshRenderer>(renderer) && !Il2CppCast.Is<SkinnedMeshRenderer>(renderer))
                 return false;
 
             return !ContainsAnyToken(renderer.name, ExcludedRendererTokens);

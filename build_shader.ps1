@@ -11,6 +11,8 @@ try {
 
     if ([string]::IsNullOrWhiteSpace($UnityExe)) {
         $unityCandidates = @(
+            'C:\Program Files\Unity\Hub\Editor\6000.5.7f1\Editor\Unity.exe',
+            'C:\Program Files\Unity 6000.5.7f1\Editor\Unity.exe',
             'C:\Program Files\Unity 2022.3.43f1\Editor\Unity.exe',
             'C:\Program Files\Unity\Hub\Editor\2022.3.43f1\Editor\Unity.exe',
             'C:\Program Files\Unity\Editor\Unity.exe'
@@ -19,7 +21,7 @@ try {
     }
 
     if (-not $UnityExe -or -not (Test-Path -LiteralPath $UnityExe)) {
-        throw 'Unity 2022.3.43f1 Editor executable not found. Pass -UnityExe <path> or set $env:UNITY_EDITOR_EXE.'
+        throw 'Unity 6000.5.7f1 (or 2022.3.43f1) Editor executable not found. Pass -UnityExe <path> or set $env:UNITY_EDITOR_EXE.'
     }
 
     $unityProject = Join-Path $PSScriptRoot 'Unity'

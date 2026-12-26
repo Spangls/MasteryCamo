@@ -75,6 +75,7 @@ Shader "MasteryCamo/DarkMatterBO6"
         _StudioReflection ("Studio Softbox Reflection", Range(0, 2)) = 0.44
         _InRaid ("In Raid Calibration", Range(0, 1)) = 0
         _PreviewLift ("Editor Preview Lift", Range(0, 1)) = 0
+        [HideInInspector] _MasteryStencilType ("Stencil Type (0=Static, 1=Characters, 2=Hands)", Float) = 2
 
         [Header(Dark Matter BO6)]
         _VeilTex ("L1 Milky Smoke Veil", 2D) = "black" {}
@@ -130,6 +131,14 @@ Shader "MasteryCamo/DarkMatterBO6"
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "DisableBatching" = "True" }
         LOD 300
+
+        Stencil
+        {
+            Ref [_MasteryStencilType]
+            WriteMask 3
+            Comp Always
+            Pass Replace
+        }
 
         CGPROGRAM
         #pragma surface surf StandardSpecular vertex:vert nolightmap nodynlightmap nometa nofog

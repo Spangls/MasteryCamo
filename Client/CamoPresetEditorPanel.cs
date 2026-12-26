@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -225,7 +224,7 @@ namespace MasteryCamo.Client
             }
             if (GUILayout.Button(UiLocale.T("Copy JSON", "Копировать JSON"), GUILayout.Height(24f)))
             {
-                GUIUtility.systemCopyBuffer = JsonConvert.SerializeObject(preset, Formatting.Indented);
+                GUIUtility.systemCopyBuffer = JsonHelper.Serialize(preset, indented: true);
                 statusMessage = UiLocale.T("JSON copied to clipboard.", "JSON скопирован в буфер обмена.");
             }
             if (GUILayout.Button(UiLocale.T("Revert", "Отменить"), GUILayout.Width(72f), GUILayout.Height(24f)))

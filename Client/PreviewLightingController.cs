@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -14,6 +15,7 @@ namespace MasteryCamo.Client
     {
         private readonly GameObject _stockLightsRoot;
         private readonly bool _origStockLightsActive;
+        private readonly List<(Behaviour Component, bool OrigEnabled)> _stockEmitters = new List<(Behaviour, bool)>();
 
         private readonly AmbientMode _origAmbientMode;
         private readonly float _origAmbientIntensity;
@@ -21,13 +23,9 @@ namespace MasteryCamo.Client
         private readonly Color _origAmbientSky;
         private readonly Color _origAmbientEquator;
         private readonly Color _origAmbientGround;
-        private readonly DefaultReflectionMode _origDefaultReflMode;
-        private readonly Texture _origCustomRefl;
-        private readonly float _origReflIntensity;
 
         private readonly GameObject _rigRoot;
         private readonly GameObject _studioGroup;
-        private readonly Cubemap _studioCubemap;
         private bool _disposed;
 
         public PreviewLightingMode CurrentMode { get; private set; }
@@ -41,6 +39,7 @@ namespace MasteryCamo.Client
         {
             _stockLightsRoot = stockLightsRoot;
             _origStockLightsActive = stockLightsRoot != null && stockLightsRoot.activeSelf;
+            CollectStockEmitters(stockLightsRoot, _stockEmitters);
 
             _origAmbientMode = RenderSettings.ambientMode;
             _origAmbientIntensity = RenderSettings.ambientIntensity;
@@ -48,13 +47,10 @@ namespace MasteryCamo.Client
             _origAmbientSky = RenderSettings.ambientSkyColor;
             _origAmbientEquator = RenderSettings.ambientEquatorColor;
             _origAmbientGround = RenderSettings.ambientGroundColor;
-            _origDefaultReflMode = RenderSettings.defaultReflectionMode;
-            _origCustomRefl = RenderSettings.customReflectionTexture;
-            _origReflIntensity = RenderSettings.reflectionIntensity;
 
-            int cullingMask = previewRoot != null
-                ? (1 << previewRoot.layer)
-                : (previewCamera != null && previewCamera.cullingMask != 0 ? previewCamera.cullingMask : ~0);
+            int cullingMask = previewCamera != null && previewCamera.cullingMask != 0
+                ? previewCamera.cullingMask
+                : (previewRoot != null ? (1 << previewRoot.layer) : ~0);
 
             Vector3 weaponCenter = previewRotator != null
                 ? previewRotator.position
@@ -69,8 +65,10 @@ namespace MasteryCamo.Client
             if (anchorParent != null)
                 _rigRoot.transform.SetParent(anchorParent, worldPositionStays: true);
 
-            _studioGroup = BuildStudioLightsGroup(_rigRoot.transform, stockLightsRoot, weaponCenter, cullingMask);
-            _studioCubemap = CreateStudioCubemap(64);
+            _studioGroup = BuildStudioLightsGroup(_rigRoot.transform, previewCamera, stockLightsRoot, weaponCenter, cullingMask, out bool usedSyntheticRig);
+            Plugin.Instance?.LogInfo(
+                $"PreviewLightingController: stockEmitters={_stockEmitters.Count}, " +
+                $"studioRig={(usedSyntheticRig ? "synthetic-3pt" : "cloned-stock")}, cullingMask=0x{cullingMask:X}");
 
             SetMode(initialMode);
         }
@@ -83,19 +81,30 @@ namespace MasteryCamo.Client
             CurrentMode = mode;
 
             bool useStudio = mode == PreviewLightingMode.Studio;
-            if (_stockLightsRoot != null)
+            if (_stockEmitters.Count > 0)
+            {
+                for (int i = 0; i < _stockEmitters.Count; i++)
+                {
+                    var entry = _stockEmitters[i];
+                    if (entry.Component != null)
+                        entry.Component.enabled = useStudio ? false : entry.OrigEnabled;
+                }
+            }
+            else if (_stockLightsRoot != null)
+            {
                 _stockLightsRoot.SetActive(useStudio ? false : _origStockLightsActive);
+            }
+
             if (_studioGroup != null)
                 _studioGroup.SetActive(useStudio);
 
             if (useStudio)
             {
-                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
-                RenderSettings.customReflectionTexture = _studioCubemap;
-                RenderSettings.reflectionIntensity = 0.65f;
-                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientMode = AmbientMode.Trilight;
                 RenderSettings.ambientIntensity = 1.0f;
-                RenderSettings.ambientLight = new Color(0.02f, 0.02f, 0.025f, 1.0f);
+                RenderSettings.ambientSkyColor = new Color(0.28f, 0.30f, 0.35f, 1f);
+                RenderSettings.ambientEquatorColor = new Color(0.14f, 0.15f, 0.18f, 1f);
+                RenderSettings.ambientGroundColor = new Color(0.06f, 0.06f, 0.08f, 1f);
             }
             else
             {
@@ -109,14 +118,24 @@ namespace MasteryCamo.Client
                 return;
             _disposed = true;
 
-            if (_stockLightsRoot != null)
+            if (_stockEmitters.Count > 0)
+            {
+                for (int i = 0; i < _stockEmitters.Count; i++)
+                {
+                    var entry = _stockEmitters[i];
+                    if (entry.Component != null)
+                        entry.Component.enabled = entry.OrigEnabled;
+                }
+            }
+            else if (_stockLightsRoot != null)
+            {
                 _stockLightsRoot.SetActive(_origStockLightsActive);
+            }
+
             RestoreRenderSettings();
 
             if (_rigRoot != null)
                 UnityEngine.Object.Destroy(_rigRoot);
-            if (_studioCubemap != null)
-                UnityEngine.Object.Destroy(_studioCubemap);
         }
 
         private void RestoreRenderSettings()
@@ -127,129 +146,122 @@ namespace MasteryCamo.Client
             RenderSettings.ambientSkyColor = _origAmbientSky;
             RenderSettings.ambientEquatorColor = _origAmbientEquator;
             RenderSettings.ambientGroundColor = _origAmbientGround;
-            RenderSettings.defaultReflectionMode = _origDefaultReflMode;
-            RenderSettings.customReflectionTexture = _origCustomRefl;
-            RenderSettings.reflectionIntensity = _origReflIntensity;
         }
 
-        private static GameObject BuildStudioLightsGroup(Transform parent, GameObject stockLightsRoot, Vector3 weaponCenter, int cullingMask)
+        private static void CollectStockEmitters(GameObject stockLightsRoot, List<(Behaviour Component, bool OrigEnabled)> target)
+        {
+            if (stockLightsRoot == null)
+                return;
+
+            var seen = new HashSet<int>();
+            AddEmitters(stockLightsRoot.GetComponentsInChildren<Light>(true), seen, target);
+            AddEmitters(stockLightsRoot.GetComponentsInChildren<BaseLight>(true), seen, target);
+            AddEmitters(stockLightsRoot.GetComponentsInChildren<AnalyticSource>(true), seen, target);
+        }
+
+        private static void AddEmitters<T>(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<T> components, HashSet<int> seen, List<(Behaviour Component, bool OrigEnabled)> target) where T : Behaviour
+        {
+            if (components == null)
+                return;
+
+            for (int i = 0; i < components.Length; i++)
+            {
+                T c = components[i];
+                if (c != null && seen.Add(c.GetInstanceID()))
+                    target.Add((c, c.enabled));
+            }
+        }
+
+        private static GameObject BuildStudioLightsGroup(
+            Transform parent,
+            Camera previewCamera,
+            GameObject stockLightsRoot,
+            Vector3 weaponCenter,
+            int cullingMask,
+            out bool usedSyntheticRig)
         {
             var group = new GameObject("StudioLights");
             group.transform.SetParent(parent, worldPositionStays: true);
+            usedSyntheticRig = false;
 
-            if (stockLightsRoot == null)
-                return group;
-
-            Light[] stockLights = stockLightsRoot.GetComponentsInChildren<Light>(true);
-            Vector3 sum = Vector3.zero;
-            int pointCount = 0;
-            for (int i = 0; i < stockLights.Length; i++)
+            int clonedCount = 0;
+            if (stockLightsRoot != null)
             {
-                Light l = stockLights[i];
-                if (l != null && l.type != LightType.Directional)
+                Light[] stockLights = stockLightsRoot.GetComponentsInChildren<Light>(true);
+                Vector3 sum = Vector3.zero;
+                int pointCount = 0;
+                for (int i = 0; i < stockLights.Length; i++)
                 {
-                    sum += l.transform.position;
-                    pointCount++;
+                    Light l = stockLights[i];
+                    if (l != null && l.type != LightType.Directional)
+                    {
+                        sum += l.transform.position;
+                        pointCount++;
+                    }
+                }
+                Vector3 lightsCenter = pointCount > 0 ? sum / pointCount : Vector3.zero;
+
+                for (int i = 0; i < stockLights.Length; i++)
+                {
+                    Light orig = stockLights[i];
+                    if (orig == null || !orig.enabled || !orig.gameObject.activeInHierarchy)
+                        continue;
+
+                    var go = new GameObject("Studio_" + orig.name);
+                    go.transform.SetParent(group.transform, worldPositionStays: true);
+                    if (orig.type == LightType.Directional)
+                    {
+                        go.transform.position = weaponCenter;
+                        go.transform.rotation = orig.transform.rotation;
+                    }
+                    else
+                    {
+                        go.transform.position = weaponCenter + (orig.transform.position - lightsCenter) * 1.45f;
+                        go.transform.rotation = orig.transform.rotation;
+                    }
+
+                    Light clone = go.AddComponent<Light>();
+                    clone.type = orig.type;
+                    clone.intensity = orig.type == LightType.Directional ? orig.intensity * 0.75f : orig.intensity * 0.58f;
+                    clone.color = orig.color;
+                    clone.range = orig.type == LightType.Directional ? orig.range : orig.range * 1.55f;
+                    clone.spotAngle = orig.spotAngle;
+                    clone.shadows = orig.shadows;
+                    clone.shadowStrength = orig.shadowStrength;
+                    clone.renderMode = LightRenderMode.ForcePixel;
+                    clone.cullingMask = cullingMask;
+                    clonedCount++;
                 }
             }
-            Vector3 lightsCenter = pointCount > 0 ? sum / pointCount : Vector3.zero;
 
-            for (int i = 0; i < stockLights.Length; i++)
+            if (clonedCount == 0)
             {
-                Light orig = stockLights[i];
-                if (orig == null || !orig.enabled || !orig.gameObject.activeInHierarchy)
-                    continue;
+                usedSyntheticRig = true;
+                Transform camTf = previewCamera != null ? previewCamera.transform : null;
+                Vector3 right = camTf != null ? camTf.right : Vector3.right;
+                Vector3 up = camTf != null ? camTf.up : Vector3.up;
+                Vector3 forward = camTf != null ? camTf.forward : Vector3.forward;
 
-                var go = new GameObject("Studio_" + orig.name);
-                go.transform.SetParent(group.transform, worldPositionStays: true);
-                if (orig.type == LightType.Directional)
-                {
-                    go.transform.position = weaponCenter;
-                    go.transform.rotation = orig.transform.rotation;
-                }
-                else
-                {
-                    go.transform.position = weaponCenter + (orig.transform.position - lightsCenter) * 1.45f;
-                    go.transform.rotation = orig.transform.rotation;
-                }
-
-                Light clone = go.AddComponent<Light>();
-                clone.type = orig.type;
-                clone.intensity = orig.type == LightType.Directional ? orig.intensity * 0.75f : orig.intensity * 0.58f;
-                clone.color = orig.color;
-                clone.range = orig.type == LightType.Directional ? orig.range : orig.range * 1.55f;
-                clone.spotAngle = orig.spotAngle;
-                clone.shadows = orig.shadows;
-                clone.shadowStrength = orig.shadowStrength;
-                clone.renderMode = orig.renderMode;
-                clone.cullingMask = cullingMask;
+                AddDirectionalLight(group.transform, "Studio_Key", (right * 0.45f - up * 0.65f + forward * 0.60f).normalized, new Color(1.0f, 0.98f, 0.95f), 1.35f, cullingMask);
+                AddDirectionalLight(group.transform, "Studio_Fill", (-right * 0.75f - up * 0.25f + forward * 0.55f).normalized, new Color(0.76f, 0.86f, 1.0f), 0.55f, cullingMask);
+                AddDirectionalLight(group.transform, "Studio_Rim", (-right * 0.25f - up * 0.50f - forward * 0.80f).normalized, new Color(0.92f, 0.96f, 1.0f), 0.75f, cullingMask);
             }
 
             return group;
         }
 
-        private static Cubemap CreateStudioCubemap(int size)
+        private static void AddDirectionalLight(Transform parent, string name, Vector3 direction, Color color, float intensity, int cullingMask)
         {
-            Vector3 warmDir = new Vector3(0.78f, 0.30f, 0.54f).normalized;
-            Vector3 coolDir = new Vector3(-0.78f, 0.25f, -0.56f).normalized;
-            return BuildProceduralCubemap(size, d =>
-            {
-                float y = d.y;
-                Color c = Color.Lerp(new Color(0.03f, 0.03f, 0.04f), new Color(0.09f, 0.10f, 0.12f), SmoothStep(-0.6f, 0.4f, y));
-                float topStrip = SmoothStep(0.72f, 0.92f, y) * SmoothStep(0.55f, 0.08f, Mathf.Abs(d.z));
-                c += new Color(0.95f, 0.96f, 1.0f) * (topStrip * 0.92f);
-                float warmPanel = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(d, warmDir)), 7.0f);
-                float coolPanel = Mathf.Pow(Mathf.Clamp01(Vector3.Dot(d, coolDir)), 7.0f);
-                c += new Color(1.0f, 0.92f, 0.80f) * (warmPanel * 0.68f);
-                c += new Color(0.72f, 0.84f, 1.0f) * (coolPanel * 0.58f);
-                float horizon = Mathf.Exp(-Mathf.Abs(y) * 7.0f) * 0.12f;
-                c += new Color(0.28f, 0.30f, 0.34f) * horizon;
-                return new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), 1f);
-            });
-        }
-
-        private static Cubemap BuildProceduralCubemap(int size, Func<Vector3, Color> sample)
-        {
-            var cube = new Cubemap(size, TextureFormat.RGBA32, true)
-            {
-                filterMode = FilterMode.Trilinear,
-                wrapMode = TextureWrapMode.Clamp
-            };
-            var pixels = new Color[size * size];
-
-            for (int f = 0; f < 6; f++)
-            {
-                var face = (CubemapFace)f;
-                for (int y = 0; y < size; y++)
-                {
-                    float v = 1f - (y + 0.5f) / size * 2f;
-                    for (int x = 0; x < size; x++)
-                    {
-                        float u = (x + 0.5f) / size * 2f - 1f;
-                        Vector3 dir;
-                        switch (face)
-                        {
-                            case CubemapFace.PositiveX: dir = new Vector3(1f, v, -u); break;
-                            case CubemapFace.NegativeX: dir = new Vector3(-1f, v, u); break;
-                            case CubemapFace.PositiveY: dir = new Vector3(u, 1f, -v); break;
-                            case CubemapFace.NegativeY: dir = new Vector3(u, -1f, v); break;
-                            case CubemapFace.PositiveZ: dir = new Vector3(u, v, 1f); break;
-                            default: dir = new Vector3(-u, v, -1f); break;
-                        }
-                        pixels[y * size + x] = sample(dir.normalized);
-                    }
-                }
-                cube.SetPixels(pixels, face);
-            }
-
-            cube.Apply(updateMipmaps: true, makeNoLongerReadable: true);
-            return cube;
-        }
-
-        private static float SmoothStep(float edge0, float edge1, float x)
-        {
-            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
-            return t * t * (3f - 2f * t);
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, worldPositionStays: true);
+            go.transform.rotation = Quaternion.LookRotation(direction);
+            Light light = go.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.color = color;
+            light.intensity = intensity;
+            light.shadows = LightShadows.None;
+            light.renderMode = LightRenderMode.ForcePixel;
+            light.cullingMask = cullingMask;
         }
     }
 }

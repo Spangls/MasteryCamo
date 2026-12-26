@@ -9,6 +9,8 @@ namespace MasteryCamo.Client
     {
         private sealed class PreviewPostRenderRelay : MonoBehaviour
         {
+            public PreviewPostRenderRelay(IntPtr ptr) : base(ptr) { }
+
             private Camera _camera;
             public Action<Camera> Callback;
 
@@ -91,7 +93,8 @@ namespace MasteryCamo.Client
                 if (r == null || !r.enabled || !r.gameObject.activeInHierarchy)
                     continue;
 
-                if (r is MeshRenderer)
+                SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(r);
+                if (Il2CppCast.Is<MeshRenderer>(r))
                 {
                     MeshFilter mf = r.GetComponent<MeshFilter>();
                     Mesh mesh = mf != null ? mf.sharedMesh : null;
@@ -104,7 +107,7 @@ namespace MasteryCamo.Client
                     for (int sub = 0; sub < subCount; sub++)
                         Graphics.DrawMesh(mesh, matrix, _mat, layer, previewCamera, sub);
                 }
-                else if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null)
+                else if (smr != null && smr.sharedMesh != null)
                 {
                     if (_bakedSkinnedMesh == null)
                         _bakedSkinnedMesh = new Mesh { name = "MasteryCamo_BakedHighlight" };
@@ -223,7 +226,8 @@ namespace MasteryCamo.Client
 
         private static bool TryGetLocalMeshBounds(Renderer r, out Bounds localBounds)
         {
-            if (r is MeshRenderer)
+            SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(r);
+            if (Il2CppCast.Is<MeshRenderer>(r))
             {
                 MeshFilter mf = r.GetComponent<MeshFilter>();
                 if (mf != null && mf.sharedMesh != null)
@@ -232,9 +236,9 @@ namespace MasteryCamo.Client
                     return true;
                 }
             }
-            else if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null)
+            else if (smr != null && smr.sharedMesh != null)
             {
-                localBounds = smr.localBounds;
+                localBounds = smr.sharedMesh.bounds;
                 return true;
             }
 

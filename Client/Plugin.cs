@@ -1,17 +1,31 @@
+using System;
 using System.Collections;
 using System.IO;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
+using BepInEx.Unity.IL2CPP.Utils.Collections;
 using UnityEngine;
 
 namespace MasteryCamo.Client
 {
+    public sealed class MasteryCamoBehaviour : MonoBehaviour
+    {
+        public MasteryCamoBehaviour(IntPtr ptr) : base(ptr) { }
+
+        private void Update() => Plugin.Instance?.OnUpdate();
+        private void OnGUI() => Plugin.Instance?.OnGui();
+        private void OnDestroy() => Plugin.Instance?.OnBehaviourDestroy();
+    }
+
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    public sealed class Plugin : BaseUnityPlugin
+    public sealed class Plugin : BasePlugin
     {
         public const string PluginGuid = "com.spangls.masterycamo";
         public const string PluginName = "Spangls-MasteryCamo";
-        public const string PluginVersion = "1.3.0";
+        public const string PluginVersion = "1.4.0";
 
         public static Plugin Instance { get; private set; }
 
@@ -30,6 +44,7 @@ namespace MasteryCamo.Client
         public Sprite ContextMenuIcon { get; private set; }
 
         public ConfigEntry<UiLanguageMode> Language { get; private set; }
+        public ConfigEntry<bool> AllowWinterSnowOnWeapons { get; private set; }
         public ConfigEntry<Color> PreviewHighlightColor { get; private set; }
         public ConfigEntry<PreviewLightingMode> PreviewLighting { get; private set; }
         public ConfigEntry<bool> UnlockAll { get; private set; }
@@ -56,15 +71,18 @@ namespace MasteryCamo.Client
 
         private CamoPreviewUI _previewUi;
         private Texture2D _iconTexture;
+        private MasteryCamoBehaviour _behaviour;
         private bool _captureInProgress;
+
+        internal ManualLogSource Logger => Log;
 
         internal void LogInfo(string message) => Logger.LogInfo(message);
         internal void LogWarning(string message) => Logger.LogWarning(message);
 
-        private void Awake()
+        public override void Load()
         {
             Instance = this;
-            PluginDir = Path.GetDirectoryName(Info.Location) ?? Directory.GetCurrentDirectory();
+            PluginDir = Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? Path.Combine(BepInEx.Paths.PluginPath, "MasteryCamo");
 
             Language = Config.Bind(
                 "General",
@@ -72,6 +90,12 @@ namespace MasteryCamo.Client
                 UiLanguageMode.Auto,
                 "UI language for the MasteryCamo window (Auto follows Escape from Tarkov's language and falls back to English).");
             UiLocale.SetLanguageProvider(() => Language.Value);
+
+            AllowWinterSnowOnWeapons = Config.Bind(
+                "General",
+                "AllowWinterSnowOnWeapons",
+                false,
+                "Allow winter snow cover to accumulate on top surfaces of painted weapons in raid (false = match stock EFT weapons with no snow, true = enable snow effect on painted weapons).");
 
             PreviewHighlightColor = Config.Bind(
                 "Preview",
@@ -171,6 +195,7 @@ namespace MasteryCamo.Client
             ShaderProvider.Load();
 
             Materials = new CamoMaterialManager(PluginDir, Store, TemplateLayers, Catalog, Stickers, Session, ShaderProvider, Logger);
+            AllowWinterSnowOnWeapons.SettingChanged += (_, __) => Materials?.RefreshWinterSnowState();
             ProgressionStore = new ProgressionStore(Logger);
             ProgressionStore.LoadConfig();
             ProgressionStore.LoadProfileCache();
@@ -208,10 +233,11 @@ namespace MasteryCamo.Client
             CreateContextMenuIcon();
 
             PatchHooks.EnableAll();
+            _behaviour = AddComponent<MasteryCamoBehaviour>();
             Logger.LogInfo($"{PluginName} {PluginVersion} initialized ({Catalog.Presets.Count} presets, {Stickers.Stickers.Count} stickers).");
         }
 
-        private void Update()
+        internal void OnUpdate()
         {
             Materials?.TickRaidLighting(Time.deltaTime);
             if (Session != null && Session.IsOpen)
@@ -230,8 +256,11 @@ namespace MasteryCamo.Client
             if (_captureInProgress)
                 return UiLocale.T("Capture already in progress...", "Снимок уже выполняется...");
 
+            if (_behaviour == null)
+                return UiLocale.T("Capture unavailable (behaviour missing).", "Снимок недоступен.");
+
             int count = Mathf.Clamp(burstCount, 1, 5);
-            StartCoroutine(CaptureRoutine(string.IsNullOrWhiteSpace(tag) ? "shot" : tag, count, Mathf.Max(0.25f, intervalSec)));
+            _behaviour.StartCoroutine(CaptureRoutine(string.IsNullOrWhiteSpace(tag) ? "shot" : tag, count, Mathf.Max(0.25f, intervalSec)).WrapToIl2Cpp());
             return count > 1
                 ? UiLocale.F("Capturing {0} frames to captures\\...", "Снимаю серию из {0} кадров в captures\\...", count)
                 : UiLocale.T("Saved screenshot to captures\\", "Снимок сохранён в captures\\");
@@ -263,7 +292,7 @@ namespace MasteryCamo.Client
                     {
                         tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
                         tex.Apply(false, false);
-                        byte[] png = tex.EncodeToPNG();
+                        byte[] png = Il2CppCast.EncodePngBytes(tex);
                         string suffix = burstCount > 1 ? $"_{i + 1}" : string.Empty;
                         string filePath = Path.Combine(dir, $"cap_{stamp}_{tag}{suffix}.png");
                         File.WriteAllBytes(filePath, png);
@@ -271,7 +300,7 @@ namespace MasteryCamo.Client
                     }
                     finally
                     {
-                        Destroy(tex);
+                        UnityEngine.Object.Destroy(tex);
                     }
                 }
             }
@@ -281,7 +310,7 @@ namespace MasteryCamo.Client
             }
         }
 
-        private void OnGUI()
+        internal void OnGui()
         {
             if (Session != null && Session.IsOpen)
                 _previewUi?.Draw();
@@ -307,7 +336,7 @@ namespace MasteryCamo.Client
             }
         }
 
-        private void OnDestroy()
+        internal void OnBehaviourDestroy()
         {
             Session?.Close();
             _previewUi?.Dispose();
@@ -316,16 +345,20 @@ namespace MasteryCamo.Client
             Stickers?.Dispose();
             Catalog?.Dispose();
             if (ContextMenuIcon != null)
-                Destroy(ContextMenuIcon);
+                UnityEngine.Object.Destroy(ContextMenuIcon);
             if (_iconTexture != null)
-                Destroy(_iconTexture);
+                UnityEngine.Object.Destroy(_iconTexture);
+            _behaviour = null;
             Instance = null;
         }
 
         private void CreateContextMenuIcon()
         {
             const int size = 16;
-            _iconTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            _iconTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave
+            };
             var clear = new Color(0f, 0f, 0f, 0f);
             var outer = new Color(0.75f, 0.35f, 0.98f, 1f);
             var inner = new Color(0.20f, 0.88f, 1.0f, 1f);
@@ -343,6 +376,8 @@ namespace MasteryCamo.Client
 
             _iconTexture.Apply(false, true);
             ContextMenuIcon = Sprite.Create(_iconTexture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            if (ContextMenuIcon != null)
+                ContextMenuIcon.hideFlags = HideFlags.HideAndDontSave;
         }
     }
 }

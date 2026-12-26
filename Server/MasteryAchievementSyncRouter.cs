@@ -77,11 +77,11 @@ public sealed class MasteryAchievementSyncRouter(ISptLogger<MasteryAchievementSy
             {
                 var condId = new MongoId(cond.ConditionId);
                 stats.TryGetValue(cond.CounterKey, out long statVal);
-                double targetVal = Math.Min((double)statVal, cond.RequiredValue);
+                int targetVal = (int)Math.Min(statVal, (long)cond.RequiredValue);
 
                 if (pmc.TaskConditionCounters.TryGetValue(condId, out TaskConditionCounter? existing) && existing != null)
                 {
-                    double existingVal = existing.Value ?? 0d;
+                    int existingVal = existing.Value ?? 0;
                     if (targetVal > existingVal)
                     {
                         existing.Value = targetVal;

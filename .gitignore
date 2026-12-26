@@ -31,5 +31,6 @@ Unity/UserSettings/
 Unity/Build/
 Unity/*.csproj
 Unity/*.sln
+Unity/*.slnx
 Unity/.vsconfig
 Unity/UpgradeLog.htm

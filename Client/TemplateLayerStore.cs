@@ -1,16 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Json.Serialization;
 using BepInEx.Logging;
 using EFT.InventoryLogic;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
 
 namespace MasteryCamo.Client
 {
     public sealed class TemplateLayerRule
     {
-        [JsonConverter(typeof(StringEnumConverter))]
+        [JsonConverter(typeof(JsonStringEnumConverter))]
         public ModuleLayerOverride Layer { get; set; } = ModuleLayerOverride.Auto;
 
         public string Name { get; set; } = string.Empty;
@@ -52,7 +51,7 @@ namespace MasteryCamo.Client
             try
             {
                 string json = File.ReadAllText(_filePath);
-                TemplateLayerStoreFile parsed = JsonConvert.DeserializeObject<TemplateLayerStoreFile>(json);
+                TemplateLayerStoreFile parsed = JsonHelper.Deserialize<TemplateLayerStoreFile>(json);
                 if (parsed == null)
                 {
                     _data = new TemplateLayerStoreFile();
@@ -130,7 +129,7 @@ namespace MasteryCamo.Client
                 if (!string.IsNullOrEmpty(dir))
                     Directory.CreateDirectory(dir);
 
-                string json = JsonConvert.SerializeObject(_data, Formatting.Indented);
+                string json = JsonHelper.Serialize(_data, indented: true);
                 File.WriteAllText(_filePath, json);
             }
             catch (Exception ex)
@@ -433,7 +432,7 @@ namespace MasteryCamo.Client
                 if (rootRule != ModuleLayerOverride.Auto)
                     matched[rootTpl] = rootRule;
 
-                IEnumerable<Mod> mods = weapon.Mods;
+                var mods = weapon.Mods;
                 if (mods != null)
                 {
                     foreach (Mod mod in mods)

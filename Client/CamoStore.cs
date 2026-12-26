@@ -4,8 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using BepInEx;
 using BepInEx.Logging;
-using Newtonsoft.Json;
-using SPT.Common.Http;
+using SPTushonka.Common.Http;
 
 namespace MasteryCamo.Client
 {
@@ -188,7 +187,7 @@ namespace MasteryCamo.Client
             {
                 Directory.CreateDirectory(_profilesDir);
                 _data.ProfileId = profileId;
-                string json = JsonConvert.SerializeObject(_data, Formatting.Indented);
+                string json = JsonHelper.Serialize(_data, indented: true);
                 File.WriteAllText(tmpPath, json);
                 ReplaceFileAtomic(tmpPath, filePath);
             }
@@ -287,7 +286,7 @@ namespace MasteryCamo.Client
                 return;
 
             WeaponCamoAssignment snapshot = CloneAssignment(assignment);
-            string payload = JsonConvert.SerializeObject(new { Assignment = snapshot });
+            string payload = JsonHelper.Serialize(new { Assignment = snapshot });
             long seq = RecordPendingMutation(_activeProfileId, assignment.WeaponId, isClear: false, snapshot);
             EnqueueServerPush(_activeProfileId, assignment.WeaponId, seq, RouteSet, payload);
         }
@@ -306,7 +305,7 @@ namespace MasteryCamo.Client
 
             if (!string.IsNullOrEmpty(_activeProfileId))
             {
-                string payload = JsonConvert.SerializeObject(new { WeaponId = weaponId });
+                string payload = JsonHelper.Serialize(new { WeaponId = weaponId });
                 long seq = RecordPendingMutation(_activeProfileId, weaponId, isClear: true, null);
                 EnqueueServerPush(_activeProfileId, weaponId, seq, RouteClear, payload);
             }
@@ -332,7 +331,7 @@ namespace MasteryCamo.Client
                 if (string.IsNullOrWhiteSpace(response))
                     return false;
 
-                CamoStoreFile serverData = JsonConvert.DeserializeObject<CamoStoreFile>(response);
+                CamoStoreFile serverData = JsonHelper.Deserialize<CamoStoreFile>(response);
                 if (serverData == null || serverData.LoadFailed)
                 {
                     if (!_loggedSyncWarning)
@@ -353,10 +352,10 @@ namespace MasteryCamo.Client
                     _data.Weapons.Count > 0 &&
                     canImportLocal)
                 {
-                    string importPayload = JsonConvert.SerializeObject(new { Weapons = _data.Weapons });
+                    string importPayload = JsonHelper.Serialize(new { Weapons = _data.Weapons });
                     string importResponse = RequestHandler.PostJson(RouteImport, importPayload);
                     CamoStoreFile imported = !string.IsNullOrWhiteSpace(importResponse)
-                        ? JsonConvert.DeserializeObject<CamoStoreFile>(importResponse)
+                        ? JsonHelper.Deserialize<CamoStoreFile>(importResponse)
                         : null;
                     if (imported == null || imported.LoadFailed)
                     {
@@ -424,7 +423,7 @@ namespace MasteryCamo.Client
             try
             {
                 string json = File.ReadAllText(path);
-                CamoStoreFile parsed = JsonConvert.DeserializeObject<CamoStoreFile>(json);
+                CamoStoreFile parsed = JsonHelper.Deserialize<CamoStoreFile>(json);
                 if (parsed == null)
                 {
                     corrupt = true;
@@ -472,8 +471,8 @@ namespace MasteryCamo.Client
 
         private static WeaponCamoAssignment CloneAssignment(WeaponCamoAssignment src)
         {
-            string json = JsonConvert.SerializeObject(src);
-            return JsonConvert.DeserializeObject<WeaponCamoAssignment>(json) ?? src;
+            string json = JsonHelper.Serialize(src);
+            return JsonHelper.Deserialize<WeaponCamoAssignment>(json) ?? src;
         }
 
         private long RecordPendingMutation(string profileId, string weaponId, bool isClear, WeaponCamoAssignment snapshot)
@@ -531,8 +530,8 @@ namespace MasteryCamo.Client
                 PendingMutation m = pending[i];
                 string route = m.IsClear ? RouteClear : RouteSet;
                 string payload = m.IsClear
-                    ? JsonConvert.SerializeObject(new { WeaponId = m.WeaponId })
-                    : JsonConvert.SerializeObject(new { Assignment = m.AssignmentSnapshot });
+                    ? JsonHelper.Serialize(new { WeaponId = m.WeaponId })
+                    : JsonHelper.Serialize(new { Assignment = m.AssignmentSnapshot });
                 try
                 {
                     string response = RequestHandler.PostJson(route, payload);
@@ -574,7 +573,7 @@ namespace MasteryCamo.Client
 
             try
             {
-                CamoAckResponse ack = JsonConvert.DeserializeObject<CamoAckResponse>(response);
+                CamoAckResponse ack = JsonHelper.Deserialize<CamoAckResponse>(response);
                 return ack != null && ack.Ok;
             }
             catch

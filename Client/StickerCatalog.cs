@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BepInEx.Logging;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -207,7 +206,7 @@ namespace MasteryCamo.Client
                 tex.wrapMode = TextureWrapMode.Clamp;
                 tex.filterMode = FilterMode.Trilinear;
 
-                if (!ImageConversion.LoadImage(tex, bytes, true))
+                if (!Il2CppCast.LoadImageBytes(tex, bytes, markNonReadable: true))
                 {
                     UnityEngine.Object.Destroy(tex);
                     return null;
@@ -250,10 +249,10 @@ namespace MasteryCamo.Client
                         SchemaVersion = 2,
                         Presets = new List<StickerPresetEntry>()
                     };
-                    File.WriteAllText(_manifestPath, JsonConvert.SerializeObject(defaults, Formatting.Indented));
+                    File.WriteAllText(_manifestPath, JsonHelper.Serialize(defaults, indented: true));
                 }
 
-                var manifest = JsonConvert.DeserializeObject<StickerPresetsManifest>(File.ReadAllText(_manifestPath));
+                var manifest = JsonHelper.Deserialize<StickerPresetsManifest>(File.ReadAllText(_manifestPath));
                 if (manifest?.Presets != null)
                 {
                     for (int i = 0; i < manifest.Presets.Count; i++)

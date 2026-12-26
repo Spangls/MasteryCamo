@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BepInEx.Logging;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using SPTushonka.Reflection.Il2Cpp;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -46,7 +49,7 @@ namespace MasteryCamo.Client
             try
             {
                 // Load into memory so the .bundle file is not held open on disk while EFT runs (enables live reload).
-                _bundle = AssetBundle.LoadFromMemory(File.ReadAllBytes(_bundlePath));
+                _bundle = AssetBundle.LoadFromMemory((Il2CppStructArray<byte>)File.ReadAllBytes(_bundlePath));
                 if (_bundle == null)
                 {
                     _logger.LogWarning($"AssetBundle.LoadFromMemory returned null for '{_bundlePath}'.");
@@ -188,7 +191,7 @@ namespace MasteryCamo.Client
 
             try
             {
-                AssetBundle loaded = AssetBundle.LoadFromMemory(File.ReadAllBytes(fullPath));
+                AssetBundle loaded = AssetBundle.LoadFromMemory((Il2CppStructArray<byte>)File.ReadAllBytes(fullPath));
                 _extraBundles[fullPath] = loaded;
                 if (loaded == null)
                     _logger.LogWarning($"AssetBundle.LoadFromMemory returned null for custom bundle '{fullPath}'.");
@@ -207,27 +210,34 @@ namespace MasteryCamo.Client
             if (bundle == null)
                 return null;
 
+            Il2CppSystem.Type shaderType = Il2CppType.Of<Shader>();
             if (!string.IsNullOrEmpty(preferredAssetPath))
             {
-                Shader direct = bundle.LoadAsset<Shader>(preferredAssetPath);
+                Shader direct = Il2CppCast.TryAs<Shader>(bundle.LoadAsset(preferredAssetPath, shaderType));
                 if (direct != null)
-                    return direct;
+                    return Il2CppAssets.KeepLoaded(direct);
             }
 
-            Shader byName = bundle.LoadAsset<Shader>(shaderName);
+            Shader byName = Il2CppCast.TryAs<Shader>(bundle.LoadAsset(shaderName, shaderType));
             if (byName != null)
-                return byName;
+                return Il2CppAssets.KeepLoaded(byName);
 
-            foreach (Shader candidate in bundle.LoadAllAssets<Shader>())
+            Il2CppReferenceArray<UnityEngine.Object> all = bundle.LoadAllAssets(shaderType);
+            if (all == null)
+                return null;
+
+            for (int i = 0; i < all.Length; i++)
             {
+                Shader candidate = Il2CppCast.TryAs<Shader>(all[i]);
                 if (candidate != null && string.Equals(candidate.name, shaderName, StringComparison.Ordinal))
-                    return candidate;
+                    return Il2CppAssets.KeepLoaded(candidate);
             }
 
-            foreach (Shader candidate in bundle.LoadAllAssets<Shader>())
+            for (int i = 0; i < all.Length; i++)
             {
+                Shader candidate = Il2CppCast.TryAs<Shader>(all[i]);
                 if (candidate != null && candidate.name.IndexOf(shaderName, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return candidate;
+                    return Il2CppAssets.KeepLoaded(candidate);
             }
 
             return null;
@@ -238,14 +248,20 @@ namespace MasteryCamo.Client
             if (_bundle == null)
                 return null;
 
-            Texture2D tex = _bundle.LoadAsset<Texture2D>(assetPath);
+            Il2CppSystem.Type texType = Il2CppType.Of<Texture2D>();
+            Texture2D tex = Il2CppCast.TryAs<Texture2D>(_bundle.LoadAsset(assetPath, texType));
             if (tex != null)
-                return tex;
+                return Il2CppAssets.KeepLoaded(tex);
 
-            foreach (Texture2D candidate in _bundle.LoadAllAssets<Texture2D>())
+            Il2CppReferenceArray<UnityEngine.Object> all = _bundle.LoadAllAssets(texType);
+            if (all == null)
+                return null;
+
+            for (int i = 0; i < all.Length; i++)
             {
+                Texture2D candidate = Il2CppCast.TryAs<Texture2D>(all[i]);
                 if (candidate != null && candidate.name.IndexOf(nameToken, StringComparison.OrdinalIgnoreCase) >= 0)
-                    return candidate;
+                    return Il2CppAssets.KeepLoaded(candidate);
             }
 
             return null;

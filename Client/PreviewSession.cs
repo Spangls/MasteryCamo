@@ -10,9 +10,6 @@ namespace MasteryCamo.Client
 {
     public sealed class PreviewSession
     {
-        private static readonly AccessTools.FieldRef<ItemUiContext, Profile> UiProfileRef =
-            AccessTools.FieldRefAccess<ItemUiContext, Profile>("_profile");
-
         private const float WaitTimeoutSeconds = 5f;
         private float _waitStartedRealtime;
         private bool _iconRefreshPending;
@@ -49,7 +46,7 @@ namespace MasteryCamo.Client
             if (IsOpen || _iconRefreshPending)
                 FlushIconRefresh();
 
-            ActiveProfile = UiProfileRef(uiContext);
+            ActiveProfile = uiContext._profile;
             StashWeapon = weapon;
             _iconRefreshPending = false;
             CurrentWeapon = weapon;
@@ -96,7 +93,8 @@ namespace MasteryCamo.Client
         public bool TryAcceptPreview(Item item, GameObject previewObj, Transform rotator, Camera previewCamera, GameObject stockLightsRoot = null)
         {
             CheckWaitTimeout();
-            if (!IsWaitingForPreview || !(item is Weapon weapon))
+            Weapon weapon = Il2CppCast.TryAs<Weapon>(item);
+            if (!IsWaitingForPreview || weapon == null)
                 return false;
 
             IsWaitingForPreview = false;
@@ -110,7 +108,15 @@ namespace MasteryCamo.Client
             _partHighlighter = new PreviewPartHighlighter(previewCamera);
             _lightingController?.Dispose();
             PreviewLightingMode mode = Plugin.Instance?.PreviewLighting?.Value ?? PreviewLightingMode.Studio;
-            _lightingController = new PreviewLightingController(previewCamera, rotator, previewObj, stockLightsRoot, mode);
+            try
+            {
+                _lightingController = new PreviewLightingController(previewCamera, rotator, previewObj, stockLightsRoot, mode);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Instance?.LogWarning($"Failed to initialize preview lighting controller: {ex.Message}");
+                _lightingController = null;
+            }
             CaptureWeaponAxes(previewObj, previewCamera);
             return true;
         }

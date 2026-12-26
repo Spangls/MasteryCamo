@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using BepInEx.Logging;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -84,7 +83,7 @@ namespace MasteryCamo.Client
                 {
                     try
                     {
-                        var preset = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(file));
+                        var preset = JsonHelper.Deserialize<CamoPreset>(File.ReadAllText(file));
                         if (preset == null || string.IsNullOrWhiteSpace(preset.Id))
                         {
                             TryLoadBuiltInFallbackFromFile(file);
@@ -111,7 +110,7 @@ namespace MasteryCamo.Client
                     {
                         try
                         {
-                            var ov = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(file));
+                            var ov = JsonHelper.Deserialize<CamoPreset>(File.ReadAllText(file));
                             if (ov == null || string.IsNullOrWhiteSpace(ov.Id))
                             {
                                 _logger.LogWarning($"Ignoring invalid camo preset override '{file}' (empty preset or missing Id).");
@@ -978,7 +977,7 @@ namespace MasteryCamo.Client
                         TryBackupCorruptPreset(path, preset.Id);
                 }
 
-                File.WriteAllText(path, JsonConvert.SerializeObject(preset, Formatting.Indented));
+                File.WriteAllText(path, JsonHelper.Serialize(preset, indented: true));
             }
         }
 
@@ -991,8 +990,8 @@ namespace MasteryCamo.Client
 
         private static CamoPreset ClonePreset(CamoPreset src)
         {
-            string json = JsonConvert.SerializeObject(src);
-            return JsonConvert.DeserializeObject<CamoPreset>(json) ?? src;
+            string json = JsonHelper.Serialize(src);
+            return JsonHelper.Deserialize<CamoPreset>(json) ?? src;
         }
 
         private void TryBackupCorruptPreset(string filePath, string presetId)
@@ -1043,7 +1042,7 @@ namespace MasteryCamo.Client
             isCorrupt = false;
             try
             {
-                var existing = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(path));
+                var existing = JsonHelper.Deserialize<CamoPreset>(File.ReadAllText(path));
                 if (existing == null)
                 {
                     isCorrupt = true;
@@ -1076,7 +1075,7 @@ namespace MasteryCamo.Client
                     {
                         try
                         {
-                            var preset = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(file));
+                            var preset = JsonHelper.Deserialize<CamoPreset>(File.ReadAllText(file));
                             if (preset == null || string.IsNullOrWhiteSpace(preset.Id))
                                 continue;
 
@@ -1329,7 +1328,7 @@ namespace MasteryCamo.Client
             Directory.CreateDirectory(targetDir);
             preset.PresetSchemaVersion = Math.Max(preset.PresetSchemaVersion, CurrentPresetSchemaVersion);
             string path = Path.Combine(targetDir, preset.Id + ".json");
-            File.WriteAllText(path, JsonConvert.SerializeObject(preset, Formatting.Indented));
+            File.WriteAllText(path, JsonHelper.Serialize(preset, indented: true));
 
             _byId[preset.Id] = preset;
             bool updatedInList = false;
@@ -1377,7 +1376,7 @@ namespace MasteryCamo.Client
 
             try
             {
-                var parsed = JsonConvert.DeserializeObject<CamoPreset>(File.ReadAllText(path));
+                var parsed = JsonHelper.Deserialize<CamoPreset>(File.ReadAllText(path));
                 if (parsed == null || string.IsNullOrWhiteSpace(parsed.Id))
                     return false;
 

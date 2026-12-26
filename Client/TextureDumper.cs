@@ -105,7 +105,7 @@ namespace MasteryCamo.Client
                 readable = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
                 readable.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
                 readable.Apply(false, false);
-                return ImageConversion.EncodeToPNG(readable);
+                return Il2CppCast.EncodePngBytes(readable);
             }
             finally
             {

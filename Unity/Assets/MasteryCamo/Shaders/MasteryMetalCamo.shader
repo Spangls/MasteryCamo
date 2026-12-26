@@ -74,6 +74,7 @@ Shader "MasteryCamo/AnisotropicMetal"
         _StudioReflection ("Studio Softbox Reflection", Range(0, 2)) = 0.44
         _InRaid ("In Raid Calibration", Range(0, 1)) = 0
         _PreviewLift ("Editor Preview Lift", Range(0, 1)) = 0
+        [HideInInspector] _MasteryStencilType ("Stencil Type (0=Static, 1=Characters, 2=Hands)", Float) = 2
 
         [Header(Weapon Stickers)]
         _StickerCount ("Active Sticker Count (0-8)", Float) = 0
@@ -99,6 +100,14 @@ Shader "MasteryCamo/AnisotropicMetal"
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "DisableBatching" = "True" }
         LOD 300
+
+        Stencil
+        {
+            Ref [_MasteryStencilType]
+            WriteMask 3
+            Comp Always
+            Pass Replace
+        }
 
         CGPROGRAM
         #pragma surface surf StandardSpecular vertex:vert nolightmap nodynlightmap nometa nofog

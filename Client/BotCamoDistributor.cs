@@ -5,7 +5,7 @@ using BepInEx;
 using BepInEx.Logging;
 using EFT;
 using EFT.InventoryLogic;
-using Newtonsoft.Json;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace MasteryCamo.Client
 {
@@ -175,7 +175,7 @@ namespace MasteryCamo.Client
             {
                 try
                 {
-                    var parsed = JsonConvert.DeserializeObject<BotTierConfigFile>(File.ReadAllText(_filePath));
+                    var parsed = JsonHelper.Deserialize<BotTierConfigFile>(File.ReadAllText(_filePath));
                     _config = parsed ?? new BotTierConfigFile();
                 }
                 catch (Exception ex)
@@ -253,7 +253,7 @@ namespace MasteryCamo.Client
                 if (!string.IsNullOrEmpty(dir))
                     Directory.CreateDirectory(dir);
 
-                File.WriteAllText(_filePath, JsonConvert.SerializeObject(_config, Formatting.Indented));
+                File.WriteAllText(_filePath, JsonHelper.Serialize(_config, indented: true));
             }
             catch (Exception ex)
             {
@@ -308,14 +308,15 @@ namespace MasteryCamo.Client
             if (candidates.Count == 0)
                 return;
 
-            IEnumerable<Item> allItems = profile.Inventory?.AllRealPlayerItems;
+            var allItems = profile.Inventory?.AllRealPlayerItems;
             if (allItems == null)
                 return;
 
             var seenWeaponIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (Item item in allItems)
+            foreach (Item item in Il2CppConversions.ToManagedList(allItems))
             {
-                if (!(item is Weapon weapon) || string.IsNullOrEmpty(weapon.Id) || !seenWeaponIds.Add(weapon.Id))
+                Weapon weapon = Il2CppCast.TryAs<Weapon>(item);
+                if (weapon == null || string.IsNullOrEmpty(weapon.Id) || !seenWeaponIds.Add(weapon.Id))
                     continue;
 
                 if (_store.Get(weapon.Id) != null)
@@ -351,14 +352,15 @@ namespace MasteryCamo.Client
             if (!skipAliveCheck && (mainPlayer.HealthController == null || !mainPlayer.HealthController.IsAlive))
                 return;
 
-            IEnumerable<Item> allItems = mainPlayer.Profile?.Inventory?.AllRealPlayerItems;
+            var allItems = mainPlayer.Profile?.Inventory?.AllRealPlayerItems;
             if (allItems == null)
                 return;
 
             int promoted = 0;
-            foreach (Item item in allItems)
+            foreach (Item item in Il2CppConversions.ToManagedList(allItems))
             {
-                if (item is Weapon weapon && !string.IsNullOrEmpty(weapon.Id) && _store.PromoteEphemeral(weapon.Id))
+                Weapon weapon = Il2CppCast.TryAs<Weapon>(item);
+                if (weapon != null && !string.IsNullOrEmpty(weapon.Id) && _store.PromoteEphemeral(weapon.Id))
                     promoted++;
             }
 

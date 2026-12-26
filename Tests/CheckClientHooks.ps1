@@ -21,7 +21,10 @@ if ([string]::IsNullOrWhiteSpace($PluginDll)) {
 }
 
 $cecilPath = Join-Path $GameRoot 'BepInEx\core\Mono.Cecil.dll'
-$asmPath = Join-Path $GameRoot 'EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll'
+$asmPath = Join-Path $GameRoot 'BepInEx\interop\Assembly-CSharp.dll'
+if (-not (Test-Path -LiteralPath $asmPath)) {
+    $asmPath = Join-Path $GameRoot 'EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll'
+}
 
 if (-not (Test-Path -LiteralPath $cecilPath)) { throw "Mono.Cecil.dll not found at $cecilPath" }
 if (-not (Test-Path -LiteralPath $asmPath)) { throw "Assembly-CSharp.dll not found at $asmPath" }
@@ -46,7 +49,8 @@ function Assert-Method($type, [string]$methodName, [int]$paramCount = -1) {
 
 function Assert-Field($type, [string]$fieldName) {
     $f = $type.Fields | Where-Object { $_.Name -eq $fieldName } | Select-Object -First 1
-    if (-not $f) { throw "Missing field $($type.FullName).$fieldName" }
+    $p = $type.Properties | Where-Object { $_.Name -eq $fieldName } | Select-Object -First 1
+    if (-not $f -and -not $p) { throw "Missing field/property $($type.FullName).$fieldName" }
 }
 
 # Step 1 hooks
@@ -72,13 +76,12 @@ Assert-Field $wp '_currentItem'
 Assert-Field $wp '_originalObject'
 Assert-Field $wp '_weaponPreviewLights'
 
-$cgSetup = $wp.NestedTypes | Where-Object { $_.Name -eq 'CG_SetupItemPreview' } | Select-Object -First 1
-if (-not $cgSetup) { throw 'Missing nested type EFT.UI.WeaponModding.WeaponPreview/CG_SetupItemPreview' }
-Assert-Method $cgSetup 'method_1'
-Assert-Field $cgSetup 'weaponPreview_0'
+$cgSetup = $wp.NestedTypes | Where-Object { $_.Name -eq '__c__DisplayClass23_0' } | Select-Object -First 1
+if (-not $cgSetup) { throw 'Missing nested type EFT.UI.WeaponModding.WeaponPreview/__c__DisplayClass23_0' }
+Assert-Method $cgSetup 'Method_Internal_Void_Token_IEasyBundle_0' 1
+Assert-Field $cgSetup '__4__this'
 
-$scroll = Assert-Type 'EFT.UI.ScrollTrigger'
-Assert-Method $scroll 'OnScroll'
+Assert-Method $wp 'Zoom' 1
 
 $initOp = Assert-Type 'EFT.ClientApplicationInitOperation'
 Assert-Method $initOp 'CursorVisibilityChangedHandler'
@@ -154,7 +157,7 @@ Assert-Field $gw 'MainPlayer'
 $player = Assert-Type 'EFT.Player'
 Assert-Method $player 'OnBeenKilledByAggressor' 4
 Assert-Method $player 'OnGameSessionEnd' 4
-Assert-Method $player 'Init' 15
+Assert-Method $player 'Init' 18
 Assert-Type 'EFT.ExitStatus' | Out-Null
 
 Assert-Field $uiCtx '_profile'
@@ -177,7 +180,7 @@ $wildSpawn = Assert-Type 'EFT.WildSpawnType'
 $inv = Assert-Type 'EFT.InventoryLogic.Inventory'
 Assert-Method $inv 'get_AllRealPlayerItems' 0
 
-$questData = Assert-Type 'EFT.Quests.QuestDataClass'
+$questData = Assert-Type 'EFT.Quests.QuestStatusData'
 Assert-Field $questData 'Id'
 Assert-Field $questData 'Status'
 
@@ -204,7 +207,7 @@ Assert-Method $locMgr 'get_Instance' 0
 Assert-Method $locMgr 'get_Culture' 0
 
 $notifMgr = Assert-Type 'EFT.Communications.NotificationManager'
-Assert-Method $notifMgr 'DisplayMessageNotification' 4
+Assert-Method $notifMgr 'DisplayMessageNotification' 5
 
 $psExt = Assert-Type 'EFT.ProfileSettingsExtension'
 Assert-Method $psExt 'IsBoss' 1
@@ -225,4 +228,4 @@ if (-not $hasBepInPlugin) { throw 'MasteryCamo.Client.Plugin is missing [BepInPl
 $patchCount = ($plugin.MainModule.Types | Where-Object { $_.BaseType -and $_.BaseType.Name -eq 'ModulePatch' }).Count
 if ($patchCount -lt 27) { throw "Expected at least 27 ModulePatch classes, found $patchCount" }
 
-Write-Output "CheckClientHooks OK: verified all EFT 0.16.9 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."
+Write-Output "CheckClientHooks OK: verified all SPT 5.0 / EFT 1.3.5.1 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."

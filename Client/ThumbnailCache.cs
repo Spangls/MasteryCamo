@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BepInEx.Logging;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace MasteryCamo.Client
@@ -84,7 +85,7 @@ namespace MasteryCamo.Client
 
                 byte[] srcBytes = File.ReadAllBytes(sourcePath);
                 var srcTex = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
-                if (!ImageConversion.LoadImage(srcTex, srcBytes, false))
+                if (!Il2CppCast.LoadImageBytes(srcTex, srcBytes, markNonReadable: false))
                 {
                     UnityEngine.Object.Destroy(srcTex);
                     return null;
@@ -140,61 +141,96 @@ namespace MasteryCamo.Client
             bool centerCropSquare,
             ManualLogSource logger)
         {
-            int dstW;
-            int dstH;
-            Vector2 blitScale;
-            Vector2 blitOffset;
-
-            if (centerCropSquare)
+            Texture2D readable = null;
+            try
             {
-                int minDim = Math.Min(srcTex.width, srcTex.height);
-                int side = Math.Max(2, Math.Min(MaxThumbSize, minDim));
-                dstW = side;
-                dstH = side;
+                int srcW = srcTex.width;
+                int srcH = srcTex.height;
+                if (srcW <= 0 || srcH <= 0)
+                    return null;
 
-                if (srcTex.width > srcTex.height)
+                int cropX;
+                int cropY;
+                int cropW;
+                int cropH;
+                int dstW;
+                int dstH;
+
+                if (centerCropSquare)
                 {
-                    float sx = (float)srcTex.height / srcTex.width;
-                    blitScale = new Vector2(sx, 1f);
-                    blitOffset = new Vector2((1f - sx) * 0.5f, 0f);
-                }
-                else if (srcTex.height > srcTex.width)
-                {
-                    float sy = (float)srcTex.width / srcTex.height;
-                    blitScale = new Vector2(1f, sy);
-                    blitOffset = new Vector2(0f, (1f - sy) * 0.5f);
+                    int side = Math.Min(srcW, srcH);
+                    cropX = (srcW - side) / 2;
+                    cropY = (srcH - side) / 2;
+                    cropW = side;
+                    cropH = side;
+                    int dstSide = Math.Max(2, Math.Min(MaxThumbSize, side));
+                    dstW = dstSide;
+                    dstH = dstSide;
                 }
                 else
                 {
-                    blitScale = Vector2.one;
-                    blitOffset = Vector2.zero;
+                    cropX = 0;
+                    cropY = 0;
+                    cropW = srcW;
+                    cropH = srcH;
+                    int maxDim = Math.Max(1, Math.Max(srcW, srcH));
+                    float factor = maxDim > MaxThumbSize ? (float)MaxThumbSize / maxDim : 1f;
+                    dstW = Math.Max(2, Mathf.RoundToInt(srcW * factor));
+                    dstH = Math.Max(2, Mathf.RoundToInt(srcH * factor));
                 }
-            }
-            else
-            {
-                int maxDim = Math.Max(1, Math.Max(srcTex.width, srcTex.height));
-                float factor = maxDim > MaxThumbSize ? (float)MaxThumbSize / maxDim : 1f;
-                dstW = Math.Max(2, Mathf.RoundToInt(srcTex.width * factor));
-                dstH = Math.Max(2, Mathf.RoundToInt(srcTex.height * factor));
-                blitScale = Vector2.one;
-                blitOffset = Vector2.zero;
-            }
 
-            RenderTexture prev = RenderTexture.active;
-            RenderTexture rt = RenderTexture.GetTemporary(dstW, dstH, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            Texture2D readable = null;
+                Color32[] srcPixels = srcTex.GetPixels32();
+                if (srcPixels == null || srcPixels.Length < srcW * srcH)
+                    return null;
 
-            try
-            {
-                RenderTexture.active = rt;
-                GL.Clear(true, true, Color.clear);
-                Graphics.Blit(srcTex, rt, blitScale, blitOffset);
+                var dstPixels = new Color32[dstW * dstH];
+                float invDstW = 1f / dstW;
+                float invDstH = 1f / dstH;
+                int maxSrcX = srcW - 1;
+                int maxSrcY = srcH - 1;
+
+                for (int y = 0; y < dstH; y++)
+                {
+                    float sy = cropY + (y + 0.5f) * cropH * invDstH - 0.5f;
+                    int y0 = Mathf.Clamp((int)Math.Floor(sy), 0, maxSrcY);
+                    int y1 = Math.Min(y0 + 1, maxSrcY);
+                    float ty = Mathf.Clamp01(sy - y0);
+                    float ity = 1f - ty;
+                    int row0 = y0 * srcW;
+                    int row1 = y1 * srcW;
+                    int dstRow = y * dstW;
+
+                    for (int x = 0; x < dstW; x++)
+                    {
+                        float sx = cropX + (x + 0.5f) * cropW * invDstW - 0.5f;
+                        int x0 = Mathf.Clamp((int)Math.Floor(sx), 0, maxSrcX);
+                        int x1 = Math.Min(x0 + 1, maxSrcX);
+                        float tx = Mathf.Clamp01(sx - x0);
+                        float itx = 1f - tx;
+
+                        Color32 c00 = srcPixels[row0 + x0];
+                        Color32 c10 = srcPixels[row0 + x1];
+                        Color32 c01 = srcPixels[row1 + x0];
+                        Color32 c11 = srcPixels[row1 + x1];
+
+                        float w00 = itx * ity;
+                        float w10 = tx * ity;
+                        float w01 = itx * ty;
+                        float w11 = tx * ty;
+
+                        dstPixels[dstRow + x] = new Color32(
+                            (byte)Mathf.Clamp(Mathf.RoundToInt(c00.r * w00 + c10.r * w10 + c01.r * w01 + c11.r * w11), 0, 255),
+                            (byte)Mathf.Clamp(Mathf.RoundToInt(c00.g * w00 + c10.g * w10 + c01.g * w01 + c11.g * w11), 0, 255),
+                            (byte)Mathf.Clamp(Mathf.RoundToInt(c00.b * w00 + c10.b * w10 + c01.b * w01 + c11.b * w11), 0, 255),
+                            (byte)Mathf.Clamp(Mathf.RoundToInt(c00.a * w00 + c10.a * w10 + c01.a * w01 + c11.a * w11), 0, 255));
+                    }
+                }
 
                 readable = new Texture2D(dstW, dstH, TextureFormat.RGBA32, false, false);
-                readable.ReadPixels(new Rect(0, 0, dstW, dstH), 0, 0);
+                readable.SetPixels32((Il2CppStructArray<Color32>)dstPixels);
                 readable.Apply(false, false);
 
-                byte[] pngBytes = ImageConversion.EncodeToPNG(readable);
+                byte[] pngBytes = Il2CppCast.EncodePngBytes(readable);
                 if (pngBytes != null && pngBytes.Length > 0)
                 {
                     try
@@ -205,28 +241,17 @@ namespace MasteryCamo.Client
                     {
                         logger?.LogWarning($"Failed to save thumbnail cache '{cachePath}': {ex.Message}");
                     }
-
-                    var thumb = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
-                    if (ImageConversion.LoadImage(thumb, pngBytes, true))
-                    {
-                        thumb.wrapMode = TextureWrapMode.Clamp;
-                        thumb.filterMode = FilterMode.Bilinear;
-                        return thumb;
-                    }
-
-                    UnityEngine.Object.Destroy(thumb);
                 }
 
                 readable.wrapMode = TextureWrapMode.Clamp;
                 readable.filterMode = FilterMode.Bilinear;
-                Texture2D fallback = readable;
+                readable.Apply(false, true);
+                Texture2D result = readable;
                 readable = null;
-                return fallback;
+                return result;
             }
             finally
             {
-                RenderTexture.active = prev;
-                RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.Destroy(srcTex);
                 if (readable != null)
                     UnityEngine.Object.Destroy(readable);
@@ -237,7 +262,7 @@ namespace MasteryCamo.Client
         {
             byte[] bytes = File.ReadAllBytes(filePath);
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
-            if (ImageConversion.LoadImage(tex, bytes, true))
+            if (Il2CppCast.LoadImageBytes(tex, bytes, markNonReadable: true))
             {
                 tex.wrapMode = TextureWrapMode.Clamp;
                 tex.filterMode = filterMode;

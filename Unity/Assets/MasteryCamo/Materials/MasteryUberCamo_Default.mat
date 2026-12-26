@@ -113,6 +113,7 @@ Material:
     - _Layer3TexStrength: 1
     - _Layer3UseTex: 0
     - _MasteryMode: 0
+    - _MasteryStencilType: 2
     - _Mode8CustomPalette: 0
     - _NebulaDensity: 1
     - _OriginalDetailStrength: 0.55
@@ -173,3 +174,4 @@ Material:
     - _VeinColor: {r: 0.78, g: 0.27999997, b: 1, a: 1}
     - _WeaponLengthAxis: {r: 0, g: 0, b: 2.5, a: 0}
   m_BuildTextureStacks: []
+  m_AllowLocking: 1

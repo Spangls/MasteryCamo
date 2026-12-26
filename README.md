@@ -2,10 +2,10 @@
 
 ![MasteryCamo](docs/media/cover.png)
 
-A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected sticker, and achievement progression mod for **SPT 4.x** (`~4.1.6`).
+A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected sticker, and achievement progression mod for **SPT 5.0** (`~5.0.0`).
 
 > [!NOTE]
-> **Version:** `1.3.0`
+> **Version:** `1.4.0`
 >
 > This mod was developed with the assistance of AI tools. Back up your SPT profile before installing or upgrading, and avoid applying another weapon-camo mod to the same weapon at the same time.
 
@@ -73,10 +73,10 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ## Requirements & Installation
 
-- **SPT:** `~4.1.6` (EFT `0.16.9.40743`, Unity `2022.3.43f1`)
-- **Archive Tool:** Extract with [7-Zip](https://www.7-zip.org/) (recommended for SPT 4.x archives).
+- **SPT:** `~5.0.0` (EFT `1.3.5.1`, Unity `6000.5.7f1`, IL2CPP / BepInXDX + SPTushonka)
+- **Archive Tool:** Extract with [7-Zip](https://www.7-zip.org/) (recommended for `.7z` archives).
 
-1. Download `MasteryCamo-1.3.0.7z` from Releases (or build & package locally with `build.ps1 -Package`).
+1. Download `MasteryCamo-1.4.0.7z` from Releases (or build & package locally with `build.ps1 -Package`).
 2. Extract the archive **directly into your SPT root folder** (where `EscapeFromTarkov.exe` lives) so it merges:
    - `BepInEx/plugins/MasteryCamo/`
    - `SPT_Runtime/user/mods/MasteryCamo/`
@@ -114,6 +114,7 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
 
 - **General**
   - `Language` (`Auto`): `Auto` / `English` / `Russian`.
+  - `AllowWinterSnowOnWeapons` (`false`): allows EFT winter snow cover to accumulate on top surfaces of painted weapons in raid (`false` matches stock EFT weapons with no snow; toggles live without restarting).
 - **Preview**
   - `HighlightColor` (amber-gold): highlight color for hovered modules in the **Parts** tab.
   - `LightingMode` (`Studio`): preview lighting preset (`Studio` or `Stock`).
@@ -143,8 +144,8 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
 To build from source:
 
 1. Point `$(SptRoot)` to your SPT installation via `-SptRoot <path>`, the `SPT_DIR` environment variable, or a gitignored `Directory.Build.user.props` (automatic when checked out at `<SPT>/_src/MasteryCamo`).
-2. Run `build.ps1` (or `build.ps1 -Package` to clean `dist/` and produce `dist/MasteryCamo-1.3.0.7z`) to compile Client (`.NET Framework 4.7.2`) and Server (`.NET 10.0`) and run `Tests/CheckClientHooks.ps1`.
-3. *(Only when editing shaders)* Run `build_shader.ps1` with **Unity `2022.3.43f1`** installed (close Unity Editor first) to rebuild `Assets/Bundles/masterycamo_shaders.bundle`.
+2. Run `build.ps1` (or `build.ps1 -Package` to clean `dist/` and produce `dist/MasteryCamo-1.4.0.7z`) to compile Client (`.NET 10.0` / IL2CPP) and Server (`.NET 10.0`) and run `Tests/CheckClientHooks.ps1`.
+3. *(Only when editing shaders)* Run `build_shader.ps1` with **Unity `6000.5.7f1`** installed (close Unity Editor first) to rebuild `Assets/Bundles/masterycamo_shaders.bundle`.
 
 ## Planned Features
 

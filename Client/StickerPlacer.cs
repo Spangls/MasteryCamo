@@ -289,7 +289,8 @@ namespace MasteryCamo.Client
 
         internal static bool TryGetRendererLocalBounds(Renderer r, out Bounds localBounds)
         {
-            if (r is MeshRenderer)
+            SkinnedMeshRenderer smr = Il2CppCast.TryAs<SkinnedMeshRenderer>(r);
+            if (Il2CppCast.Is<MeshRenderer>(r))
             {
                 MeshFilter mf = r.GetComponent<MeshFilter>();
                 if (mf != null && mf.sharedMesh != null)
@@ -298,9 +299,9 @@ namespace MasteryCamo.Client
                     return true;
                 }
             }
-            else if (r is SkinnedMeshRenderer smr && smr.sharedMesh != null)
+            else if (smr != null && smr.sharedMesh != null)
             {
-                localBounds = smr.localBounds;
+                localBounds = smr.sharedMesh.bounds;
                 return true;
             }
 
