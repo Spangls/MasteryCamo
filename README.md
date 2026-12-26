@@ -31,7 +31,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 - **3-Layer Weapon Camo System**
   - Separates finishes into **Primary (`L1`)** (receivers, handguards, barrels, chassis, stocks), **Secondary (`L2`)** (buffer tubes, adapters, folding hinges, rubber buttpads, pistol grips, magazines, optics, muzzles, tactical devices, foregrips), and **Hardware (`L3`)** accents.
-  - Preserves original Escape from Tarkov surface wear, engravings, and normal/specular details underneath the finish.
+  - Preserves original in-game surface wear, engravings, and normal/specular details underneath the finish.
   - 5-layer controls (`Auto`, `L1`, `L2`, `L3`, `Stock`) inside the left panel for **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a **Parts** tab to override individual weapon modules with live 3D hover highlighting and click-on-weapon picking. Both categories and modules support three click scopes: **LMB** (this weapon), **Ctrl+LMB** (this camo across all weapons), and **Shift+LMB** (global across all camos), with module rules taking precedence over category rules.
 - **Built-in Camo Finishes**
   - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter (BO6)`, `Dark Matter (Custom)`, `Pearl`, `Interstellar`, `Zircon Scale`, `Harmonic Breach`, `Solar Nova (Custom)`, and more.
@@ -47,35 +47,35 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **Projected Weapon Stickers**
   - Up to **8 sticker slots** per weapon with click-and-drag 3D placement, scale, rotation, opacity, nudge, and opposite-side mirroring.
   - Drop custom `.png` stickers into `textures/stickers/custom/` (folder shortcut and live in-game reload included) or define unlockable packs via `stickers_presets.json`.
-- **Sequential Per-Class Mastery Progression & Native EFT Achievements**
+- **Sequential Per-Class Mastery Progression & Native Achievements**
   - Configurable via `BepInEx/config/MasteryCamo/progression.json` (hot-reloadable via **Reload**; see [docs/PROGRESSION.md](docs/PROGRESSION.md) for details and presets).
   - Defaults to **`Sequential`** mode across 8 core weapon classes (+ optional Grenade Launchers as bonus):
     - **Gold** *(per class)*: `60` kills & `20` headshots
     - **Platinum** *(per class, after Gold)*: `100` kills, `30` PMCs & `3` bosses
     - **Damascus** *(all weapons, after 6 Platinum classes)*: `150` headshots
     - **Dark Matter** *(all weapons, after Damascus)*: `150` PMCs & `20` bosses
-  - Displays in-raid unlock toast notifications, grants native EFT Mastery achievements on first unlock per tier, and supports switching back to `Global` mode (`v1.0`/`v1.1` achievement thresholds) or `KeepLegacyAchievementUnlocks` for existing profiles.
-  - **2 Quest Unlocks:** **Harmonic Breach** (*The Punisher - Part 6*) and **Solar Nova** (*Collector*).
+  - Displays in-raid unlock toast notifications, grants native in-game Mastery achievements on first unlock per tier, and supports switching back to `Global` mode (`v1.0`/`v1.1` achievement thresholds) or `KeepLegacyAchievementUnlocks` for existing profiles.
+  - **2 Quest Unlocks:** **Harmonic Breach** and **Solar Nova** are gated behind endgame in-game quests.
 - **Per-Profile Server Persistence & Insurance Support**
   - Camos, overrides, and stickers persist per profile on the SPT server (with local client fallback) across raids, stash icons, and **insurance returns**.
 - **Tiered Bot & Boss Camo Spawns**
-  - AI bots (Scavs, level-bracketed PMCs `1-14` through `75+`, Raiders/Rogues/Cultists, Boss Guards, and Bosses) can spawn with weapon camos chosen uniformly from **12 configurable tiers** in `BepInEx/config/MasteryCamo/bot_tiers.json` (plus optional per-`WildSpawnType` `RoleOverrides`).
+  - AI bots (regular AI, level-bracketed PMCs `1-14` through `75+`, elite AI, boss guards, and bosses) can spawn with weapon camos chosen uniformly from **12 configurable tiers** in `BepInEx/config/MasteryCamo/bot_tiers.json` (plus optional per-`WildSpawnType` `RoleOverrides`).
   - Default tiers use the bundled 34-texture `BotPack` and Mastery finishes for bosses. Unlooted bot guns stay ephemeral in memory; extracting alive promotes looted camo weapons to permanent saved assignments.
 - **Live In-Game Preset Editor (Optional)**
   - Enable `Debug -> EnablePresetEditor` in the BepInEx F12 menu to unlock the **Editor** tab (mode-aware FX controls, HSV color picker popup, optional slider tooltips) and debug buttons (`Dump (_MainTex)`, `Shot (F10)`, `3x Burst`).
 
 ## Localization
 
-- **Client UI:** Automatic English & Russian localization following your Escape from Tarkov client language, overridable via BepInEx F12 (`General -> Language`: `Auto` / `English` / `Russian`).
+- **Client UI:** Automatic English & Russian localization following your game client language, overridable via BepInEx F12 (`General -> Language`: `Auto` / `English` / `Russian`).
 - **Achievements:** Localized in **English** and **Russian**.
 
 ## Requirements & Installation
 
-- **SPT:** `~5.0.0` (EFT `1.3.5.1`, Unity `6000.5.7f1`, IL2CPP / BepInXDX + SPTushonka)
+- **SPT:** `~5.0.0` (game client `1.3.5.1`, Unity `6000.5.7f1`, IL2CPP / BepInXDX + SPTushonka)
 - **Archive Tool:** Extract with [7-Zip](https://www.7-zip.org/) (recommended for `.7z` archives).
 
 1. Download the latest `MasteryCamo-*.7z` archive from Releases (or build & package locally with `build.ps1 -Package`).
-2. Extract the archive **directly into your SPT root folder** (where `EscapeFromTarkov.exe` lives) so it merges:
+2. Extract the archive **directly into your SPT root folder** (containing `BepInEx/` and `SPT_Runtime/`) so it merges:
    - `BepInEx/plugins/MasteryCamo/`
    - `SPT_Runtime/user/mods/MasteryCamo/`
 3. Launch the SPT server and client.
@@ -106,13 +106,13 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 ### Bot & Boss Camo Tiers
 
-Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to assign preset IDs, relative texture paths (`textures/camos/...`), or bare `.png` filenames to `Tiers` (`Scav`, `PmcT1`..`PmcT8`, `Raider`, `Guard`, `Boss`) or `RoleOverrides` (keyed by EFT `WildSpawnType`, e.g. `bossKilla`, `bossTagilla`). Click **Reload** in-game to apply changes live.
+Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to assign preset IDs, relative texture paths (`textures/camos/...`), or bare `.png` filenames to the 12 AI tier keys under `Tiers` (regular AI, `PmcT1`..`PmcT8`, elite AI, guards, and bosses) or `RoleOverrides` (keyed by in-game `WildSpawnType`, e.g. `<bossRoleId>`). Click **Reload** in-game to apply changes live.
 
 ## Configuration (BepInEx F12 Menu)
 
 - **General**
   - `Language` (`Auto`): `Auto` / `English` / `Russian`.
-  - `AllowWinterSnowOnWeapons` (`false`): allows EFT winter snow cover to accumulate on top surfaces of painted weapons in raid (`false` matches stock EFT weapons with no snow; toggles live without restarting).
+  - `AllowWinterSnowOnWeapons` (`false`): allows winter snow cover to accumulate on top surfaces of painted weapons in raid (`false` matches stock uncamoed weapons with no snow; toggles live without restarting).
 - **Preview**
   - `HighlightColor` (amber-gold): highlight color for hovered modules in the **Parts** tab.
   - `LightingMode` (`Studio`): preview lighting preset (`Studio` or `Stock`).
@@ -125,7 +125,7 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
 - **BotCamos**
   - `EnableBotCamos` (`true`): enables tiered weapon camos on AI bots at spawn (`Player.Init`).
   - `PersistLootedBotCamos` (`true`): persists camos on bot weapons extracted alive.
-  - `ChanceScav`, `ChancePmcTier1`..`ChancePmcTier8`, `ChanceRaider`, `ChanceGuard`, `ChanceBoss` (defaults: `Scav: 5%`, `PMC T1-T8: 12%`, `Raider/Guard: 25%`, `Boss: 75%`).
+  - Per-tier spawn chance sliders across all 12 AI tiers (defaults: `5%` basic AI, `12%` PMC T1-T8, `25%` elite/guards, `75%` bosses).
 - **Debug**
   - `EnablePresetEditor` (`false`): unlocks the live **Editor** tab and debug capture/dump buttons (`Dump (_MainTex)`, `Shot (F10)`, `3x Burst`).
   - `ShowEditorTooltips` (`false`): shows parameter tooltips on hover in the **Editor** tab.

@@ -6,7 +6,7 @@ Starting in **`v1.2.0`**, **MasteryCamo** defaults to a CoD-inspired **Sequentia
 BepInEx/config/MasteryCamo/progression.json
 ```
 
-The file is created automatically on first launch. Click **Reload** in the in-game **MASTERY CAMO** window to apply changes without restarting EFT.
+The file is created automatically on first launch. Click **Reload** in the in-game **MASTERY CAMO** window to apply changes without restarting the game.
 
 ---
 
@@ -39,13 +39,13 @@ When `"SequentialCounting": true`, each tier only starts counting **after** its 
 
 ### In-Raid Notifications & Native Achievements
 
-- Unlocking a tier during a raid displays a native EFT notification toast (controllable via `ShowInRaidUnlockNotifications`).
+- Unlocking a tier during a raid displays a native in-game notification toast (controllable via `ShowInRaidUnlockNotifications`).
 - The first time you unlock each tier (`Gold`, `Platinum`, `Damascus`, `Dark Matter`), the server automatically grants the corresponding native Mastery achievement on your profile.
-- **Quest Unlocks** (`Harmonic Breach` via *The Punisher - Part 6*, `Solar Nova` via *Collector*) and **Event Camos** (`Cat-Girl Smile`) are unaffected by `progression.json`.
+- **Quest Unlocks** (`Harmonic Breach` and `Solar Nova` via endgame in-game quests) and **Event Camos** (`Cat-Girl Smile`) are unaffected by `progression.json`.
 
 ### Existing / Old Profiles
 
-EFT stores total kills per weapon class (`KilledWithAssaultRifle`, etc.), but does **not** track headshots, PMC kills, or boss kills per weapon class, nor kill order across tiers. In `Sequential` mode, counters start accumulating cleanly from installation in your server profile file (`SPT_Runtime/user/MasteryCamo/<profileId>.json`).
+The base game stores total kills per weapon class (`KilledWithAssaultRifle`, etc.), but does **not** track headshots, PMC kills, or boss kills per weapon class, nor kill order across tiers. In `Sequential` mode, counters start accumulating cleanly from installation in your server profile file (`SPT_Runtime/user/MasteryCamo/<profileId>.json`).
 
 - Set `"KeepLegacyAchievementUnlocks": true` if you want camos whose native achievement is already unlocked on an old profile to stay usable.
 - Set `"Mode": "Global"` to revert to the `v1.0`/`v1.1` global achievement-based unlock system.
@@ -61,7 +61,7 @@ EFT stores total kills per weapon class (`KilledWithAssaultRifle`, etc.), but do
 | `ClassesRequiredForDamascus` | `6` | Number of Platinum weapon classes required before Damascus unlocks (`1-9`). |
 | `IncludeGrenadeLaunchersAsBonus` | `true` | Lets `grenadeLauncher` count as one of the required Platinum classes. |
 | `KeepLegacyAchievementUnlocks` | `false` | Keeps a Mastery camo usable if your profile already earned its native achievement. |
-| `ShowInRaidUnlockNotifications` | `true` | Shows an in-raid EFT toast notification when a tier unlocks. |
+| `ShowInRaidUnlockNotifications` | `true` | Shows an in-raid notification toast when a tier unlocks. |
 | `Gold` / `Platinum` / `Damascus` / `DarkMatter` | *See below* | Threshold objects with `Kills`, `Headshots`, `PmcKills`, and `BossKills` (`0` = ignored). |
 
 ---

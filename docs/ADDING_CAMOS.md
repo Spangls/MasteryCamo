@@ -149,24 +149,24 @@ Key tips for Mode 8 JSON camos:
 
 ### Adding Camos to Bot Spawns
 
-Reference any preset ID, relative path (`textures/camos/...`), or bare `.png` filename in `BepInEx/config/MasteryCamo/bot_tiers.json` under `Tiers` (`Scav`, `PmcT1`..`PmcT8`, `Raider`, `Guard`, `Boss`) or `RoleOverrides` (keyed by EFT `WildSpawnType`).
+Reference any preset ID, relative path (`textures/camos/...`), or bare `.png` filename in `BepInEx/config/MasteryCamo/bot_tiers.json` under the 12 AI tier keys in `Tiers` (regular AI, `PmcT1`..`PmcT8`, elite AI, guards, and bosses) or `RoleOverrides` (keyed by in-game `WildSpawnType`).
 
 ---
 
-## Tier 3: Modular Custom Shaders & Addon Packages (Unity `2022.3.43f1` Required)
+## Tier 3: Modular Custom Shaders & Addon Packages (Unity `6000.5.7f1` Required)
 
 Use this tier for brand-new animated shader effects without modifying `MasteryUberCamo.shader` (which stays cached for fast Unity builds and guarantees zero regressions on existing camos).
 
 ### Requirements
 
-- **Unity `2022.3.43f1`** (must match EFT `0.16.9`'s player version exactly).
+- **Unity `6000.5.7f1`** (must match the SPT 5.0 client player version exactly).
 - **Render Pipeline:** Built-in Render Pipeline, **Deferred** rendering.
-- **Color Space:** **Gamma** (`m_ActiveColorSpace: 0` in `Unity/ProjectSettings/ProjectSettings.asset`). **Do NOT switch to Linear (`1`)** — Linear washes out dark metals and matte blacks in EFT.
+- **Color Space:** **Gamma** (`m_ActiveColorSpace: 0` in `Unity/ProjectSettings/ProjectSettings.asset`). **Do NOT switch to Linear (`1`)** — Linear washes out dark metals and matte blacks in-game.
 - **Close Unity Editor before batch builds** and make sure `Unity/Temp/UnityLockfile` does not exist. Note: Unity's `LicensingClient` needs unrestricted local IPC access if running in a sandboxed environment.
 
 ### Modular Shader SDK (`MasteryCamoCommon.cginc`)
 
-Start from `Unity/Assets/MasteryCamo/Shaders/MasteryCamoAddonTemplate.shader`, which includes `MasteryCamoCommon.cginc`. The shared include gives you weapon-space triplanar mapping, `L1`/`L2`/`L3` compositing, EFT detail/gloss preservation, studio/raid reflections, `_PreviewLift`/`_InRaid` calibration, and all 8 projected sticker slots in just a few lines:
+Start from `Unity/Assets/MasteryCamo/Shaders/MasteryCamoAddonTemplate.shader`, which includes `MasteryCamoCommon.cginc`. The shared include gives you weapon-space triplanar mapping, `L1`/`L2`/`L3` compositing, original surface detail/gloss preservation, studio/raid reflections, `_PreviewLift`/`_InRaid` calibration, and all 8 projected sticker slots in just a few lines:
 
 ```hlsl
 MasteryBaseState s = InitMasteryBase(IN);
@@ -212,7 +212,7 @@ Attach any custom shader in JSON with the optional `CustomShader` block (no C# c
 ```
 
 - Leave `BundlePath` empty (`""`) to load a shader from the core `bundles/masterycamo_shaders.bundle`.
-- **Built-in `MasteryCamo/ScrollingTexture` (no Unity required):** Reference `"BundlePath": ""` and `"ShaderName": "MasteryCamo/ScrollingTexture"` to build animated scrolling wraps purely in JSON using `Layer1.TexturePath` and floats `_ScrollSpeedX`, `_ScrollSpeedY`, `_ScrollAngle`, `_SelfLitStrength`, `_SaturationBoost`, and `_BrightnessGain`. It uses native EFT Z-up weapon-space triplanar mapping so vertical faces (`±X`/`±Y`) stay upright and scroll continuously around corners.
+- **Built-in `MasteryCamo/ScrollingTexture` (no Unity required):** Reference `"BundlePath": ""` and `"ShaderName": "MasteryCamo/ScrollingTexture"` to build animated scrolling wraps purely in JSON using `Layer1.TexturePath` and floats `_ScrollSpeedX`, `_ScrollSpeedY`, `_ScrollAngle`, `_SelfLitStrength`, `_SaturationBoost`, and `_BrightnessGain`. It uses native Z-up weapon-space triplanar mapping so vertical faces (`±X`/`±Y`) stay upright and scroll continuously around corners.
 - The live **Editor** tab automatically generates sliders for `Floats` (with bidirectional ranges for `Scroll` and `Angle` keys) and HSV color pickers for `Colors`.
 - Custom `.bundle` files are loaded via `AssetBundle.LoadFromMemory` and hot-reload in-game with the **Reload** button.
 
@@ -227,7 +227,7 @@ Attach any custom shader in JSON with the optional `CustomShader` block (no C# c
    ```powershell
    powershell -ExecutionPolicy Bypass -File build.ps1
    ```
-   Add `-Package` to clean `dist/` and produce `dist/MasteryCamo-1.1.0.7z`.
+   Add `-Package` to clean `dist/` and produce `dist/MasteryCamo-<version>.7z`.
    Always confirm `Tests/CheckClientHooks.ps1` passes (`CheckClientHooks OK`).
 
 ---

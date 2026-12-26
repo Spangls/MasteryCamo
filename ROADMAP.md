@@ -5,7 +5,7 @@ Work is organized into self-contained steps and milestones.
 ## Completed Milestones (v1.0.0)
 
 ### Core Architecture, Hooks & Shader Pipeline
-- Audited EFT `0.16.9.40743` / SPT `4.1.6` hook surface via `Mono.Cecil` (`27` verified client `ModulePatch` classes checked by [Tests/CheckClientHooks.ps1](Tests/CheckClientHooks.ps1)).
+- Audited SPT `4.1.6` hook surface via `Mono.Cecil` (`27` verified client `ModulePatch` classes checked by [Tests/CheckClientHooks.ps1](Tests/CheckClientHooks.ps1)).
 - Built `MasteryCamo.Client` (`.NET Framework 4.7.2`) and `MasteryCamo.Server` (`.NET 10.0`) with strict per-instance material isolation, stash icon hashing, reload/pool lifecycle safety, server-backed per-profile persistence, and insurance mail ID remapping.
 - Built Unity `2022.3.43f1` Deferred Gamma `StandardSpecular` uber-shader (`MasteryUberCamo.shader`) loaded via `AssetBundle.LoadFromMemory` for live hot-reload.
 
@@ -14,7 +14,7 @@ Work is organized into self-contained steps and milestones.
 - **Damascus MW19 (Mode 3) & Harmonic Breach (Mode 5):** Complete built-in Mastery lineup with procedural seamless texture generators under `Tools/`.
 - **Dark Matter BO6 & Solar Nova (Mode 8):** Chaotic curl-advected L1 vortices, luminance-preserving nebula tint mask, flowing stars, reactive metallic glitters with dual-tier halos, dual-phase flowing baked L2 obsidian relief (`dark_matter_obsidian_l2.png`), plus `UseCustomPalette` and reactive L2 crevice embers powering `Solar Nova`.
 - **BotPack & Tiered Bot Spawns:** 34 seamless procedural textures across 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`) driving 12 configurable tiers + `WildSpawnType` `RoleOverrides` in `bot_tiers.json`, ephemeral raid storage, and extraction promotion.
-- **Native EFT Mastery Achievements & Quest Unlocks:** 4 localized EN/RU achievements (`Gold`, `Platinum`, `Damascus`, `Dark Matter`) with retroactive stat sync, plus 2 quest unlocks (`Harmonic Breach` via *The Punisher - Part 6*, `Solar Nova` via *Collector*).
+- **Native Mastery Achievements & Quest Unlocks:** 4 localized EN/RU achievements (`Gold`, `Platinum`, `Damascus`, `Dark Matter`) with retroactive stat sync, plus 2 endgame in-game quest unlocks (`Harmonic Breach`, `Solar Nova`).
 
 ### Preview UI, Stickers & Release Polish
 - **Dual-Panel Preview & Stickers:** 8 shader-projected weapon stickers with mirroring and rest-pose stability, `Parts` tab with 3D hover highlight/picking and `Shift+LMB` global template rules, EN/RU localization, and mode-aware live Preset Editor.
@@ -24,7 +24,7 @@ Work is organized into self-contained steps and milestones.
 
 ### Modular Shader SDK, Addon Packs & Scrolling Camos
 - **Modular Custom Shader SDK & Addons:** Added `MasteryCamoCommon.cginc` and `MasteryCamoAddonTemplate.shader`, self-contained `BepInEx/plugins/MasteryCamo/addons/<AddonName>/` discovery (bundles, presets, textures, stickers), JSON `CustomShader` bindings, and automatic live Editor sliders/color pickers for custom shader properties.
-- **Scrolling Texture Shader & `Cat-Girl Smile`:** Added `MasteryScrollingCamo.shader` (`MasteryCamo/ScrollingTexture`) with native EFT Z-up weapon-space triplanar scrolling, tilt angle, saturation/brightness tuning, and calibrated self-lit emission, plus the built-in `Cat-Girl Smile` preset (`Event` category, unlocked by default).
+- **Scrolling Texture Shader & `Cat-Girl Smile`:** Added `MasteryScrollingCamo.shader` (`MasteryCamo/ScrollingTexture`) with native Z-up weapon-space triplanar scrolling, tilt angle, saturation/brightness tuning, and calibrated self-lit emission, plus the built-in `Cat-Girl Smile` preset (`Event` category, unlocked by default).
 - **Per-Camo (`Ctrl+LMB`) & 5-Layer Category Rules:** Upgraded both the **Parts** tab and left-panel attachment categories (`Optics`, `Muzzle`, `Magazine`, `Tactical`, `Foregrip`) to `Auto / L1 / L2 / L3 / Stock` buttons supporting **LMB** (this weapon), **Ctrl+LMB** (this camo), and **Shift+LMB** (all camos) with module-first precedence, server-persisted `CategoryOverrides` (backward-compatible with legacy `Paint*` booleans), and stash icon hash support.
 
 ## Completed Milestones (v1.2.0 - In Progress)
@@ -32,15 +32,19 @@ Work is organized into self-contained steps and milestones.
 ### Sequential Per-Class Mastery Progression
 - **Per-Class Progression Engine (`ProgressionStore`):** Configurable via `BepInEx/config/MasteryCamo/progression.json` (see [docs/PROGRESSION.md](docs/PROGRESSION.md)), persisted monotonically per profile on the server (`/masterycamo/progression` + `/masterycamo/progression/save`) with automatic native achievement granting via `SaveServer`.
 - **Variant B Defaults:** Strict sequential tracking across 8 core weapon classes + optional `grenadeLauncher` (`Gold`: 60 kills / 20 HS -> `Platinum`: 100 kills / 30 PMCs / 3 bosses -> `Damascus`: 6 Platinum classes + 150 HS -> `Dark Matter`: 150 PMCs / 20 bosses), in-raid `NotificationManager` toast popups, live **Reload** support, and `Global` fallback mode for legacy profiles.
-- **Gold Tuning & `Cat-Girl Smile` Quest Gate:** Baked warmer `gold_mastery` metal values (`#EAA212`, Fresnel `#FFC933`, `StudioReflection: 0.46`) to prevent raid washout, and locked `cat_girl_smile` behind Ragman's *Living High is Not a Crime - Part 1* (`5b47891f86f7744d1b23c571`, level 27).
+- **Gold Tuning & `Cat-Girl Smile` Quest Gate:** Baked warmer `gold_mastery` metal values (`#EAA212`, Fresnel `#FFC933`, `StudioReflection: 0.46`) to prevent raid washout, and locked `cat_girl_smile` behind a level 27 in-game trader quest (`5b47891f86f7744d1b23c571`).
 
-## Planned Milestones (Post-1.2.0)
+## Completed Milestones (v1.4.0 - SPT 5.0 Port)
 
-### SPT 5.0.0 Port (Unity 6 / EFT 1.0)
-- Re-verify all quest unlock IDs and localized `Hint`/`HintRu` strings against SPT 5.0 `quests.json` and `locales/global/{en,ru}.json`:
-  - `cat_girl_smile`: `5b47891f86f7744d1b23c571` (in SPT 4.1.6 / EFT 0.16.9: EN `Living High is Not a Crime - Part 1`, RU `Красиво жить не запретишь. Часть 1`; in newer EFT 1.0 RU localization Part 1 was renamed to `Красиво жить не запретишь` and Part 2 `5c1141f386f77430ff393792` became `Любитель старины` - confirm the ID stayed `5b47891f86f7744d1b23c571` and update `HintRu` if `. Часть 1` was dropped).
-  - `harmonic_breach`: `59ca2eb686f77445a80ed049` (*The Punisher - Part 6*).
-  - `solar_nova`: `5c51aac186f77432ea65c552` (*Collector*).
+### SPT 5.0.0 Port (Unity `6000.5.7f1` / IL2CPP)
+- Ported client plugin to `.NET 10.0` / IL2CPP (`BepInXDX` + `SPTushonka` `ModulePatch`, `27/27` hooks verified, `System.Text.Json`), replaced stripped Unity 6 APIs (CPU thumbnail resampling, `sharedMesh.bounds`, synthetic 3-point Studio preview rig), and updated server metadata (`~5.0.0`) and `int?` achievement counters.
+- Rebuilt `masterycamo_shaders.bundle` in Unity `6000.5.7f1` with `_MasteryStencilType` (`WriteMask 3`) across all 10 camo shaders and live-toggleable `General -> AllowWinterSnowOnWeapons` (default `false`).
+- Added `TODSkyProvider` (`Sky_Rs`) raid lighting support with `ambientEquatorColor` fallback and direct `renderer.sharedMaterials` clone updates for live reactivity and snow toggles.
+
+## Planned Milestones
+
+### Quest Localization Re-check (Optional)
+- Confirm localized `Hint`/`HintRu` strings for quest-gated presets (`cat_girl_smile`: `5b47891f86f7744d1b23c571`, `harmonic_breach`: `59ca2eb686f77445a80ed049`, `solar_nova`: `5c51aac186f77432ea65c552`) match the SPT 5.0 database.
 
 ### Additional Mastery Camos
 - Additional community-requested Mastery finishes.
