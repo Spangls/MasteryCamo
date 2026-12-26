@@ -34,7 +34,7 @@ Work is organized into self-contained steps and milestones.
 - **Variant B Defaults:** Strict sequential tracking across 8 core weapon classes + optional `grenadeLauncher` (`Gold`: 60 kills / 20 HS -> `Platinum`: 100 kills / 30 PMCs / 3 bosses -> `Damascus`: 6 Platinum classes + 150 HS -> `Dark Matter`: 150 PMCs / 20 bosses), in-raid `NotificationManager` toast popups, live **Reload** support, and `Global` fallback mode for legacy profiles.
 - **Gold Tuning & `Cat-Girl Smile` Quest Gate:** Baked warmer `gold_mastery` metal values (`#EAA212`, Fresnel `#FFC933`, `StudioReflection: 0.46`) to prevent raid washout, and locked `cat_girl_smile` behind a level 27 in-game trader quest (`5b47891f86f7744d1b23c571`).
 
-## Completed Milestones (v1.4.0 - SPT 5.0 Port)
+## Completed Milestones (v2.0.0 - SPT 5.0 Port)
 
 ### SPT 5.0.0 Port (Unity `6000.5.7f1` / IL2CPP)
 - Ported client plugin to `.NET 10.0` / IL2CPP (`BepInXDX` + `SPTushonka` `ModulePatch`, `27/27` hooks verified, `System.Text.Json`), replaced stripped Unity 6 APIs (CPU thumbnail resampling, `sharedMesh.bounds`, synthetic 3-point Studio preview rig), and updated server metadata (`~5.0.0`) and `int?` achievement counters.
