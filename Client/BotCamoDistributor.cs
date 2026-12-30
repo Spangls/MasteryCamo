@@ -27,7 +27,7 @@ namespace MasteryCamo.Client
 
     public sealed class BotTierConfigFile
     {
-        public int SchemaVersion { get; set; } = 2;
+        public int SchemaVersion { get; set; } = 0;
         public bool PaintOptics { get; set; } = true;
         public bool PaintMuzzles { get; set; } = true;
         public bool PaintMagazines { get; set; } = true;
@@ -39,7 +39,7 @@ namespace MasteryCamo.Client
 
     public sealed class BotCamoDistributor
     {
-        private const int CurrentSchemaVersion = 2;
+        private const int CurrentSchemaVersion = 3;
 
         private static readonly (BotCamoTier Tier, string Key, string[] DefaultPresetIds)[] TierDefinitions =
         {
@@ -78,7 +78,16 @@ namespace MasteryCamo.Client
             ("followerBirdEye", Array.Empty<string>()),
             ("bossZryachiy", Array.Empty<string>()),
             ("peacefullZryachiyEvent", Array.Empty<string>()),
-            ("ravangeZryachiyEvent", Array.Empty<string>())
+            ("ravangeZryachiyEvent", Array.Empty<string>()),
+            ("bossWedge", new[] { "printed_3d" }),
+            ("bossWedgeLab", new[] { "printed_3d" }),
+            ("bossBullyBlackDiv", Array.Empty<string>()),
+            ("bossScourgeEventLab", Array.Empty<string>()),
+            ("followerBullyBlackDiv", Array.Empty<string>()),
+            ("followerWedgeLab", Array.Empty<string>()),
+            ("followerScourgeEventLab", Array.Empty<string>()),
+            ("pmcBotBlackDiv", Array.Empty<string>()),
+            ("pmcBotBlackDivSeason", Array.Empty<string>())
         };
 
         private static readonly HashSet<WildSpawnType> BossRoles = new HashSet<WildSpawnType>
@@ -103,7 +112,11 @@ namespace MasteryCamo.Client
             WildSpawnType.gifter,
             WildSpawnType.bossTest,
             WildSpawnType.peacefullZryachiyEvent,
-            WildSpawnType.ravangeZryachiyEvent
+            WildSpawnType.ravangeZryachiyEvent,
+            WildSpawnType.bossWedge,
+            WildSpawnType.bossWedgeLab,
+            WildSpawnType.bossBullyBlackDiv,
+            WildSpawnType.bossScourgeEventLab
         };
 
         private static readonly HashSet<WildSpawnType> GuardRoles = new HashSet<WildSpawnType>
@@ -123,7 +136,10 @@ namespace MasteryCamo.Client
             WildSpawnType.followerKolontayAssault,
             WildSpawnType.followerKolontaySecurity,
             WildSpawnType.tagillaHelperAgro,
-            WildSpawnType.followerTest
+            WildSpawnType.followerTest,
+            WildSpawnType.followerBullyBlackDiv,
+            WildSpawnType.followerWedgeLab,
+            WildSpawnType.followerScourgeEventLab
         };
 
         private static readonly HashSet<WildSpawnType> RaiderRoles = new HashSet<WildSpawnType>
@@ -138,7 +154,9 @@ namespace MasteryCamo.Client
             WildSpawnType.sectantOni,
             WildSpawnType.arenaFighter,
             WildSpawnType.arenaFighterEvent,
-            WildSpawnType.infectedPmc
+            WildSpawnType.infectedPmc,
+            WildSpawnType.pmcBotBlackDiv,
+            WildSpawnType.pmcBotBlackDivSeason
         };
 
         private readonly string _filePath;
