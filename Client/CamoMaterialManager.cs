@@ -1590,23 +1590,25 @@ namespace MasteryCamo.Client
         private static readonly string[] TopBoundsExcludeTokens =
         {
             "scope", "sight", "mount", "tactical", "flashlight", "laser",
-            "muzzle", "silencer", "magazine", "mag_", "foregrip", "pistol_grip",
+            "muzzle", "silencer", "flashhider", "compensator", "barrel",
+            "magazine", "mag_", "foregrip", "pistol_grip",
             "stock", "bipod", "charge"
         };
 
         private static readonly string[] SeparateArchTokens =
         {
             "scope", "sight", "mount", "tactical", "flashlight", "laser",
-            "muzzle", "silencer", "magazine", "mag_", "foregrip", "bipod"
+            "muzzle", "silencer", "flashhider", "compensator", "barrel",
+            "magazine", "mag_", "foregrip", "pistol_grip", "stock", "bipod"
         };
 
-        private static Vector4 ComputeArchFromBounds(Bounds b, float minArchH, float maxArchH, float minArchR, float maxArchR)
+        private static Vector4 ComputeArchFromBounds(Bounds b, float widthScale, float minArchH, float maxArchH, float minArchR, float maxArchR)
         {
             float centerX = b.center.x;
-            float halfW = Mathf.Clamp(b.extents.x * 0.85f, 0.010f, 0.042f);
-            float archH = Mathf.Clamp(Mathf.Max(halfW * 1.35f, b.extents.z * 0.50f), minArchH, maxArchH);
+            float halfW = Mathf.Clamp(b.extents.x * widthScale, minArchR, maxArchR);
+            float archH = Mathf.Clamp(Mathf.Min(halfW, b.extents.z * 0.90f), minArchH, maxArchH);
             float archZ = b.max.z - archH;
-            float archR = Mathf.Clamp(0.5f * (halfW + archH), minArchR, maxArchR);
+            float archR = Mathf.Clamp(halfW, minArchR, maxArchR);
             return new Vector4(centerX, archZ, archR, 0f);
         }
 
@@ -1726,13 +1728,13 @@ namespace MasteryCamo.Client
             if (restCache != null)
             {
                 foreach (var kvp in moduleBounds)
-                    restCache.ModuleWrapOffsets[kvp.Key] = ComputeArchFromBounds(kvp.Value, 0.014f, 0.045f, 0.014f, 0.042f);
+                    restCache.ModuleWrapOffsets[kvp.Key] = ComputeArchFromBounds(kvp.Value, 0.85f, 0.008f, 0.032f, 0.008f, 0.032f);
             }
 
             if (!hasBody)
                 bodyBounds = StickerPlacer.ComputeAggregateLocalBounds(weaponRootObj, spaceTransform);
 
-            return ComputeArchFromBounds(bodyBounds, 0.032f, 0.052f, 0.025f, 0.046f);
+            return ComputeArchFromBounds(bodyBounds, 0.80f, 0.012f, 0.022f, 0.012f, 0.024f);
         }
 
         private static void CollectRestSlotBones(

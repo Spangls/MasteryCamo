@@ -172,14 +172,33 @@ Shader "MasteryCamo/Printed3D"
                 fixed4 pU = tex2D(tex, uvU);
                 fixed4 pY = tex2D(tex, uvY);
 
-                albedoR = lerp(pU.r, pY.r, wY);
-                glossA = lerp(pU.a, pY.a, wY);
-
                 float2 nU = RotateGrad90CCW(float2(pU.g * 2.0 - 1.0, pU.b * 2.0 - 1.0), _GlobalTextureRotation);
                 float2 nY = RotateGrad90CCW(float2(pY.g * 2.0 - 1.0, pY.b * 2.0 - 1.0), _GlobalTextureRotation);
 
                 float3 dU = float3(0.0, nU.x, 0.0) + tArch * nU.y;
                 float3 dY = float3(sy * nY.x, 0.0, nY.y);
+
+                float wStretch, wTop;
+                ComputeArchStretchWeight(pos, localNormal, wStretch, wTop);
+                if (wStretch > 0.001)
+                {
+                    float sx = (localNormal.x < 0.0) ? 1.0 : -1.0;
+                    float sz = (localNormal.z >= 0.0) ? 1.0 : -1.0;
+                    float2 uvX = RotateUV90CW(float2(pos.y, sx * pos.z) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                    float2 uvZ = RotateUV90CW(float2(pos.y, sz * pos.x) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy;
+                    fixed4 pX = tex2D(tex, uvX);
+                    fixed4 pZ = tex2D(tex, uvZ);
+                    pU = lerp(pU, lerp(pX, pZ, wTop), wStretch);
+
+                    float2 nX = RotateGrad90CCW(float2(pX.g * 2.0 - 1.0, pX.b * 2.0 - 1.0), _GlobalTextureRotation);
+                    float2 nZ = RotateGrad90CCW(float2(pZ.g * 2.0 - 1.0, pZ.b * 2.0 - 1.0), _GlobalTextureRotation);
+                    float3 dX = float3(0.0, nX.x, sx * nX.y);
+                    float3 dZ = float3(sz * nZ.y, nZ.x, 0.0);
+                    dU = lerp(dU, lerp(dX, dZ, wTop), wStretch);
+                }
+
+                albedoR = lerp(pU.r, pY.r, wY);
+                glossA = lerp(pU.a, pY.a, wY);
                 normDeltaLocal = lerp(dU, dY, wY);
                 normDeltaUV = float2(0.0, 0.0);
             }

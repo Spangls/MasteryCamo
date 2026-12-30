@@ -197,6 +197,14 @@ float3 ComputeArchTangent(float3 pos)
         : ((dx < 0.0) ? float3(0.0, 0.0, 1.0) : float3(0.0, 0.0, -1.0));
 }
 
+void ComputeArchStretchWeight(float3 pos, float3 localNormal, out float wStretch, out float wTop)
+{
+    float3 tArch = ComputeArchTangent(pos);
+    wStretch = smoothstep(0.55, 0.85, abs(dot(localNormal, tArch)));
+    float rZ = abs(localNormal.z) / max(abs(localNormal.x) + abs(localNormal.z), 1e-4);
+    wTop = smoothstep(0.30, 0.45, rZ);
+}
+
 float2 RotateUVCW(float2 uv, float deg)
 {
     if (abs(deg) < 0.001) return uv;
@@ -242,11 +250,24 @@ fixed4 SampleArchTexZUp(
     }
     else
     {
+        float2 scale = layerTiling * _TriplanarScale * _GlobalTextureScale;
         float2 uvU = float2(0.0, 0.0);
         float2 uvY = float2(0.0, 0.0);
         float wY = 0.0;
-        EvalArchZUpUV(pos, localNormal, layerTiling * _TriplanarScale * _GlobalTextureScale, angleDegCW, uvOffset, archVOffset, uvU, uvY, wY);
-        result = lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
+        EvalArchZUpUV(pos, localNormal, scale, angleDegCW, uvOffset, archVOffset, uvU, uvY, wY);
+        fixed4 cArch = tex2D(tex, uvU);
+        float wStretch, wTop;
+        ComputeArchStretchWeight(pos, localNormal, wStretch, wTop);
+        if (wStretch > 0.001)
+        {
+            float sx = (localNormal.x < 0.0) ? 1.0 : -1.0;
+            float sz = (localNormal.z >= 0.0) ? 1.0 : -1.0;
+            float2 uvX = RotateUVCW(RotateUV90CW(float2(pos.y, sx * pos.z) * scale, _GlobalTextureRotation), angleDegCW) + _GlobalTextureOffset.xy + uvOffset;
+            float2 uvZ = RotateUVCW(RotateUV90CW(float2(pos.y, sz * pos.x) * scale, _GlobalTextureRotation), angleDegCW) + _GlobalTextureOffset.xy + uvOffset;
+            fixed4 cFlat = lerp(tex2D(tex, uvX), tex2D(tex, uvZ), wTop);
+            cArch = lerp(cArch, cFlat, wStretch);
+        }
+        result = lerp(cArch, tex2D(tex, uvY), wY);
     }
     return result;
 }
@@ -257,7 +278,19 @@ fixed4 SampleArchWrap(sampler2D tex, float3 pos, float3 localNormal, float2 scal
     float2 uvU = RotateUV90CW(float2(archV, pos.y) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
     float2 uvY = RotateUV90CW(pos.xz * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
     float wY = smoothstep(0.68, 0.92, abs(localNormal.y));
-    return lerp(tex2D(tex, uvU), tex2D(tex, uvY), wY);
+    fixed4 cArch = tex2D(tex, uvU);
+    float wStretch, wTop;
+    ComputeArchStretchWeight(pos, localNormal, wStretch, wTop);
+    if (wStretch > 0.001)
+    {
+        float sx = (localNormal.x < 0.0) ? 1.0 : -1.0;
+        float sz = (localNormal.z >= 0.0) ? 1.0 : -1.0;
+        float2 uvX = RotateUV90CW(float2(sx * pos.z, pos.y) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
+        float2 uvZ = RotateUV90CW(float2(sz * pos.x, pos.y) * scale, _GlobalTextureRotation) + _GlobalTextureOffset.xy + offset;
+        fixed4 cFlat = lerp(tex2D(tex, uvX), tex2D(tex, uvZ), wTop);
+        cArch = lerp(cArch, cFlat, wStretch);
+    }
+    return lerp(cArch, tex2D(tex, uvY), wY);
 }
 
 fixed4 SampleLayerTex(sampler2D tex, float2 uv, float3 pos, float3 localNormal, float2 layerTiling)

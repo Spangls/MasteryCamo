@@ -279,7 +279,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 109;
+        private const int CurrentPresetSchemaVersion = 110;
 
         private void EnsureDefaultPresets()
         {
@@ -950,6 +950,267 @@ namespace MasteryCamo.Client
                             { "_L2AlbedoGain", 1.45f },
                             { "_L1GrooveMetalRatio", 0.30f },
                             { "_L2SpecLift", 0.45f }
+                        }
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_bubblegum_ops",
+                    Name = "Bubblegum Ops",
+                    Category = CamoCategory.Special,
+                    Description = "Pastel bubblegum-pink tactical blotch camouflage with magenta hardware accents.",
+                    PreviewColorHex = "#F7A6D0",
+                    PreviewAccentHex = "#660340",
+                    ThumbnailPath = "textures/camos/mw4_bubblegum_ops_l1.png",
+                    OriginalDetailStrength = 0.50f,
+                    OriginalGlossStrength = 0.52f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 1,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_bubblegum_ops_l1.png", Tiling = 1.55f, Metallic = 0.10f, Smoothness = 0.42f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#8E547A", Metallic = 0.14f, Smoothness = 0.38f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#660340", Metallic = 0.45f, Smoothness = 0.52f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_sunset_tropic",
+                    Name = "Sunset Tropic",
+                    Category = CamoCategory.Topo,
+                    Description = "Vibrant cyan, magenta, and violet topographic contour fade paired with dark charcoal attachments.",
+                    PreviewColorHex = "#2EAAC8",
+                    PreviewAccentHex = "#C22AE6",
+                    ThumbnailPath = "textures/camos/mw4_sunset_tropic_l1.png",
+                    OriginalDetailStrength = 0.46f,
+                    OriginalGlossStrength = 0.48f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 1,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_sunset_tropic_l1.png", Tiling = 1.0f, Metallic = 0.18f, Smoothness = 0.52f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_sunset_tropic_l2.png", Tiling = 1.0f, Metallic = 0.14f, Smoothness = 0.36f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#241C30", Metallic = 0.55f, Smoothness = 0.52f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_frosted",
+                    Name = "Frosted",
+                    Category = CamoCategory.Special,
+                    Description = "Glossy pastel pink icing gradient dusted with rainbow sprinkles and warm cocoa hardware.",
+                    PreviewColorHex = "#F5A8C4",
+                    PreviewAccentHex = "#824029",
+                    ThumbnailPath = "textures/camos/mw4_frosted_l1.png",
+                    OriginalDetailStrength = 0.44f,
+                    OriginalGlossStrength = 0.42f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 1,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_frosted_l1.png", Tiling = 1.65f, Metallic = 0.08f, Smoothness = 0.60f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#6B3826", TexturePath = "textures/camos/mw4_frosted_l1.png", Tiling = 1.65f, Metallic = 0.10f, Smoothness = 0.54f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#824029", Metallic = 0.32f, Smoothness = 0.48f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_sticker_shock",
+                    Name = "Sticker Shock",
+                    Category = CamoCategory.Special,
+                    Description = "Loud pop-art sticker-bomb wrap paired with scattered decals over brushed grey attachments.",
+                    PreviewColorHex = "#E8D038",
+                    PreviewAccentHex = "#34A8EB",
+                    ThumbnailPath = "textures/camos/mw4_sticker_shock_l1.png",
+                    OriginalDetailStrength = 0.42f,
+                    OriginalGlossStrength = 0.42f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 1,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_sticker_shock_l1.png", Tiling = 1.70f, Metallic = 0.10f, Smoothness = 0.64f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_sticker_shock_l2.png", Tiling = 1.50f, Metallic = 0.18f, Smoothness = 0.60f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#2B2E34", Metallic = 0.55f, Smoothness = 0.54f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_oni",
+                    Name = "Oni",
+                    Category = CamoCategory.Special,
+                    Description = "Crimson and bone-white demon mask collage over stealth charcoal furniture and deep red hardware.",
+                    PreviewColorHex = "#B81D18",
+                    PreviewAccentHex = "#212124",
+                    ThumbnailPath = "textures/camos/mw4_oni_l1.png",
+                    OriginalDetailStrength = 0.46f,
+                    OriginalGlossStrength = 0.48f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 1,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_oni_l1.png", Tiling = 1.55f, Metallic = 0.14f, Smoothness = 0.46f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#28181A", Metallic = 0.14f, Smoothness = 0.34f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#5E0A08", Metallic = 0.52f, Smoothness = 0.54f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_fire_topo",
+                    Name = "Fire Topo",
+                    Category = CamoCategory.Topo,
+                    Description = "Molten orange topographic contour lines etched over dark obsidian surfaces.",
+                    PreviewColorHex = "#D96A1C",
+                    PreviewAccentHex = "#1A1614",
+                    ThumbnailPath = "textures/camos/mw4_fire_topo_l1.png",
+                    OriginalDetailStrength = 0.48f,
+                    OriginalGlossStrength = 0.44f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 0,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_fire_topo_l1.png", Tiling = 1.60f, Metallic = 0.18f, Smoothness = 0.58f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_fire_topo_l2.png", Tiling = 1.60f, Metallic = 0.12f, Smoothness = 0.36f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#261812", Metallic = 0.55f, Smoothness = 0.52f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_hot_rod",
+                    Name = "Hot Rod",
+                    Category = CamoCategory.Special,
+                    Description = "Glossy candy-red finish wrapped in classic amber-orange pinstriped flames.",
+                    PreviewColorHex = "#A81410",
+                    PreviewAccentHex = "#F5A61C",
+                    ThumbnailPath = "textures/camos/mw4_hot_rod_l1.png",
+                    OriginalDetailStrength = 0.46f,
+                    OriginalGlossStrength = 0.42f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 1,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_hot_rod_l1.png", Tiling = 2.00f, Metallic = 0.24f, Smoothness = 0.62f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_hot_rod_l1.png", Tiling = 2.00f, Metallic = 0.20f, Smoothness = 0.56f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#23252A", Metallic = 0.68f, Smoothness = 0.64f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_disperse",
+                    Name = "Disperse",
+                    Category = CamoCategory.Special,
+                    Description = "Stealth matte-black finish speckled with contrasting glossy micro-hexagons that catch the light.",
+                    PreviewColorHex = "#1A1C20",
+                    PreviewAccentHex = "#484C54",
+                    ThumbnailPath = "textures/camos/mw4_disperse_thumb.png",
+                    OriginalDetailStrength = 0.42f,
+                    OriginalGlossStrength = 0.20f,
+                    StudioReflection = 0.68f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 0,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#C4C8CE", TexturePath = "textures/camos/mw4_disperse_l1_map.png", Tiling = 1.90f, Metallic = 0.24f, Smoothness = 0.88f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#B0B4BA", TexturePath = "textures/camos/mw4_disperse_l2_map.png", Tiling = 1.90f, Metallic = 0.14f, Smoothness = 0.62f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#1C1E22", Metallic = 0.48f, Smoothness = 0.46f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/Printed3D",
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_L1BumpStrength", 0.35f },
+                            { "_L2BumpStrength", 0.45f },
+                            { "_L1CreviceAO", 0.10f },
+                            { "_L2CreviceAO", 0.15f },
+                            { "_L1GlossMin", 0.10f },
+                            { "_L2GlossMin", 0.12f },
+                            { "_L1AlbedoGain", 2.00f },
+                            { "_L2AlbedoGain", 2.00f },
+                            { "_L1GrooveMetalRatio", 0.10f },
+                            { "_L2SpecLift", 0.55f }
+                        }
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_urban_flamingo",
+                    Name = "Urban Flamingo",
+                    Category = CamoCategory.Tiger,
+                    Description = "High-contrast black, slate, and blush-pink shattered brush camouflage.",
+                    PreviewColorHex = "#F0A8C8",
+                    PreviewAccentHex = "#1C1A20",
+                    ThumbnailPath = "textures/camos/mw4_urban_flamingo_l1.png",
+                    OriginalDetailStrength = 0.48f,
+                    OriginalGlossStrength = 0.46f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 1,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_urban_flamingo_l1.png", Tiling = 1.70f, Metallic = 0.12f, Smoothness = 0.50f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_urban_flamingo_l1.png", Tiling = 1.70f, Metallic = 0.12f, Smoothness = 0.46f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#222026", Metallic = 0.52f, Smoothness = 0.50f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_currents",
+                    Name = "Currents",
+                    Category = CamoCategory.Topo,
+                    Description = "Swirling seafoam and teal ocean currents paired with deep patina furniture.",
+                    PreviewColorHex = "#5A988E",
+                    PreviewAccentHex = "#2D5E58",
+                    ThumbnailPath = "textures/camos/mw4_currents_l1.png",
+                    OriginalDetailStrength = 0.48f,
+                    OriginalGlossStrength = 0.44f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 0,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_currents_l1.png", Tiling = 1.75f, Metallic = 0.16f, Smoothness = 0.54f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_currents_l2.png", Tiling = 1.40f, Metallic = 0.14f, Smoothness = 0.46f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#253B38", Metallic = 0.52f, Smoothness = 0.52f }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "mw4_black_topo",
+                    Name = "Black Topo",
+                    Category = CamoCategory.Topo,
+                    Description = "Low-profile charcoal topographic contours with subtle satin-vs-matte contrast and fine engraved relief.",
+                    PreviewColorHex = "#2E3236",
+                    PreviewAccentHex = "#5A6066",
+                    ThumbnailPath = "textures/camos/mw4_black_topo_thumb.png",
+                    OriginalDetailStrength = 0.46f,
+                    OriginalGlossStrength = 0.26f,
+                    StudioReflection = 0.58f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 0,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#9EA4AC", TexturePath = "textures/camos/mw4_black_topo_l1_map.png", Tiling = 1.60f, Metallic = 0.18f, Smoothness = 0.78f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#7E848C", TexturePath = "textures/camos/mw4_black_topo_l2_map.png", Tiling = 1.60f, Metallic = 0.12f, Smoothness = 0.64f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#22252A", Metallic = 0.50f, Smoothness = 0.48f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/Printed3D",
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_L1BumpStrength", 0.25f },
+                            { "_L2BumpStrength", 0.65f },
+                            { "_L1CreviceAO", 0.15f },
+                            { "_L2CreviceAO", 0.25f },
+                            { "_L1GlossMin", 0.14f },
+                            { "_L2GlossMin", 0.14f },
+                            { "_L1AlbedoGain", 1.65f },
+                            { "_L2AlbedoGain", 1.75f },
+                            { "_L1GrooveMetalRatio", 0.25f },
+                            { "_L2SpecLift", 0.40f }
                         }
                     }
                 },
