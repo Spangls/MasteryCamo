@@ -41,6 +41,17 @@ Work is organized into self-contained steps and milestones.
 - Rebuilt `masterycamo_shaders.bundle` in Unity `6000.5.7f1` with `_MasteryStencilType` (`WriteMask 3`) across all 10 camo shaders and live-toggleable `General -> AllowWinterSnowOnWeapons` (default `false`).
 - Added `TODSkyProvider` (`Sky_Rs`) raid lighting support with `ambientEquatorColor` fallback and direct `renderer.sharedMaterials` clone updates for live reactivity and snow toggles.
 
+## Completed Milestones (v2.1.0)
+
+### Printed 3D Shader & 12 New Camos
+- Added modular `MasteryCamo/Printed3D` shader (packed albedo/normal/gloss map with matte/satin dielectric response) powering `Printed`, `Disperse`, and `Black Topo`, plus 9 new seamless texture finishes (`Bubblegum Ops`, `Sunset Tropic`, `Frosted`, `Sticker Shock`, `Oni`, `Fire Topo`, `Hot Rod`, `Urban Flamingo`, `Currents`), with `1024x1024` textures for `Black Topo`, `Frosted`, `Sticker Shock`, `Fire Topo`, and `Sunset Tropic`.
+
+### Arch Wrap & Recess Projection Fixes
+- Decoupled arch height from module Z-extents, separated stocks, barrels, muzzle devices, and pistol grips onto independent arch bounds, and added tangent-grazing planar fallback in `MasteryCamoCommon.cginc` and `MasteryPrintedCamo.shader` to eliminate texture stretching on tall upper receivers and recessed rail cutouts.
+
+### Bot Tier Schema & Boss Role Overrides
+- Fixed `BotTierConfigFile.SchemaVersion` default (schema `3`) so default boss/guard/elite `RoleOverrides` initialize properly on fresh installs instead of assigning random mastery camos to bosses, classified newly added game client boss/guard/elite roles, and assigned `Printed` to a new boss role.
+
 ## Planned Milestones
 
 ### Quest Localization Re-check (Optional)

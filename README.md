@@ -36,6 +36,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 - **Built-in Camo Finishes**
   - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter (BO6)`, `Dark Matter (Custom)`, `Pearl`, `Interstellar`, `Zircon Scale`, `Harmonic Breach`, `Solar Nova (Custom)`, and more.
   - **Event:** `Cat-Girl Smile` (animated diagonally scrolling anime collage wrap over uniform semi-matte black attachments).
+  - **Special & Topo (12 New Finishes):** `Printed` (custom 3D-printed layer-line/normal/gloss shader), `Bubblegum Ops`, `Sunset Tropic`, `Frosted`, `Sticker Shock`, `Oni`, `Fire Topo`, `Hot Rod`, `Disperse`, `Urban Flamingo`, `Currents`, and `Black Topo`.
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`) automatically grouped into UI categories and used by bot tiers.
   - **Solid & Tactical:** `Tactical Two-Tone`, `Matte Black`.
   - Drop-in support for custom `.png`/`.jpg` textures or `.json` presets, with source-keyed on-disk thumbnail caching so large packs browse smoothly and updated textures refresh automatically.
@@ -101,7 +102,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 
 - **Simple Textures:** Drop seamless `.png`, `.jpg`, or `.jpeg` files into `BepInEx/plugins/MasteryCamo/textures/camos/<Category>/` and click **Reload**.
 - **Custom Presets & Animated Mastery Camos:** See [docs/ADDING_CAMOS.md](docs/ADDING_CAMOS.md) for the complete 3-tier guide (simple textures, JSON presets including Mode 8 custom palettes/embers without Unity, and custom Unity shader modes).
-- **Modular Shaders & Addon Packs:** Drop self-contained addon folders into `BepInEx/plugins/MasteryCamo/addons/<AddonName>/` (bundles, presets, textures, stickers; hot-reloadable via **Reload**), or reuse built-in modular shaders (`MasteryCamo/DarkMatterBO6`, `MasteryCamo/DarkMatterCustom`, `MasteryCamo/HarmonicBreach`, `MasteryCamo/PlatinumRelief`, `MasteryCamo/AnisotropicMetal`, `MasteryCamo/ScrollingTexture`, `MasteryCamo/ReliefMetallic`, and `MasteryCamo/CosmicFlow`) purely from JSON.
+- **Modular Shaders & Addon Packs:** Drop self-contained addon folders into `BepInEx/plugins/MasteryCamo/addons/<AddonName>/` (bundles, presets, textures, stickers; hot-reloadable via **Reload**), or reuse built-in modular shaders (`MasteryCamo/DarkMatterBO6`, `MasteryCamo/DarkMatterCustom`, `MasteryCamo/HarmonicBreach`, `MasteryCamo/PlatinumRelief`, `MasteryCamo/AnisotropicMetal`, `MasteryCamo/ScrollingTexture`, `MasteryCamo/ReliefMetallic`, `MasteryCamo/Printed3D`, and `MasteryCamo/CosmicFlow`) purely from JSON.
 - **Custom Stickers:** Place `.png` files into `BepInEx/plugins/MasteryCamo/textures/stickers/custom/`.
 
 ### Bot & Boss Camo Tiers
