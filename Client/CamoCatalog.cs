@@ -279,7 +279,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 110;
+        private const int CurrentPresetSchemaVersion = 111;
 
         private void EnsureDefaultPresets()
         {
@@ -968,7 +968,7 @@ namespace MasteryCamo.Client
                     ProjectionMode = 0,
                     TriplanarScale = 3.30f,
                     DefaultTextureRotationSteps = 1,
-                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_bubblegum_ops_l1.png", Tiling = 1.55f, Metallic = 0.10f, Smoothness = 0.42f },
+                    Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_bubblegum_ops_l1.png", Tiling = 1.60f, Metallic = 0.10f, Smoothness = 0.42f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#8E547A", Metallic = 0.14f, Smoothness = 0.38f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#660340", Metallic = 0.45f, Smoothness = 0.52f }
                 },
@@ -987,6 +987,7 @@ namespace MasteryCamo.Client
                     ProjectionMode = 0,
                     TriplanarScale = 3.30f,
                     DefaultTextureRotationSteps = 1,
+                    DefaultTextureOffsetY = 0.75f,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_sunset_tropic_l1.png", Tiling = 1.0f, Metallic = 0.18f, Smoothness = 0.52f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_sunset_tropic_l2.png", Tiling = 1.0f, Metallic = 0.14f, Smoothness = 0.36f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#241C30", Metallic = 0.55f, Smoothness = 0.52f }
@@ -1007,8 +1008,8 @@ namespace MasteryCamo.Client
                     TriplanarScale = 3.30f,
                     DefaultTextureRotationSteps = 1,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_frosted_l1.png", Tiling = 1.65f, Metallic = 0.08f, Smoothness = 0.60f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#6B3826", TexturePath = "textures/camos/mw4_frosted_l1.png", Tiling = 1.65f, Metallic = 0.10f, Smoothness = 0.54f },
-                    Layer3 = new CamoLayerConfig { ColorHex = "#824029", Metallic = 0.32f, Smoothness = 0.48f }
+                    Layer2 = new CamoLayerConfig { ColorHex = "#3A1C12", TexturePath = "textures/camos/mw4_frosted_l1.png", Tiling = 1.65f, Metallic = 0.10f, Smoothness = 0.56f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#34180F", Metallic = 0.28f, Smoothness = 0.48f }
                 },
                 new CamoPreset
                 {
@@ -1045,7 +1046,7 @@ namespace MasteryCamo.Client
                     TriplanarScale = 3.30f,
                     DefaultTextureRotationSteps = 1,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_oni_l1.png", Tiling = 1.55f, Metallic = 0.14f, Smoothness = 0.46f },
-                    Layer2 = new CamoLayerConfig { ColorHex = "#28181A", Metallic = 0.14f, Smoothness = 0.34f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#151316", Metallic = 0.12f, Smoothness = 0.30f },
                     Layer3 = new CamoLayerConfig { ColorHex = "#5E0A08", Metallic = 0.52f, Smoothness = 0.54f }
                 },
                 new CamoPreset
@@ -1061,7 +1062,7 @@ namespace MasteryCamo.Client
                     OriginalDetailStrength = 0.48f,
                     OriginalGlossStrength = 0.44f,
                     ProjectionMode = 0,
-                    TriplanarScale = 3.30f,
+                    TriplanarScale = 2.70f,
                     DefaultTextureRotationSteps = 0,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_fire_topo_l1.png", Tiling = 1.60f, Metallic = 0.18f, Smoothness = 0.58f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_fire_topo_l2.png", Tiling = 1.60f, Metallic = 0.12f, Smoothness = 0.36f },
@@ -1080,7 +1081,7 @@ namespace MasteryCamo.Client
                     OriginalDetailStrength = 0.46f,
                     OriginalGlossStrength = 0.42f,
                     ProjectionMode = 0,
-                    TriplanarScale = 3.30f,
+                    TriplanarScale = 2.65f,
                     DefaultTextureRotationSteps = 1,
                     Layer1 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_hot_rod_l1.png", Tiling = 2.00f, Metallic = 0.24f, Smoothness = 0.62f },
                     Layer2 = new CamoLayerConfig { ColorHex = "#FFFFFF", TexturePath = "textures/camos/mw4_hot_rod_l1.png", Tiling = 2.00f, Metallic = 0.20f, Smoothness = 0.56f },
