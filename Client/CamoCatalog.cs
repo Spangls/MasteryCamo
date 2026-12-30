@@ -279,7 +279,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 108;
+        private const int CurrentPresetSchemaVersion = 109;
 
         private void EnsureDefaultPresets()
         {
@@ -905,6 +905,51 @@ namespace MasteryCamo.Client
                             { "_EmberSpeed", 1.0f },
                             { "_L2WaveSpeed", 1.0f },
                             { "_L2BumpStrength", 0.94f }
+                        }
+                    }
+                },
+                new CamoPreset
+                {
+                    PresetSchemaVersion = CurrentPresetSchemaVersion,
+                    Id = "printed_3d",
+                    Name = "Printed",
+                    Category = CamoCategory.Special,
+                    Description = "Tactile 3D-printed interlocking filament panels in satin light grey and matte-gloss charcoal polymer paired with smooth semi-matte white metal hardware.",
+                    PreviewColorHex = "#C8CCD0",
+                    PreviewAccentHex = "#24262B",
+                    ThumbnailPath = "textures/camos/printed_3d_thumb.png",
+                    OriginalDetailStrength = 0.48f,
+                    OriginalGlossStrength = 0.32f,
+                    StudioReflection = 0.56f,
+                    ProjectionMode = 0,
+                    TriplanarScale = 3.30f,
+                    DefaultTextureRotationSteps = 0,
+                    Layer1 = new CamoLayerConfig { ColorHex = "#DCDFE2", TexturePath = "textures/camos/printed_3d_map.png", Tiling = 1.5f, Metallic = 0.38f, Smoothness = 0.72f },
+                    Layer2 = new CamoLayerConfig { ColorHex = "#24262B", TexturePath = "textures/camos/printed_3d_map.png", Tiling = 1.5f, Metallic = 0.08f, Smoothness = 0.74f },
+                    Layer3 = new CamoLayerConfig { ColorHex = "#D4D7DC", Metallic = 0.28f, Smoothness = 0.52f },
+                    Mastery = new MasteryEffectConfig
+                    {
+                        Mode = 0,
+                        ApplyToLayer1 = true,
+                        ApplyToLayer2 = true,
+                        ApplyToLayer3 = false
+                    },
+                    CustomShader = new CustomShaderConfig
+                    {
+                        BundlePath = string.Empty,
+                        ShaderName = "MasteryCamo/Printed3D",
+                        Floats = new Dictionary<string, float>
+                        {
+                            { "_L1BumpStrength", 1.05f },
+                            { "_L2BumpStrength", 1.20f },
+                            { "_L1CreviceAO", 0.42f },
+                            { "_L2CreviceAO", 0.52f },
+                            { "_L1GlossMin", 0.16f },
+                            { "_L2GlossMin", 0.12f },
+                            { "_L1AlbedoGain", 1.48f },
+                            { "_L2AlbedoGain", 1.45f },
+                            { "_L1GrooveMetalRatio", 0.30f },
+                            { "_L2SpecLift", 0.45f }
                         }
                     }
                 },
