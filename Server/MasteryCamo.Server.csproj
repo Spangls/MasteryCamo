@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MasteryCamo.Server</AssemblyName>
     <RootNamespace>MasteryCamo.Server</RootNamespace>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 

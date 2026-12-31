@@ -52,6 +52,19 @@ Work is organized into self-contained steps and milestones.
 ### Bot Tier Schema & Boss Role Overrides
 - Fixed `BotTierConfigFile.SchemaVersion` default (schema `3`) so default boss/guard/elite `RoleOverrides` initialize properly on fresh installs instead of assigning random mastery camos to bosses, classified newly added game client boss/guard/elite roles, and assigned `Printed` to a new boss role.
 
+## Completed Milestones (v2.1.1)
+
+### Sequential Progression PMC vs Boss Tracking & Auto-Migration
+- Replaced the game's internal boss flag check in `ProgressionStore.RecordKill` with explicit `BotCamoDistributor.IsBossRole` and `IsPmcVictim` role checks so AI PMC kills no longer count as boss kills.
+- Added a one-time `SchemaVersion 1 -> 2` progression migration that recalculates legacy counters where `PmcKills == 0` and `BossKills > 0` using the profile's PMC/boss kill ratio from `OverallCounters`, and updated `CamoAssignmentService.TrySetProgression` on the server to accept migrated `v2` snapshots without reverting them via `MergeMax`.
+
+### Right-Click Favorite Camos
+- Added `FavoriteCamoStore` persisted in `BepInEx/config/MasteryCamo/favorites.json` (reloaded with **Reload**).
+- Right-clicking (`RMB`) any camo tile (including locked camos) toggles favorite status, pins favorites to the top of **All** and each category tab, and draws a thin yellow border when not currently selected.
+
+### Printed Category Move
+- Moved `Printed` (`printed_3d`) from `Special` to `Event` and bumped `CurrentPresetSchemaVersion` to `112`.
+
 ## Planned Milestones
 
 ### Quest Localization Re-check (Optional)

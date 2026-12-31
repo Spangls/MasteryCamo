@@ -279,6 +279,39 @@ namespace MasteryCamo.Client
             }
         }
 
+        public static bool IsBossRole(WildSpawnType role)
+        {
+            if (BossRoles.Contains(role))
+                return true;
+
+            if (role == WildSpawnType.sectantPriest ||
+                role == WildSpawnType.sectactPriestEvent ||
+                role == WildSpawnType.sectantPredvestnik ||
+                role == WildSpawnType.sectantPrizrak ||
+                role == WildSpawnType.sectantOni)
+                return true;
+
+            return role.ToString().StartsWith("boss", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsPmcVictim(WildSpawnType? role, EPlayerSide side)
+        {
+            if (role.HasValue)
+            {
+                WildSpawnType r = role.Value;
+                if (IsBossRole(r))
+                    return false;
+                if (GuardRoles.Contains(r) || r.ToString().StartsWith("follower", StringComparison.OrdinalIgnoreCase))
+                    return false;
+                if (RaiderRoles.Contains(r))
+                    return false;
+                if (r == WildSpawnType.pmcBEAR || r == WildSpawnType.pmcUSEC || r.IsPmcBot())
+                    return true;
+            }
+
+            return side == EPlayerSide.Bear || side == EPlayerSide.Usec;
+        }
+
         public static BotCamoTier ClassifyBot(WildSpawnType role, EPlayerSide side, int level)
         {
             if (BossRoles.Contains(role))

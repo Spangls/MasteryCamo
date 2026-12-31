@@ -25,13 +25,14 @@ namespace MasteryCamo.Client
     {
         public const string PluginGuid = "com.spangls.masterycamo";
         public const string PluginName = "Spangls-MasteryCamo";
-        public const string PluginVersion = "2.1.0";
+        public const string PluginVersion = "2.1.1";
 
         public static Plugin Instance { get; private set; }
 
         public string PluginDir { get; private set; }
         public CamoStore Store { get; private set; }
         public TemplateLayerStore TemplateLayers { get; private set; }
+        public FavoriteCamoStore Favorites { get; private set; }
         public CamoCatalog Catalog { get; private set; }
         public StickerCatalog Stickers { get; private set; }
         public PreviewSession Session { get; private set; }
@@ -184,6 +185,9 @@ namespace MasteryCamo.Client
             TemplateLayers = new TemplateLayerStore(Logger);
             TemplateLayers.Load();
 
+            Favorites = new FavoriteCamoStore(Logger);
+            Favorites.Load();
+
             Catalog = new CamoCatalog(PluginDir, Logger);
             Catalog.Reload();
 
@@ -223,6 +227,7 @@ namespace MasteryCamo.Client
                 Stickers,
                 Store,
                 TemplateLayers,
+                Favorites,
                 Session,
                 Materials,
                 ShaderProvider,

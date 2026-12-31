@@ -35,14 +35,15 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
   - 5-layer controls (`Auto`, `L1`, `L2`, `L3`, `Stock`) inside the left panel for **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**, plus a **Parts** tab to override individual weapon modules with live 3D hover highlighting and click-on-weapon picking. Both categories and modules support three click scopes: **LMB** (this weapon), **Ctrl+LMB** (this camo across all weapons), and **Shift+LMB** (global across all camos), with module rules taking precedence over category rules.
 - **Built-in Camo Finishes**
   - **Mastery:** `Gold`, `Platinum`, `Damascus (MW19)`, `Dark Matter (BO6)`, `Dark Matter (Custom)`, `Pearl`, `Interstellar`, `Zircon Scale`, `Harmonic Breach`, `Solar Nova (Custom)`, and more.
-  - **Event:** `Cat-Girl Smile` (animated diagonally scrolling anime collage wrap over uniform semi-matte black attachments).
-  - **Special & Topo (12 New Finishes):** `Printed` (custom 3D-printed layer-line/normal/gloss shader), `Bubblegum Ops`, `Sunset Tropic`, `Frosted`, `Sticker Shock`, `Oni`, `Fire Topo`, `Hot Rod`, `Disperse`, `Urban Flamingo`, `Currents`, and `Black Topo`.
+  - **Event:** `Cat-Girl Smile` (animated diagonally scrolling anime collage wrap over uniform semi-matte black attachments), `Printed` (custom 3D-printed layer-line/normal/gloss shader).
+  - **Special & Topo (11 New Finishes):** `Bubblegum Ops`, `Sunset Tropic`, `Frosted`, `Sticker Shock`, `Oni`, `Fire Topo`, `Hot Rod`, `Disperse`, `Urban Flamingo`, `Currents`, and `Black Topo`.
   - **BotPack (34 Seamless Procedural Textures):** 10 pattern families (`digital`, `dragon`, `flora`, `hex`, `reptile`, `splinter`, `spray`, `stripes`, `tiger`, `topo`) automatically grouped into UI categories and used by bot tiers.
   - **Solid & Tactical:** `Tactical Two-Tone`, `Matte Black`.
   - Drop-in support for custom `.png`/`.jpg` textures or `.json` presets, with source-keyed on-disk thumbnail caching so large packs browse smoothly and updated textures refresh automatically.
 - **Live 3D Preview & Adjustments**
   - Right-click any weapon in your stash or inventory and select **MASTERY CAMO** to inspect and customize it in a 3D preview window.
-  - Adjust pattern **Scale**, rotate textures in **90°** steps, and fine-tune **X/Y offsets** in real time, toggle preview lighting between **Stock** and **Studio** (default), or click **Reload** to hot-reload presets, `bot_tiers.json`, textures, and the shader `.bundle` without restarting the game.
+  - Adjust pattern **Scale**, rotate textures in **90°** steps, and fine-tune **X/Y offsets** in real time, toggle preview lighting between **Stock** and **Studio** (default), or click **Reload** to hot-reload presets, `bot_tiers.json`, `favorites.json`, textures, and the shader `.bundle` without restarting the game.
+  - **Favorite Camos:** Right-click (`RMB`) any camo tile (including locked camos) to pin or unpin it as a favorite at the top of **All** and its category tab with a thin yellow border (stored in `BepInEx/config/MasteryCamo/favorites.json`).
 - **Killstreak Reactivity**
   - Animated Mastery camos dynamically increase their glow, sparks/halos, and L2 crevice embers as you rack up kills during a raid (with a preview slider in the customization window).
 - **Projected Weapon Stickers**
@@ -82,7 +83,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 3. Launch the SPT server and client.
 
 > [!TIP]
-> Saved weapon camos, stickers, global template layer rules (`BepInEx/config/MasteryCamo/template_layers.json`), bot camo tier mappings (`BepInEx/config/MasteryCamo/bot_tiers.json`), and built-in preset editor overrides (`BepInEx/plugins/MasteryCamo/camos/overrides/`) are stored separately from base mod binaries, so upgrading will not wipe your setup.
+> Saved weapon camos, stickers, favorite camos (`BepInEx/config/MasteryCamo/favorites.json`), global template layer rules (`BepInEx/config/MasteryCamo/template_layers.json`), bot camo tier mappings (`BepInEx/config/MasteryCamo/bot_tiers.json`), and built-in preset editor overrides (`BepInEx/plugins/MasteryCamo/camos/overrides/`) are stored separately from base mod binaries, so upgrading will not wipe your setup.
 
 ## Compatibility
 
@@ -93,7 +94,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 ## Usage
 
 1. Right-click any weapon in your stash or inventory and choose **MASTERY CAMO**.
-2. Use the **Camos** tab to filter by category, search by name, and adjust scale, 90° rotation, and X/Y offsets. Use the 5-layer attachment category buttons (`Auto`, `L1`, `L2`, `L3`, `Stock`) in the left panel to customize **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**.
+2. Use the **Camos** tab to filter by category, search by name, right-click any camo tile (including locked ones) to pin favorites to the top of the list, and adjust scale, 90° rotation, and X/Y offsets. Use the 5-layer attachment category buttons (`Auto`, `L1`, `L2`, `L3`, `Stock`) in the left panel to customize **Optics**, **Muzzles**, **Magazines**, **Tactical Devices**, and **Foregrips**.
 3. Open the **Parts** tab to inspect individual modules (hover to highlight in 3D, or enable **Pick on weapon**) and assign `Auto`, `L1`, `L2`, `L3`, or `Stock`. For both categories and individual modules: **LMB** = this weapon, **Ctrl+LMB** = this camo across all weapons, **Shift+LMB** = global across all camos (module rules take precedence over category rules).
 4. Switch to the **Stickers** tab, select a sticker, and click or drag on the 3D weapon model to place it.
 5. Close the window to save and refresh the stash icon.

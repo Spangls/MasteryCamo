@@ -370,49 +370,63 @@ public sealed class CamoAssignmentService(ISptLogger<CamoAssignmentService> logg
             merged.Classes ??= new Dictionary<string, ClassMasteryProgressData>(StringComparer.OrdinalIgnoreCase);
 
             bool anyChange = false;
-            if (incoming.Classes != null)
+            if (incoming.SchemaVersion >= 2 && merged.SchemaVersion < 2)
             {
-                foreach (KeyValuePair<string, ClassMasteryProgressData> kvp in incoming.Classes)
-                {
-                    if (string.IsNullOrWhiteSpace(kvp.Key) || kvp.Value == null)
-                        continue;
-
-                    if (!merged.Classes.TryGetValue(kvp.Key, out ClassMasteryProgressData? dst) || dst == null)
-                    {
-                        dst = new ClassMasteryProgressData();
-                        merged.Classes[kvp.Key] = dst;
-                    }
-
-                    ClassMasteryProgressData src = kvp.Value;
-                    anyChange |= MergeMax(dst.GoldKills, src.GoldKills, v => dst.GoldKills = v);
-                    anyChange |= MergeMax(dst.GoldHeadshots, src.GoldHeadshots, v => dst.GoldHeadshots = v);
-                    anyChange |= MergeMax(dst.GoldPmcKills, src.GoldPmcKills, v => dst.GoldPmcKills = v);
-                    anyChange |= MergeMax(dst.GoldBossKills, src.GoldBossKills, v => dst.GoldBossKills = v);
-                    anyChange |= MergeTrue(dst.GoldUnlocked, src.GoldUnlocked, v => dst.GoldUnlocked = v);
-
-                    anyChange |= MergeMax(dst.PlatinumKills, src.PlatinumKills, v => dst.PlatinumKills = v);
-                    anyChange |= MergeMax(dst.PlatinumHeadshots, src.PlatinumHeadshots, v => dst.PlatinumHeadshots = v);
-                    anyChange |= MergeMax(dst.PlatinumPmcKills, src.PlatinumPmcKills, v => dst.PlatinumPmcKills = v);
-                    anyChange |= MergeMax(dst.PlatinumBossKills, src.PlatinumBossKills, v => dst.PlatinumBossKills = v);
-                    anyChange |= MergeTrue(dst.PlatinumUnlocked, src.PlatinumUnlocked, v => dst.PlatinumUnlocked = v);
-                }
+                merged = CloneProgression(incoming);
+                merged.SchemaVersion = incoming.SchemaVersion;
+                anyChange = true;
             }
+            else if (merged.SchemaVersion >= 2 && incoming.SchemaVersion < 2)
+            {
+                mergedResult = CloneProgression(merged);
+                return true;
+            }
+            else
+            {
+                if (incoming.Classes != null)
+                {
+                    foreach (KeyValuePair<string, ClassMasteryProgressData> kvp in incoming.Classes)
+                    {
+                        if (string.IsNullOrWhiteSpace(kvp.Key) || kvp.Value == null)
+                            continue;
 
-            anyChange |= MergeMax(merged.DamascusKills, incoming.DamascusKills, v => merged.DamascusKills = v);
-            anyChange |= MergeMax(merged.DamascusHeadshots, incoming.DamascusHeadshots, v => merged.DamascusHeadshots = v);
-            anyChange |= MergeMax(merged.DamascusPmcKills, incoming.DamascusPmcKills, v => merged.DamascusPmcKills = v);
-            anyChange |= MergeMax(merged.DamascusBossKills, incoming.DamascusBossKills, v => merged.DamascusBossKills = v);
-            anyChange |= MergeTrue(merged.DamascusUnlocked, incoming.DamascusUnlocked, v => merged.DamascusUnlocked = v);
+                        if (!merged.Classes.TryGetValue(kvp.Key, out ClassMasteryProgressData? dst) || dst == null)
+                        {
+                            dst = new ClassMasteryProgressData();
+                            merged.Classes[kvp.Key] = dst;
+                        }
 
-            anyChange |= MergeMax(merged.DarkMatterKills, incoming.DarkMatterKills, v => merged.DarkMatterKills = v);
-            anyChange |= MergeMax(merged.DarkMatterHeadshots, incoming.DarkMatterHeadshots, v => merged.DarkMatterHeadshots = v);
-            anyChange |= MergeMax(merged.DarkMatterPmcKills, incoming.DarkMatterPmcKills, v => merged.DarkMatterPmcKills = v);
-            anyChange |= MergeMax(merged.DarkMatterBossKills, incoming.DarkMatterBossKills, v => merged.DarkMatterBossKills = v);
-            anyChange |= MergeTrue(merged.DarkMatterUnlocked, incoming.DarkMatterUnlocked, v => merged.DarkMatterUnlocked = v);
+                        ClassMasteryProgressData src = kvp.Value;
+                        anyChange |= MergeMax(dst.GoldKills, src.GoldKills, v => dst.GoldKills = v);
+                        anyChange |= MergeMax(dst.GoldHeadshots, src.GoldHeadshots, v => dst.GoldHeadshots = v);
+                        anyChange |= MergeMax(dst.GoldPmcKills, src.GoldPmcKills, v => dst.GoldPmcKills = v);
+                        anyChange |= MergeMax(dst.GoldBossKills, src.GoldBossKills, v => dst.GoldBossKills = v);
+                        anyChange |= MergeTrue(dst.GoldUnlocked, src.GoldUnlocked, v => dst.GoldUnlocked = v);
+
+                        anyChange |= MergeMax(dst.PlatinumKills, src.PlatinumKills, v => dst.PlatinumKills = v);
+                        anyChange |= MergeMax(dst.PlatinumHeadshots, src.PlatinumHeadshots, v => dst.PlatinumHeadshots = v);
+                        anyChange |= MergeMax(dst.PlatinumPmcKills, src.PlatinumPmcKills, v => dst.PlatinumPmcKills = v);
+                        anyChange |= MergeMax(dst.PlatinumBossKills, src.PlatinumBossKills, v => dst.PlatinumBossKills = v);
+                        anyChange |= MergeTrue(dst.PlatinumUnlocked, src.PlatinumUnlocked, v => dst.PlatinumUnlocked = v);
+                    }
+                }
+
+                anyChange |= MergeMax(merged.DamascusKills, incoming.DamascusKills, v => merged.DamascusKills = v);
+                anyChange |= MergeMax(merged.DamascusHeadshots, incoming.DamascusHeadshots, v => merged.DamascusHeadshots = v);
+                anyChange |= MergeMax(merged.DamascusPmcKills, incoming.DamascusPmcKills, v => merged.DamascusPmcKills = v);
+                anyChange |= MergeMax(merged.DamascusBossKills, incoming.DamascusBossKills, v => merged.DamascusBossKills = v);
+                anyChange |= MergeTrue(merged.DamascusUnlocked, incoming.DamascusUnlocked, v => merged.DamascusUnlocked = v);
+
+                anyChange |= MergeMax(merged.DarkMatterKills, incoming.DarkMatterKills, v => merged.DarkMatterKills = v);
+                anyChange |= MergeMax(merged.DarkMatterHeadshots, incoming.DarkMatterHeadshots, v => merged.DarkMatterHeadshots = v);
+                anyChange |= MergeMax(merged.DarkMatterPmcKills, incoming.DarkMatterPmcKills, v => merged.DarkMatterPmcKills = v);
+                anyChange |= MergeMax(merged.DarkMatterBossKills, incoming.DarkMatterBossKills, v => merged.DarkMatterBossKills = v);
+                anyChange |= MergeTrue(merged.DarkMatterUnlocked, incoming.DarkMatterUnlocked, v => merged.DarkMatterUnlocked = v);
+            }
 
             if (anyChange || candidate.Progression == null)
             {
-                merged.SchemaVersion = Math.Max(merged.SchemaVersion, 1);
+                merged.SchemaVersion = Math.Max(merged.SchemaVersion, Math.Max(incoming.SchemaVersion, 1));
                 merged.UpdatedUtcTicks = Math.Max(DateTime.UtcNow.Ticks, Math.Max(merged.UpdatedUtcTicks, incoming.UpdatedUtcTicks));
                 candidate.Progression = merged;
                 if (!SaveLocked(profileId, candidate))

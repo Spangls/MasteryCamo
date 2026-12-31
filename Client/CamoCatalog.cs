@@ -279,7 +279,7 @@ namespace MasteryCamo.Client
             DisposeTextures();
         }
 
-        private const int CurrentPresetSchemaVersion = 111;
+        private const int CurrentPresetSchemaVersion = 112;
 
         private void EnsureDefaultPresets()
         {
@@ -913,7 +913,7 @@ namespace MasteryCamo.Client
                     PresetSchemaVersion = CurrentPresetSchemaVersion,
                     Id = "printed_3d",
                     Name = "Printed",
-                    Category = CamoCategory.Special,
+                    Category = CamoCategory.Event,
                     Description = "Tactile 3D-printed interlocking filament panels in satin light grey and matte-gloss charcoal polymer paired with smooth semi-matte white metal hardware.",
                     PreviewColorHex = "#C8CCD0",
                     PreviewAccentHex = "#24262B",

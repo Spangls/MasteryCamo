@@ -36,6 +36,7 @@ namespace MasteryCamo.Client
             if (!string.IsNullOrEmpty(tier) && _progressionStore != null && _progressionStore.IsSequentialMode)
             {
                 Profile profile = ResolveProfile(activeProfile);
+                _progressionStore.TryMigrateLegacyCountersIfNeeded(profile);
                 if (_progressionStore.Config.KeepLegacyAchievementUnlocks &&
                     profile != null &&
                     !string.IsNullOrWhiteSpace(preset.UnlockRequirement?.AchievementId) &&
@@ -313,7 +314,7 @@ namespace MasteryCamo.Client
             };
         }
 
-        private static Profile ResolveProfile(Profile preferred)
+        internal static Profile ResolveProfile(Profile preferred)
         {
             if (preferred != null)
                 return preferred;
@@ -364,7 +365,7 @@ namespace MasteryCamo.Client
             return false;
         }
 
-        private static int GetCounterInt(Profile profile, CounterTag tag)
+        internal static int GetCounterInt(Profile profile, CounterTag tag)
         {
             try
             {

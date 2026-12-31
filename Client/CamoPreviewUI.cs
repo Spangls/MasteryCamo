@@ -34,6 +34,7 @@ namespace MasteryCamo.Client
         private readonly StickerCatalog _stickerCatalog;
         private readonly CamoStore _store;
         private readonly TemplateLayerStore _templateLayers;
+        private readonly FavoriteCamoStore _favorites;
         private readonly PreviewSession _session;
         private readonly CamoMaterialManager _materials;
         private readonly CamoShaderProvider _shaderProvider;
@@ -65,6 +66,7 @@ namespace MasteryCamo.Client
         private Texture2D _bgTex;
         private Texture2D _cardTex;
         private Texture2D _selectedTex;
+        private Texture2D _favoriteBorderTex;
         private Texture2D _tooltipTex;
         private GUIStyle _panelStyle;
         private GUIStyle _headerStyle;
@@ -81,6 +83,7 @@ namespace MasteryCamo.Client
             StickerCatalog stickerCatalog,
             CamoStore store,
             TemplateLayerStore templateLayers,
+            FavoriteCamoStore favorites,
             PreviewSession session,
             CamoMaterialManager materials,
             CamoShaderProvider shaderProvider,
@@ -94,6 +97,7 @@ namespace MasteryCamo.Client
             _stickerCatalog = stickerCatalog;
             _store = store;
             _templateLayers = templateLayers;
+            _favorites = favorites;
             _session = session;
             _materials = materials;
             _shaderProvider = shaderProvider;
@@ -244,6 +248,7 @@ namespace MasteryCamo.Client
             DestroyTex(ref _bgTex);
             DestroyTex(ref _cardTex);
             DestroyTex(ref _selectedTex);
+            DestroyTex(ref _favoriteBorderTex);
             DestroyTex(ref _tooltipTex);
             _stylesReady = false;
         }
@@ -678,6 +683,9 @@ namespace MasteryCamo.Client
                     (!string.IsNullOrEmpty(p.SourcePack) && p.SourcePack.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
             }
 
+            if (_favorites != null && _favorites.Count > 0)
+                query = query.OrderByDescending(p => _favorites.IsFavorite(p.Id));
+
             return query.ToList();
         }
 
@@ -721,16 +729,30 @@ namespace MasteryCamo.Client
 
                     CamoPreset preset = presets[i];
                     bool isSelected = string.Equals(preset.Id, activePresetId, StringComparison.OrdinalIgnoreCase);
+                    bool isFavorite = _favorites != null && _favorites.IsFavorite(preset.Id);
                     Texture2D thumb = _catalog.GetThumbnail(preset.Id);
                     UnlockResult unlock = _progression != null
                         ? _progression.Evaluate(preset, _session.CurrentWeapon, _session.ActiveProfile)
                         : new UnlockResult { IsUnlocked = true, TooltipDetail = string.Empty };
 
+                    Event ev = Event.current;
+                    if (mouseInViewport && ev.type == EventType.MouseDown && ev.button == 1 && tileRect.Contains(ev.mousePosition))
+                    {
+                        if (_favorites != null)
+                        {
+                            bool nowFavorite = _favorites.Toggle(preset.Id);
+                            _debugStatus = nowFavorite
+                                ? UiLocale.F("Added to favorites: {0}", "Добавлено в избранное: {0}", preset.Name)
+                                : UiLocale.F("Removed from favorites: {0}", "Убрано из избранного: {0}", preset.Name);
+                        }
+                        ev.Use();
+                    }
+
                     Color prevColor = GUI.color;
                     if (!unlock.IsUnlocked)
                         GUI.color = new Color(0.55f, 0.55f, 0.58f, 0.85f);
 
-                    if (GUI.Button(tileRect, GUIContent.none, isSelected ? _tileSelectedStyle : _tileButtonStyle))
+                    if (GUI.Button(tileRect, GUIContent.none, isSelected ? _tileSelectedStyle : _tileButtonStyle) && ev.button == 0)
                     {
                         if (unlock.IsUnlocked)
                         {
@@ -752,14 +774,23 @@ namespace MasteryCamo.Client
 
                     GUI.color = prevColor;
 
+                    if (isFavorite && !isSelected && _favoriteBorderTex != null)
+                    {
+                        GUI.DrawTexture(new Rect(tileRect.x + 2f, tileRect.y + 2f, tileRect.width - 4f, 2f), _favoriteBorderTex);
+                        GUI.DrawTexture(new Rect(tileRect.x + 2f, tileRect.yMax - 4f, tileRect.width - 4f, 2f), _favoriteBorderTex);
+                        GUI.DrawTexture(new Rect(tileRect.x + 2f, tileRect.y + 4f, 2f, tileRect.height - 8f), _favoriteBorderTex);
+                        GUI.DrawTexture(new Rect(tileRect.xMax - 4f, tileRect.y + 4f, 2f, tileRect.height - 8f), _favoriteBorderTex);
+                    }
+
                     if (!unlock.IsUnlocked)
                     {
                         var badgeRect = new Rect(tileRect.x + 4f, tileRect.y + tileRect.height - 22f, tileRect.width - 8f, 18f);
                         GUI.Box(badgeRect, UiLocale.T("LOCKED", "ЗАКРЫТО"), _lockBadgeStyle);
                     }
 
-                    if (mouseInViewport && tileRect.Contains(Event.current.mousePosition))
+                    if (mouseInViewport && tileRect.Contains(ev.mousePosition))
                     {
+                        string favTag = isFavorite ? UiLocale.T(" [Favorite]", " [Избранное]") : string.Empty;
                         string packSuffix = string.IsNullOrEmpty(preset.SourcePack) ? string.Empty : $" / {preset.SourcePack}";
                         string desc = string.IsNullOrWhiteSpace(preset.Description) ? string.Empty : $"\n{preset.Description}";
                         string lockLine = !string.IsNullOrEmpty(unlock.TooltipDetail)
@@ -767,7 +798,10 @@ namespace MasteryCamo.Client
                                 ? $"\n{UiLocale.T("[Unlocked]", "[Открыто]")} {unlock.TooltipDetail}"
                                 : $"\n{UiLocale.T("[LOCKED]", "[ЗАКРЫТО]")} {unlock.TooltipDetail}")
                             : string.Empty;
-                        hoveredTooltip = $"{preset.Name} [{preset.Category}{packSuffix}]{desc}{lockLine}";
+                        string favHint = isFavorite
+                            ? UiLocale.T("\nRMB: remove from favorites", "\nПКМ: убрать из избранного")
+                            : UiLocale.T("\nRMB: add to favorites", "\nПКМ: в избранное");
+                        hoveredTooltip = $"{preset.Name}{favTag} [{preset.Category}{packSuffix}]{desc}{lockLine}{favHint}";
                     }
                 }
             }
@@ -1437,6 +1471,7 @@ namespace MasteryCamo.Client
                 Plugin.Instance?.BotCamos?.Load();
                 _stickerCatalog?.Reload();
                 _templateLayers?.Load();
+                _favorites?.Load();
                 Plugin.Instance?.ProgressionStore?.ReloadConfigAndSync();
                 _modulesPanel.InvalidateCache();
                 _materials.ClearTextureCache();
@@ -1521,6 +1556,7 @@ namespace MasteryCamo.Client
             _bgTex = MakeSolidTex(new Color(0.08f, 0.09f, 0.11f, 0.92f));
             _cardTex = MakeSolidTex(new Color(0.14f, 0.16f, 0.19f, 0.95f));
             _selectedTex = MakeSolidTex(new Color(0.85f, 0.55f, 0.15f, 0.95f));
+            _favoriteBorderTex = MakeSolidTex(new Color(0.98f, 0.84f, 0.22f, 0.95f));
             _tooltipTex = MakeSolidTex(new Color(0.05f, 0.05f, 0.07f, 0.96f));
 
             _panelStyle = new GUIStyle(GUI.skin.box)

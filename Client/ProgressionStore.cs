@@ -6,6 +6,7 @@ using BepInEx.Logging;
 using System.Text.Json.Serialization;
 using EFT;
 using EFT.Communications;
+using EFT.Counters;
 using EFT.InventoryLogic;
 using SPTushonka.Common.Http;
 using UnityEngine;
@@ -89,6 +90,8 @@ namespace MasteryCamo.Client
         {
             public ClientMasteryProgressionData Progression { get; set; }
         }
+
+        public const int CurrentSchemaVersion = 2;
 
         private const string RouteGet = "/masterycamo/progression";
         private const string RouteSave = "/masterycamo/progression/save";
@@ -262,7 +265,8 @@ namespace MasteryCamo.Client
                     _lastSyncUtcTicks = DateTime.UtcNow.Ticks;
                 }
 
-                if (localAhead)
+                bool migrated = TryMigrateLegacyCountersIfNeeded(ProgressionEvaluator.ResolveProfile(null));
+                if (localAhead && !migrated)
                 {
                     _dirty = true;
                     FlushToServer();
@@ -326,12 +330,14 @@ namespace MasteryCamo.Client
             if (!IsTrackedClass(weapClass))
                 return;
 
+            TryMigrateLegacyCountersIfNeeded(ProgressionEvaluator.ResolveProfile(null));
+
             bool isHeadshot = bodyPart == EBodyPart.Head;
             ProfileSettings settings = victim?.Profile?.Info?.Settings;
-            bool isBoss = settings != null && settings.IsBoss();
-            bool isFollower = !isBoss && settings != null && settings.IsBossOrFollower();
+            WildSpawnType? role = settings != null ? (WildSpawnType?)settings.Role : null;
             EPlayerSide side = victim?.Profile?.Info != null ? victim.Profile.Info.Side : EPlayerSide.Savage;
-            bool isPmc = !isBoss && !isFollower && (settings != null ? settings.Role.IsPmcBot() : (side == EPlayerSide.Usec || side == EPlayerSide.Bear));
+            bool isBoss = role.HasValue && BotCamoDistributor.IsBossRole(role.Value);
+            bool isPmc = !isBoss && BotCamoDistributor.IsPmcVictim(role, side);
 
             var notifications = new List<string>();
             bool unlockedAny = false;
@@ -604,10 +610,104 @@ namespace MasteryCamo.Client
             }
         }
 
+        public bool TryMigrateLegacyCountersIfNeeded(Profile profile)
+        {
+            if (_data.SchemaVersion >= CurrentSchemaVersion)
+                return false;
+
+            if (!HasSyncedFromServer)
+            {
+                SyncFromServer(force: false);
+                if (!HasSyncedFromServer || _data.SchemaVersion >= CurrentSchemaVersion)
+                    return false;
+            }
+
+            profile = ProgressionEvaluator.ResolveProfile(profile);
+            if (profile?.EftStats?.OverallCounters == null)
+                return false;
+
+            int profilePmc = Math.Max(0, ProgressionEvaluator.GetCounterInt(profile, CounterTag.KilledPmc));
+            int profileBoss = Math.Max(0, ProgressionEvaluator.GetCounterInt(profile, CounterTag.KilledBoss));
+            int totalMoved = 0;
+            double pmcShare = 0.0;
+
+            lock (_sync)
+            {
+                if (_data.SchemaVersion >= CurrentSchemaVersion)
+                    return false;
+
+                if (_data.Classes == null)
+                    _data.Classes = new Dictionary<string, ClientClassMasteryProgress>(StringComparer.OrdinalIgnoreCase);
+
+                pmcShare = (profilePmc + profileBoss) > 0
+                    ? (double)profilePmc / (profilePmc + profileBoss)
+                    : 0.0;
+
+                foreach (KeyValuePair<string, ClientClassMasteryProgress> kvp in _data.Classes)
+                {
+                    ClientClassMasteryProgress cls = kvp.Value;
+                    if (cls == null)
+                        continue;
+
+                    int m = MigratePair(cls.GoldPmcKills, cls.GoldBossKills, pmcShare, out int gp, out int gb);
+                    if (m > 0) { cls.GoldPmcKills = gp; cls.GoldBossKills = gb; totalMoved += m; }
+
+                    m = MigratePair(cls.PlatinumPmcKills, cls.PlatinumBossKills, pmcShare, out int pp, out int pb);
+                    if (m > 0) { cls.PlatinumPmcKills = pp; cls.PlatinumBossKills = pb; totalMoved += m; }
+                }
+
+                int dm = MigratePair(_data.DamascusPmcKills, _data.DamascusBossKills, pmcShare, out int dp, out int db);
+                if (dm > 0) { _data.DamascusPmcKills = dp; _data.DamascusBossKills = db; totalMoved += dm; }
+
+                int dmm = MigratePair(_data.DarkMatterPmcKills, _data.DarkMatterBossKills, pmcShare, out int dmp, out int dmb);
+                if (dmm > 0) { _data.DarkMatterPmcKills = dmp; _data.DarkMatterBossKills = dmb; totalMoved += dmm; }
+
+                _data.SchemaVersion = CurrentSchemaVersion;
+                _data.UpdatedUtcTicks = DateTime.UtcNow.Ticks;
+                ReevaluateUnlocks();
+                _dirty = true;
+                if (!string.IsNullOrEmpty(_activeProfileId))
+                    SaveCacheLocked(_activeProfileId);
+            }
+
+            if (totalMoved > 0)
+            {
+                _logger?.LogInfo($"Migrated v1 Mastery progression counters (profile PMC={profilePmc}, Boss={profileBoss}, share={pmcShare:P0}): moved {totalMoved} kills from BossKills to PmcKills.");
+            }
+
+            FlushToServer();
+            return true;
+        }
+
+        private static int MigratePair(int pmc, int boss, double pmcShare, out int newPmc, out int newBoss)
+        {
+            newPmc = pmc;
+            newBoss = boss;
+            if (pmc > 0 || boss <= 0 || pmcShare <= 0.0)
+                return 0;
+
+            int moved = Math.Clamp((int)Math.Round(boss * pmcShare), 0, boss);
+            newPmc = pmc + moved;
+            newBoss = boss - moved;
+            return moved;
+        }
+
         private bool MergeFrom(ClientMasteryProgressionData incoming)
         {
             if (incoming == null)
                 return false;
+
+            if (_data.SchemaVersion >= CurrentSchemaVersion && incoming.SchemaVersion < CurrentSchemaVersion)
+                return true;
+
+            if (incoming.SchemaVersion >= CurrentSchemaVersion && _data.SchemaVersion < CurrentSchemaVersion)
+            {
+                incoming.Classes = incoming.Classes != null
+                    ? new Dictionary<string, ClientClassMasteryProgress>(incoming.Classes, StringComparer.OrdinalIgnoreCase)
+                    : new Dictionary<string, ClientClassMasteryProgress>(StringComparer.OrdinalIgnoreCase);
+                _data = incoming;
+                return false;
+            }
 
             bool localAhead = false;
             if (incoming.Classes != null)
@@ -651,6 +751,7 @@ namespace MasteryCamo.Client
             if (incoming.DarkMatterBossKills > _data.DarkMatterBossKills) _data.DarkMatterBossKills = incoming.DarkMatterBossKills; else if (_data.DarkMatterBossKills > incoming.DarkMatterBossKills) localAhead = true;
             if (incoming.DarkMatterUnlocked && !_data.DarkMatterUnlocked) _data.DarkMatterUnlocked = true; else if (_data.DarkMatterUnlocked && !incoming.DarkMatterUnlocked) localAhead = true;
 
+            _data.SchemaVersion = Math.Max(_data.SchemaVersion, Math.Max(incoming.SchemaVersion, 1));
             _data.UpdatedUtcTicks = Math.Max(_data.UpdatedUtcTicks, incoming.UpdatedUtcTicks);
             return localAhead;
         }
