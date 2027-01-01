@@ -194,6 +194,35 @@ Assert-Method $chatScreen 'Show'
 $transferScreen = Assert-Type 'EFT.UI.TransferItemsScreen'
 Assert-Method $transferScreen 'Show' 1
 
+# TasksScreen Challenges tab hooks
+$tasksScreen = Assert-Type 'EFT.UI.TasksScreen'
+Assert-Method $tasksScreen 'Show' 6
+Assert-Method $tasksScreen 'ShowCurrentTab' 0
+Assert-Method $tasksScreen 'ShowMainQuests' 1
+Assert-Method $tasksScreen 'ShowSideQuests' 1
+Assert-Method $tasksScreen 'ShowDailyQuests' 1
+Assert-Field $tasksScreen '_dailyQuestsToggleSpawner'
+Assert-Field $tasksScreen '_defaultQuestsToggleSpawner'
+Assert-Field $tasksScreen '_tasksPanel'
+Assert-Field $tasksScreen '_mainQuestView'
+Assert-Field $tasksScreen '_noActiveTasksObject'
+Assert-Field $tasksScreen '_questSearchInputField'
+
+$toggleSpawner = Assert-Type 'EFT.UI.UIAnimatedToggleSpawner'
+Assert-Method $toggleSpawner 'SetHeaderText' 2
+Assert-Method $toggleSpawner 'ToggleSilently' 1
+Assert-Field $toggleSpawner '_toggleGroup'
+Assert-Field $toggleSpawner 'SpawnableToggle'
+Assert-Field $toggleSpawner 'IsToggled'
+
+$spawnableToggle = Assert-Type 'EFT.UI.UISpawnableToggle'
+Assert-Field $spawnableToggle '_headerLabel'
+Assert-Field $spawnableToggle '_sizeLabel'
+Assert-Field $spawnableToggle '_iconSprite'
+Assert-Field $spawnableToggle 'Toggle'
+
+Assert-Type 'EFT.UI.LocalizedText' | Out-Null
+
 $serverCorePath = Join-Path $GameRoot 'SPT_Runtime\SPTarkov.Server.Core.dll'
 if (-not (Test-Path -LiteralPath $serverCorePath)) { throw "SPTarkov.Server.Core.dll not found at $serverCorePath" }
 $serverCore = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($serverCorePath)
@@ -226,6 +255,6 @@ $hasBepInPlugin = $pluginType.CustomAttributes | Where-Object { $_.AttributeType
 if (-not $hasBepInPlugin) { throw 'MasteryCamo.Client.Plugin is missing [BepInPlugin] attribute' }
 
 $patchCount = ($plugin.MainModule.Types | Where-Object { $_.BaseType -and $_.BaseType.Name -eq 'ModulePatch' }).Count
-if ($patchCount -lt 27) { throw "Expected at least 27 ModulePatch classes, found $patchCount" }
+if ($patchCount -lt 32) { throw "Expected at least 32 ModulePatch classes, found $patchCount" }
 
 Write-Output "CheckClientHooks OK: verified all SPT 5.0 / EFT 1.3.5.1 targets and $patchCount ModulePatch classes in MasteryCamo.Client.dll."

@@ -510,6 +510,26 @@ namespace MasteryCamo.Client
             }
         }
 
+        public int CountUnlockedGoldClasses()
+        {
+            lock (_sync)
+            {
+                int count = 0;
+                foreach (KeyValuePair<string, ClientClassMasteryProgress> kvp in _data.Classes)
+                {
+                    if (kvp.Value == null || !kvp.Value.GoldUnlocked)
+                        continue;
+
+                    if (CoreClassSet.Contains(kvp.Key) ||
+                        (Config.IncludeGrenadeLaunchersAsBonus && string.Equals(kvp.Key, "grenadeLauncher", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
+
         public int CountUnlockedPlatinumClasses()
         {
             lock (_sync)

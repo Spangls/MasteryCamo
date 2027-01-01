@@ -245,6 +245,7 @@ namespace MasteryCamo.Client
         internal void OnUpdate()
         {
             Materials?.TickRaidLighting(Time.deltaTime);
+            TasksChallengesManager.TickPendingThumbnails();
             if (Session != null && Session.IsOpen)
                 Session.RenderHoverHighlight();
 
@@ -344,6 +345,7 @@ namespace MasteryCamo.Client
         internal void OnBehaviourDestroy()
         {
             Session?.Close();
+            TasksChallengesManager.Dispose();
             _previewUi?.Dispose();
             Materials?.Dispose();
             ShaderProvider?.Dispose();

@@ -26,6 +26,8 @@ namespace MasteryCamo.Client
             _progressionStore = progressionStore;
         }
 
+        internal bool AreLocksEnabled => _locksEnabled == null || _locksEnabled();
+
         public UnlockResult Evaluate(CamoPreset preset, Weapon weapon, Profile activeProfile)
         {
             bool enabled = _locksEnabled == null || _locksEnabled();
@@ -55,7 +57,7 @@ namespace MasteryCamo.Client
             return Evaluate(preset.UnlockRequirement, activeProfile);
         }
 
-        private static string ResolveTier(CamoPreset preset)
+        internal static string ResolveTier(CamoPreset preset)
         {
             string explicitTier = preset?.UnlockRequirement?.ProgressionTier;
             if (!string.IsNullOrWhiteSpace(explicitTier))
@@ -329,26 +331,53 @@ namespace MasteryCamo.Client
             }
         }
 
-        private static bool IsQuestCompleted(Profile profile, string questId)
+        internal static bool IsQuestCompleted(Profile profile, string questId)
         {
-            if (profile.QuestsData == null)
-                return false;
+            return GetQuestStatus(profile, questId) == EQuestStatus.Success;
+        }
+
+        internal static EQuestStatus? GetQuestStatus(Profile profile, string questId)
+        {
+            if (profile?.QuestsData == null || string.IsNullOrWhiteSpace(questId))
+                return null;
 
             for (int i = 0; i < profile.QuestsData.Count; i++)
             {
                 QuestStatusData q = profile.QuestsData[i];
-                if (q != null &&
-                    string.Equals(q.Id, questId, StringComparison.OrdinalIgnoreCase) &&
-                    q.Status == EQuestStatus.Success)
+                if (q != null && string.Equals(q.Id, questId, StringComparison.OrdinalIgnoreCase))
+                    return q.Status;
+            }
+
+            return null;
+        }
+
+        internal static string TryGetQuestName(Profile profile, string questId)
+        {
+            if (profile?.QuestsData == null || string.IsNullOrWhiteSpace(questId))
+                return string.Empty;
+
+            for (int i = 0; i < profile.QuestsData.Count; i++)
+            {
+                QuestStatusData q = profile.QuestsData[i];
+                if (q != null && string.Equals(q.Id, questId, StringComparison.OrdinalIgnoreCase))
                 {
-                    return true;
+                    try
+                    {
+                        string localized = q.Template?.Name?.Localized(null);
+                        if (!string.IsNullOrWhiteSpace(localized))
+                            return localized;
+                    }
+                    catch
+                    {
+                        // Ignore localization lookup failures.
+                    }
                 }
             }
 
-            return false;
+            return string.Empty;
         }
 
-        private static bool HasAchievement(Profile profile, string achievementId)
+        internal static bool HasAchievement(Profile profile, string achievementId)
         {
             if (profile.AchievementsData == null)
                 return false;

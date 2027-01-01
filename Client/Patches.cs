@@ -68,6 +68,11 @@ namespace MasteryCamo.Client
             TryEnable(new PlayerOnBeenKilledByAggressorPatch(), ref ok, ref total);
             TryEnable(new ChatScreenShowPatch(), ref ok, ref total);
             TryEnable(new TransferItemsScreenShowPatch(), ref ok, ref total);
+            TryEnable(new TasksScreenShowPatch(), ref ok, ref total);
+            TryEnable(new TasksScreenShowCurrentTabPatch(), ref ok, ref total);
+            TryEnable(new TasksScreenShowMainQuestsPatch(), ref ok, ref total);
+            TryEnable(new TasksScreenShowSideQuestsPatch(), ref ok, ref total);
+            TryEnable(new TasksScreenShowDailyQuestsPatch(), ref ok, ref total);
             Plugin.Instance?.LogInfo($"Enabled {ok}/{total} client patch(es).");
         }
     }
@@ -710,6 +715,87 @@ namespace MasteryCamo.Client
         private static void Prefix()
         {
             Plugin.Instance?.Store?.SyncFromServer(force: true);
+        }
+    }
+
+    internal sealed class TasksScreenShowPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(
+                typeof(TasksScreen),
+                nameof(TasksScreen.Show),
+                new[]
+                {
+                    typeof(InventoryController),
+                    typeof(EFT.Quests.QuestController),
+                    typeof(IEftSession),
+                    typeof(EFT.Notes.NotesManager),
+                    typeof(InventoryScreen.InventoryScreenController),
+                    typeof(ItemContext)
+                });
+        }
+
+        [PatchPostfix]
+        private static void Postfix(TasksScreen __instance, IEftSession session)
+        {
+            TasksChallengesManager.OnTasksScreenShow(__instance, session);
+        }
+    }
+
+    internal sealed class TasksScreenShowCurrentTabPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(TasksScreen), nameof(TasksScreen.ShowCurrentTab), Type.EmptyTypes);
+        }
+
+        [PatchPrefix]
+        private static bool Prefix(TasksScreen __instance)
+        {
+            return TasksChallengesManager.OnShowCurrentTabPrefix(__instance);
+        }
+    }
+
+    internal sealed class TasksScreenShowMainQuestsPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(TasksScreen), nameof(TasksScreen.ShowMainQuests), new[] { typeof(bool) });
+        }
+
+        [PatchPrefix]
+        private static void Prefix(TasksScreen __instance, ref bool forced)
+        {
+            TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: false);
+        }
+    }
+
+    internal sealed class TasksScreenShowSideQuestsPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(TasksScreen), nameof(TasksScreen.ShowSideQuests), new[] { typeof(bool) });
+        }
+
+        [PatchPrefix]
+        private static void Prefix(TasksScreen __instance, ref bool forced)
+        {
+            TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: true);
+        }
+    }
+
+    internal sealed class TasksScreenShowDailyQuestsPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(TasksScreen), nameof(TasksScreen.ShowDailyQuests), new[] { typeof(bool) });
+        }
+
+        [PatchPrefix]
+        private static void Prefix(TasksScreen __instance, ref bool forced)
+        {
+            TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: true);
         }
     }
 }
