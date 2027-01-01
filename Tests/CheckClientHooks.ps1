@@ -201,12 +201,14 @@ Assert-Method $tasksScreen 'ShowCurrentTab' 0
 Assert-Method $tasksScreen 'ShowMainQuests' 1
 Assert-Method $tasksScreen 'ShowSideQuests' 1
 Assert-Method $tasksScreen 'ShowDailyQuests' 1
+Assert-Field $tasksScreen '_mainQuestToggleSpawner'
 Assert-Field $tasksScreen '_dailyQuestsToggleSpawner'
 Assert-Field $tasksScreen '_defaultQuestsToggleSpawner'
 Assert-Field $tasksScreen '_tasksPanel'
 Assert-Field $tasksScreen '_mainQuestView'
 Assert-Field $tasksScreen '_noActiveTasksObject'
 Assert-Field $tasksScreen '_questSearchInputField'
+Assert-Field $tasksScreen '_session'
 
 $toggleSpawner = Assert-Type 'EFT.UI.UIAnimatedToggleSpawner'
 Assert-Method $toggleSpawner 'SetHeaderText' 2

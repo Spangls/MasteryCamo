@@ -104,9 +104,14 @@ namespace MasteryCamo.Client
                 view.UpdateContext(profile);
                 view.UpdateTabLocale();
                 if (view.IsTabSelected)
-                    view.ActivateAndRefresh();
+                {
+                    if (!view.WasRefreshedThisFrame)
+                        view.ActivateAndRefresh();
+                }
                 else
+                {
                     view.Deactivate(restoreSearchBar: false, clearPendingVanillaReset: true);
+                }
             }
             catch (Exception ex)
             {
@@ -114,28 +119,21 @@ namespace MasteryCamo.Client
             }
         }
 
-        public static bool OnShowCurrentTabPrefix(TasksScreen screen)
+        public static void OnShowCurrentTabPrefix(TasksScreen screen)
         {
             if (screen == null || !Views.TryGetValue(screen.Pointer, out TasksChallengesView view))
-                return true;
+                return;
 
             if (!view.IsAlive)
             {
                 Views.Remove(screen.Pointer);
-                return true;
+                return;
             }
 
-            if (view.IsTabSelected)
-            {
-                view.ActivateAndRefresh();
-                return false;
-            }
-
-            view.Deactivate(restoreSearchBar: false, clearPendingVanillaReset: true);
-            return true;
+            view.BeginShowCurrentTabGuard();
         }
 
-        public static void OnVanillaSubTabPrefix(TasksScreen screen, ref bool forced, bool restoreSearchBar)
+        public static void OnShowCurrentTabPostfix(TasksScreen screen)
         {
             if (screen == null || !Views.TryGetValue(screen.Pointer, out TasksChallengesView view))
                 return;
@@ -145,6 +143,24 @@ namespace MasteryCamo.Client
                 Views.Remove(screen.Pointer);
                 return;
             }
+
+            Profile profile = screen._session?.Profile ?? ProgressionEvaluator.ResolveProfile(null);
+            view.EndShowCurrentTabGuard(profile);
+        }
+
+        public static bool OnVanillaSubTabPrefix(TasksScreen screen, ref bool forced, bool restoreSearchBar)
+        {
+            if (screen == null || !Views.TryGetValue(screen.Pointer, out TasksChallengesView view))
+                return true;
+
+            if (!view.IsAlive)
+            {
+                Views.Remove(screen.Pointer);
+                return true;
+            }
+
+            if (view.SuppressVanillaDuringShowCurrentTab)
+                return false;
 
             if (view.ConsumeVanillaResetFlag())
             {
@@ -152,6 +168,7 @@ namespace MasteryCamo.Client
                 view.SetToggleOffSilent();
                 view.Deactivate(restoreSearchBar: restoreSearchBar, clearPendingVanillaReset: true);
             }
+            return true;
         }
 
         public static void TickPendingThumbnails()
@@ -345,8 +362,10 @@ namespace MasteryCamo.Client
         private GameObject _tabGo;
         private AnimatedToggle _tabToggle;
         private UISpawnableToggle _tabSpawnable;
+        private Sprite _templateIconSprite;
 
         private GameObject _root;
+        private ScrollRect _scrollRect;
         private RectTransform _content;
         private TextMeshProUGUI _summaryText;
         private TMP_FontAsset _font;
@@ -363,10 +382,15 @@ namespace MasteryCamo.Client
         private bool _isShowing;
         private bool _needsVanillaReset;
         private bool _hidSearchBar;
+        private bool _suppressDuringShowCurrentTab;
+        private bool _restoreAfterShowCurrentTab;
+        private int _lastRefreshFrame = -1;
 
         public bool IsAlive => _screen != null && _screen.gameObject != null;
         public bool IsShowing => _isShowing && _root != null && _root.activeSelf;
         public bool IsTabSelected => _tabToggle != null && _tabToggle.isOn;
+        public bool SuppressVanillaDuringShowCurrentTab => _suppressDuringShowCurrentTab;
+        public bool WasRefreshedThisFrame => _lastRefreshFrame == Time.frameCount;
 
         public TasksChallengesView(TasksScreen screen)
         {
@@ -400,6 +424,33 @@ namespace MasteryCamo.Client
                 _tabSpawnable._headerLabel.text = label;
             if (_tabSpawnable._sizeLabel != null)
                 _tabSpawnable._sizeLabel.text = label;
+            ApplyTabIcon();
+        }
+
+        private void ApplyTabIcon()
+        {
+            Sprite icon = TasksChallengesManager.TabIconSprite;
+            if (_tabSpawnable?._iconSprite != null)
+                _tabSpawnable._iconSprite.sprite = icon;
+
+            if (_tabGo == null)
+                return;
+
+            var images = _tabGo.GetComponentsInChildren<Image>(true);
+            if (images == null)
+                return;
+
+            for (int i = 0; i < images.Length; i++)
+            {
+                Image img = images[i];
+                if (img == null || img.sprite == null)
+                    continue;
+
+                bool matchesTemplate = _templateIconSprite != null && Il2CppCast.IsSameNativeObject(img.sprite, _templateIconSprite);
+                bool matchesName = img.name.IndexOf("icon", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (matchesTemplate || matchesName)
+                    img.sprite = icon;
+            }
         }
 
         public bool ConsumeVanillaResetFlag()
@@ -419,6 +470,37 @@ namespace MasteryCamo.Client
                 _tabToggle.ToggleSilent(false);
         }
 
+        public void BeginShowCurrentTabGuard()
+        {
+            if (IsTabSelected)
+            {
+                _suppressDuringShowCurrentTab = true;
+                _restoreAfterShowCurrentTab = true;
+            }
+            else
+            {
+                Deactivate(restoreSearchBar: false, clearPendingVanillaReset: true);
+            }
+        }
+
+        public void EndShowCurrentTabGuard(Profile profile)
+        {
+            _suppressDuringShowCurrentTab = false;
+            if (!_restoreAfterShowCurrentTab)
+                return;
+
+            _restoreAfterShowCurrentTab = false;
+            _screen._mainQuestToggleSpawner?.ToggleSilently(false);
+            _screen._defaultQuestsToggleSpawner?.ToggleSilently(false);
+            _screen._dailyQuestsToggleSpawner?.ToggleSilently(false);
+            _tabSpawner?.ToggleSilently(true);
+
+            if (profile != null)
+                UpdateContext(profile);
+            UpdateTabLocale();
+            ActivateAndRefresh();
+        }
+
         public void ActivateAndRefresh()
         {
             if (_root == null || _screen == null)
@@ -426,6 +508,7 @@ namespace MasteryCamo.Client
 
             _isShowing = true;
             _needsVanillaReset = true;
+            _lastRefreshFrame = Time.frameCount;
 
             Plugin plugin = Plugin.Instance;
             Profile profile = _profile ?? ProgressionEvaluator.ResolveProfile(null);
@@ -528,6 +611,7 @@ namespace MasteryCamo.Client
             if (template == null || template.transform == null || template.transform.parent == null)
                 return false;
 
+            _templateIconSprite = template.SpawnableToggle?._iconSprite?.sprite;
             Transform tabParent = template.transform.parent;
             ToggleGroup group = template._toggleGroup
                                 ?? template.SpawnableToggle?.Toggle?.group
@@ -583,6 +667,7 @@ namespace MasteryCamo.Client
             _tabSpawner.ToggleSilently(false);
             _tabToggle.onValueChanged.AddListener((UnityAction<bool>)OnToggleChanged);
             UpdateTabLocale();
+            ApplyTabIcon();
 
             RectTransform parentRect = tabParent.TryCast<RectTransform>();
             if (parentRect != null)
@@ -593,6 +678,9 @@ namespace MasteryCamo.Client
 
         private void OnToggleChanged(bool isOn)
         {
+            if (_suppressDuringShowCurrentTab)
+                return;
+
             if (isOn)
             {
                 ActivateAndRefresh();
@@ -719,8 +807,10 @@ namespace MasteryCamo.Client
         {
             GameObject go = CreateUiObject($"Filter_{filter}", parent);
             LayoutElement le = go.AddComponent<LayoutElement>();
+            float w = filter == ChallengeFilter.All ? 64f : (filter == ChallengeFilter.InProgress ? 114f : 108f);
             le.preferredHeight = 26f;
-            le.minWidth = filter == ChallengeFilter.InProgress ? 104f : 78f;
+            le.minWidth = w;
+            le.preferredWidth = w;
 
             bgImg = go.AddComponent<Image>();
             bgImg.sprite = TasksChallengesManager.WhiteSprite;
@@ -736,7 +826,7 @@ namespace MasteryCamo.Client
             frameImg.raycastTarget = false;
 
             labelText = CreateText("Label", go.transform, string.Empty, 12.5f, ColFilterOffText, FontStyles.Bold, TextAlignmentOptions.Center, wrap: false);
-            StretchFull(labelText.GetComponent<RectTransform>(), 8f, 8f, 0f, 0f);
+            StretchFull(labelText.GetComponent<RectTransform>(), 6f, 6f, 0f, 0f);
 
             Button btn = go.AddComponent<Button>();
             btn.targetGraphic = bgImg;
@@ -776,18 +866,13 @@ namespace MasteryCamo.Client
             rowLe.flexibleHeight = 1f;
             rowLe.flexibleWidth = 1f;
 
-            HorizontalLayoutGroup rowHlg = scrollRow.AddComponent<HorizontalLayoutGroup>();
-            rowHlg.spacing = 6f;
-            rowHlg.childControlWidth = true;
-            rowHlg.childControlHeight = true;
-            rowHlg.childForceExpandWidth = false;
-            rowHlg.childForceExpandHeight = true;
-
             GameObject viewportGo = CreateUiObject("Viewport", scrollRow.transform);
             RectTransform viewportRt = viewportGo.GetComponent<RectTransform>();
-            LayoutElement vpLe = viewportGo.AddComponent<LayoutElement>();
-            vpLe.flexibleWidth = 1f;
-            vpLe.flexibleHeight = 1f;
+            viewportRt.anchorMin = Vector2.zero;
+            viewportRt.anchorMax = Vector2.one;
+            viewportRt.pivot = new Vector2(0f, 1f);
+            viewportRt.offsetMin = Vector2.zero;
+            viewportRt.offsetMax = new Vector2(-12f, 0f);
 
             Image vpHit = viewportGo.AddComponent<Image>();
             vpHit.sprite = TasksChallengesManager.WhiteSprite;
@@ -815,11 +900,15 @@ namespace MasteryCamo.Client
             csf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            // Slim vertical scrollbar
+            // Slim vertical scrollbar docked to the right edge of ScrollArea
             GameObject sbGo = CreateUiObject("Scrollbar", scrollRow.transform);
-            LayoutElement sbLe = sbGo.AddComponent<LayoutElement>();
-            sbLe.preferredWidth = 6f;
-            sbLe.minWidth = 6f;
+            RectTransform sbRt = sbGo.GetComponent<RectTransform>();
+            sbRt.anchorMin = new Vector2(1f, 0f);
+            sbRt.anchorMax = new Vector2(1f, 1f);
+            sbRt.pivot = new Vector2(1f, 0.5f);
+            sbRt.offsetMin = new Vector2(-6f, 0f);
+            sbRt.offsetMax = Vector2.zero;
+
             Image sbTrack = sbGo.AddComponent<Image>();
             sbTrack.sprite = TasksChallengesManager.WhiteSprite;
             sbTrack.color = ColScrollTrack;
@@ -840,16 +929,16 @@ namespace MasteryCamo.Client
             sb.handleRect = handleRt;
             sb.targetGraphic = handleImg;
 
-            ScrollRect sr = scrollRow.AddComponent<ScrollRect>();
-            sr.horizontal = false;
-            sr.vertical = true;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.scrollSensitivity = 36f;
-            sr.viewport = viewportRt;
-            sr.content = _content;
-            sr.verticalScrollbar = sb;
-            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
-            sr.verticalScrollbarSpacing = 6f;
+            _scrollRect = scrollRow.AddComponent<ScrollRect>();
+            _scrollRect.horizontal = false;
+            _scrollRect.vertical = true;
+            _scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            _scrollRect.scrollSensitivity = 36f;
+            _scrollRect.viewport = viewportRt;
+            _scrollRect.content = _content;
+            _scrollRect.verticalScrollbar = sb;
+            _scrollRect.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            _scrollRect.verticalScrollbarSpacing = 6f;
         }
 
         private void RebuildContent()
@@ -905,10 +994,15 @@ namespace MasteryCamo.Client
             AddSectionHeader(_content, UiLocale.T("GLOBAL MASTERY", "ГЛОБАЛЬНОЕ МАСТЕРСТВО"));
             if (sequential)
             {
+                var globalLabels = new List<string>(9) { UiLocale.T("Platinum classes", "Классы с Платиной") };
+                CollectTierLabels(cfg.Damascus, globalLabels);
+                CollectTierLabels(cfg.DarkMatter, globalLabels);
+                float globalLabelWidth = ComputeLabelWidth(globalLabels);
+
                 ClientMasteryProgressionData g = store.SnapshotGlobal();
                 GameObject row = CreateTwoColRow(_content);
-                BuildDamascusCard(row.transform, catalog, cfg, g, platCount, platReq);
-                BuildDarkMatterCard(row.transform, catalog, cfg, g);
+                BuildDamascusCard(row.transform, catalog, cfg, g, platCount, platReq, globalLabelWidth);
+                BuildDarkMatterCard(row.transform, catalog, cfg, g, globalLabelWidth);
                 shownMasteryIds.Add("damascus_mw19");
                 shownMasteryIds.Add("dark_matter_bo6");
                 shownMasteryIds.Add("dark_matter");
@@ -934,6 +1028,11 @@ namespace MasteryCamo.Client
             if (sequential)
             {
                 AddSectionHeader(_content, UiLocale.T("WEAPON CLASSES: GOLD & PLATINUM", "КЛАССЫ ОРУЖИЯ: ЗОЛОТО И ПЛАТИНА"));
+                var classLabels = new List<string>(8);
+                CollectTierLabels(cfg.Gold, classLabels);
+                CollectTierLabels(cfg.Platinum, classLabels);
+                float classLabelWidth = ComputeLabelWidth(classLabels);
+
                 var classList = new List<string>(ProgressionStore.CoreWeaponClasses);
                 if (cfg.IncludeGrenadeLaunchersAsBonus)
                     classList.Add("grenadeLauncher");
@@ -945,10 +1044,10 @@ namespace MasteryCamo.Client
                     ClientClassMasteryProgress cls = store.GetClassProgress(clsKey);
                     if (_filter == ChallengeFilter.InProgress && cls.PlatinumUnlocked)
                         continue;
-                    if (_filter == ChallengeFilter.Completed && !cls.PlatinumUnlocked)
+                    if (_filter == ChallengeFilter.Completed && !cls.GoldUnlocked && !cls.PlatinumUnlocked)
                         continue;
 
-                    BuildClassCard(_content, clsKey, cls, cfg, isBonus: string.Equals(clsKey, "grenadeLauncher", StringComparison.OrdinalIgnoreCase));
+                    BuildClassCard(_content, clsKey, cls, cfg, isBonus: string.Equals(clsKey, "grenadeLauncher", StringComparison.OrdinalIgnoreCase), classLabelWidth);
                     visibleClasses++;
                 }
 
@@ -978,12 +1077,25 @@ namespace MasteryCamo.Client
                 }
                 else
                 {
+                    var specialLabels = new List<string>(8);
+                    for (int i = 0; i < filtered.Count; i++)
+                    {
+                        UnlockRequirement r = filtered[i].Requirement;
+                        if (r == null)
+                            continue;
+                        if (r.KillsRequired > 0) specialLabels.Add(UiLocale.T("Kills", "Убийства"));
+                        if (r.HeadshotsRequired > 0) specialLabels.Add(UiLocale.T("Headshots", "В голову"));
+                        if (r.PmcKillsRequired > 0) specialLabels.Add(UiLocale.T("PMCs", "ЧВК"));
+                        if (r.BossKillsRequired > 0) specialLabels.Add(UiLocale.T("Bosses", "Боссы"));
+                    }
+                    float specialLabelWidth = ComputeLabelWidth(specialLabels);
+
                     for (int i = 0; i < filtered.Count; i += 2)
                     {
                         GameObject row = CreateTwoColRow(_content);
-                        BuildSpecialCard(row.transform, filtered[i], profile);
+                        BuildSpecialCard(row.transform, filtered[i], profile, specialLabelWidth);
                         if (i + 1 < filtered.Count)
-                            BuildSpecialCard(row.transform, filtered[i + 1], profile);
+                            BuildSpecialCard(row.transform, filtered[i + 1], profile, specialLabelWidth);
                         else
                             AddSpacer(row.transform, flexibleWidth: 1f);
                     }
@@ -991,21 +1103,27 @@ namespace MasteryCamo.Client
             }
 
             Canvas.ForceUpdateCanvases();
+            RectTransform rootRt = _root != null ? _root.GetComponent<RectTransform>() : null;
+            if (rootRt != null)
+                LayoutRebuilder.ForceRebuildLayoutImmediate(rootRt);
             LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            if (_scrollRect != null)
+                _scrollRect.verticalNormalizedPosition = 1f;
         }
 
-        private void BuildDamascusCard(Transform parent, CamoCatalog catalog, ProgressionConfigFile cfg, ClientMasteryProgressionData g, int platCount, int platReq)
+        private void BuildDamascusCard(Transform parent, CamoCatalog catalog, ProgressionConfigFile cfg, ClientMasteryProgressionData g, int platCount, int platReq, float labelWidth)
         {
             CamoPreset preset = catalog.FindById("damascus_mw19");
             Color accent = g.DamascusUnlocked ? ColGreen : ColDamascus;
             Transform body = CreateCard(parent, accent, flexibleWidth: 1f, minHeight: 112f, horizontalBody: false);
 
-            Transform head = CreateHRow(body, 8f, TextAnchor.MiddleLeft);
+            Transform head = CreateHRow(body, 10f, TextAnchor.MiddleLeft);
             AddThumbnail(head, "damascus_mw19", Hex(preset?.PreviewColorHex ?? "#184AD0"), null, 1f, 50f);
 
-            Transform titleCol = CreateVCol(head, 2f, flexibleWidth: 1f);
-            CreateText("Title", titleCol, UiLocale.T("DAMASCUS", "ДАМАСК"), 15f, ColTextMain, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, wrap: false);
-            CreateText("Sub", titleCol, UiLocale.T("All weapons", "Всё оружие"), 11.5f, ColTextMuted, FontStyles.Normal, TextAlignmentOptions.MidlineLeft, wrap: false);
+            TextMeshProUGUI title = CreateText("Title", head, UiLocale.T("DAMASCUS", "ДАМАСК"), 18.5f, ColTextMain, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, wrap: false);
+            LayoutElement titleLe = title.gameObject.AddComponent<LayoutElement>();
+            titleLe.flexibleWidth = 1f;
+            titleLe.minWidth = 0f;
 
             bool gateOpen = !cfg.SequentialCounting || platCount >= platReq;
             AddStatusPill(head,
@@ -1018,11 +1136,13 @@ namespace MasteryCamo.Client
                 UiLocale.T("Platinum classes", "Классы с Платиной"),
                 platCount, platReq,
                 platCount >= platReq ? ColGreen : ColDamascus,
-                dimmed: false);
+                dimmed: false,
+                labelWidth: labelWidth);
 
             AddTierCounterBars(body, cfg.Damascus, g.DamascusKills, g.DamascusHeadshots, g.DamascusPmcKills, g.DamascusBossKills,
                 g.DamascusUnlocked ? ColGreen : ColDamascus,
-                dimmed: !gateOpen && !g.DamascusUnlocked);
+                dimmed: !gateOpen && !g.DamascusUnlocked,
+                labelWidth: labelWidth);
 
             if (!gateOpen && !g.DamascusUnlocked)
             {
@@ -1032,18 +1152,19 @@ namespace MasteryCamo.Client
             }
         }
 
-        private void BuildDarkMatterCard(Transform parent, CamoCatalog catalog, ProgressionConfigFile cfg, ClientMasteryProgressionData g)
+        private void BuildDarkMatterCard(Transform parent, CamoCatalog catalog, ProgressionConfigFile cfg, ClientMasteryProgressionData g, float labelWidth)
         {
             CamoPreset preset = catalog.FindById("dark_matter_bo6") ?? catalog.FindById("dark_matter");
             Color accent = g.DarkMatterUnlocked ? ColGreen : ColDarkMatter;
             Transform body = CreateCard(parent, accent, flexibleWidth: 1f, minHeight: 112f, horizontalBody: false);
 
-            Transform head = CreateHRow(body, 8f, TextAnchor.MiddleLeft);
+            Transform head = CreateHRow(body, 10f, TextAnchor.MiddleLeft);
             AddThumbnail(head, preset?.Id ?? "dark_matter_bo6", Hex(preset?.PreviewColorHex ?? "#6B2FB5"), null, 1f, 50f);
 
-            Transform titleCol = CreateVCol(head, 2f, flexibleWidth: 1f);
-            CreateText("Title", titleCol, UiLocale.T("DARK MATTER", "ТЁМНАЯ МАТЕРИЯ"), 15f, ColTextMain, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, wrap: false);
-            CreateText("Sub", titleCol, UiLocale.T("BO6 & Custom", "BO6 и Custom"), 11.5f, ColTextMuted, FontStyles.Normal, TextAlignmentOptions.MidlineLeft, wrap: false);
+            TextMeshProUGUI title = CreateText("Title", head, UiLocale.T("DARK MATTER", "ТЁМНАЯ МАТЕРИЯ"), 18.5f, ColTextMain, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, wrap: false);
+            LayoutElement titleLe = title.gameObject.AddComponent<LayoutElement>();
+            titleLe.flexibleWidth = 1f;
+            titleLe.minWidth = 0f;
 
             bool gateOpen = !cfg.SequentialCounting || g.DamascusUnlocked;
             AddStatusPill(head,
@@ -1054,7 +1175,8 @@ namespace MasteryCamo.Client
 
             AddTierCounterBars(body, cfg.DarkMatter, g.DarkMatterKills, g.DarkMatterHeadshots, g.DarkMatterPmcKills, g.DarkMatterBossKills,
                 g.DarkMatterUnlocked ? ColGreen : ColDarkMatter,
-                dimmed: !gateOpen && !g.DarkMatterUnlocked);
+                dimmed: !gateOpen && !g.DarkMatterUnlocked,
+                labelWidth: labelWidth);
 
             if (!gateOpen && !g.DarkMatterUnlocked)
             {
@@ -1089,7 +1211,7 @@ namespace MasteryCamo.Client
                 res.IsUnlocked ? PillKind.Unlocked : PillKind.Locked);
         }
 
-        private void BuildClassCard(Transform parent, string weapClass, ClientClassMasteryProgress cls, ProgressionConfigFile cfg, bool isBonus)
+        private void BuildClassCard(Transform parent, string weapClass, ClientClassMasteryProgress cls, ProgressionConfigFile cfg, bool isBonus, float labelWidth)
         {
             bool hasActivity = cls.GoldKills > 0 || cls.GoldHeadshots > 0 || cls.GoldPmcKills > 0 || cls.GoldBossKills > 0 ||
                                cls.PlatinumKills > 0 || cls.PlatinumHeadshots > 0 || cls.PlatinumPmcKills > 0 || cls.PlatinumBossKills > 0;
@@ -1108,8 +1230,9 @@ namespace MasteryCamo.Client
             // Column 1: Class title + overall pill
             Transform colTitle = CreateVCol(body, 4f, flexibleWidth: 0f);
             LayoutElement titleLe = colTitle.gameObject.AddComponent<LayoutElement>();
-            titleLe.preferredWidth = 200f;
-            titleLe.minWidth = 175f;
+            titleLe.minWidth = 225f;
+            titleLe.preferredWidth = 225f;
+            titleLe.flexibleWidth = 0f;
 
             string className = ProgressionStore.GetLocalizedClassName(weapClass);
             if (isBonus)
@@ -1129,7 +1252,7 @@ namespace MasteryCamo.Client
             AddVerticalRule(body, 44f);
 
             // Column 2: Gold
-            Transform colGold = CreateVCol(body, 3f, flexibleWidth: 1.0f);
+            Transform colGold = CreateVCol(body, 3f, flexibleWidth: 1.0f, zeroPreferredWidth: true);
             CreateText("GoldHdr", colGold, UiLocale.T("GOLD", "ЗОЛОТО"), 11f, ColGoldBright, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, wrap: false);
             if (cls.GoldUnlocked)
             {
@@ -1137,13 +1260,13 @@ namespace MasteryCamo.Client
             }
             else
             {
-                AddTierCounterBars(colGold, cfg.Gold, cls.GoldKills, cls.GoldHeadshots, cls.GoldPmcKills, cls.GoldBossKills, ColGold, dimmed: false);
+                AddTierCounterBars(colGold, cfg.Gold, cls.GoldKills, cls.GoldHeadshots, cls.GoldPmcKills, cls.GoldBossKills, ColGold, dimmed: false, labelWidth: labelWidth);
             }
 
             AddVerticalRule(body, 44f);
 
             // Column 3: Platinum
-            Transform colPlat = CreateVCol(body, 3f, flexibleWidth: 1.25f);
+            Transform colPlat = CreateVCol(body, 3f, flexibleWidth: 1.0f, zeroPreferredWidth: true);
             CreateText("PlatHdr", colPlat, UiLocale.T("PLATINUM", "ПЛАТИНА"), 11f, ColPlatinumBright, FontStyles.Bold, TextAlignmentOptions.MidlineLeft, wrap: false);
             if (cls.PlatinumUnlocked)
             {
@@ -1155,7 +1278,7 @@ namespace MasteryCamo.Client
             }
             else
             {
-                AddTierCounterBars(colPlat, cfg.Platinum, cls.PlatinumKills, cls.PlatinumHeadshots, cls.PlatinumPmcKills, cls.PlatinumBossKills, ColPlatinum, dimmed: false);
+                AddTierCounterBars(colPlat, cfg.Platinum, cls.PlatinumKills, cls.PlatinumHeadshots, cls.PlatinumPmcKills, cls.PlatinumBossKills, ColPlatinum, dimmed: false, labelWidth: labelWidth);
             }
         }
 
@@ -1248,7 +1371,7 @@ namespace MasteryCamo.Client
             };
         }
 
-        private void BuildSpecialCard(Transform parent, SpecialChallengeEntry entry, Profile profile)
+        private void BuildSpecialCard(Transform parent, SpecialChallengeEntry entry, Profile profile, float labelWidth)
         {
             bool questActive = entry.QuestStatus == EQuestStatus.Started || entry.QuestStatus == EQuestStatus.AvailableForFinish;
             Color accent = entry.IsUnlocked ? ColGreen : (questActive ? ColGold : Hex("#3C424D"));
@@ -1274,13 +1397,13 @@ namespace MasteryCamo.Client
             if (r != null && profile != null)
             {
                 if (r.KillsRequired > 0)
-                    AddProgressRow(body, UiLocale.T("Kills", "Убийства"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.Kills), r.KillsRequired, entry.IsUnlocked ? ColGreen : ColGold, false);
+                    AddProgressRow(body, UiLocale.T("Kills", "Убийства"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.Kills), r.KillsRequired, entry.IsUnlocked ? ColGreen : ColGold, false, labelWidth);
                 if (r.HeadshotsRequired > 0)
-                    AddProgressRow(body, UiLocale.T("Headshots", "В голову"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.HeadShots), r.HeadshotsRequired, entry.IsUnlocked ? ColGreen : ColGold, false);
+                    AddProgressRow(body, UiLocale.T("Headshots", "В голову"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.HeadShots), r.HeadshotsRequired, entry.IsUnlocked ? ColGreen : ColGold, false, labelWidth);
                 if (r.PmcKillsRequired > 0)
-                    AddProgressRow(body, UiLocale.T("PMCs", "ЧВК"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.KilledPmc), r.PmcKillsRequired, entry.IsUnlocked ? ColGreen : ColGold, false);
+                    AddProgressRow(body, UiLocale.T("PMCs", "ЧВК"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.KilledPmc), r.PmcKillsRequired, entry.IsUnlocked ? ColGreen : ColGold, false, labelWidth);
                 if (r.BossKillsRequired > 0)
-                    AddProgressRow(body, UiLocale.T("Bosses", "Боссы"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.KilledBoss), r.BossKillsRequired, entry.IsUnlocked ? ColGreen : ColGold, false);
+                    AddProgressRow(body, UiLocale.T("Bosses", "Боссы"), ProgressionEvaluator.GetCounterInt(profile, CounterTag.KilledBoss), r.BossKillsRequired, entry.IsUnlocked ? ColGreen : ColGold, false, labelWidth);
             }
         }
 
@@ -1308,22 +1431,50 @@ namespace MasteryCamo.Client
             return UiLocale.T("LOCKED", "ЗАКРЫТО");
         }
 
-        private void AddTierCounterBars(Transform parent, TierRequirementConfig req, int kills, int hs, int pmc, int boss, Color fillColor, bool dimmed)
+        private static void CollectTierLabels(TierRequirementConfig req, List<string> target)
+        {
+            if (req == null)
+                return;
+
+            if (req.Kills > 0) target.Add(UiLocale.T("Kills", "Убийства"));
+            if (req.Headshots > 0) target.Add(UiLocale.T("Headshots", "В голову"));
+            if (req.PmcKills > 0) target.Add(UiLocale.T("PMCs", "ЧВК"));
+            if (req.BossKills > 0) target.Add(UiLocale.T("Bosses", "Боссы"));
+        }
+
+        private static float ComputeLabelWidth(IEnumerable<string> labels)
+        {
+            int maxChars = 0;
+            if (labels != null)
+            {
+                foreach (string s in labels)
+                {
+                    if (!string.IsNullOrEmpty(s) && s.Length > maxChars)
+                        maxChars = s.Length;
+                }
+            }
+            if (maxChars <= 0)
+                return 76f;
+
+            return Mathf.Clamp(maxChars * 7.4f + 14f, 64f, 148f);
+        }
+
+        private void AddTierCounterBars(Transform parent, TierRequirementConfig req, int kills, int hs, int pmc, int boss, Color fillColor, bool dimmed, float labelWidth = 76f)
         {
             if (req == null)
                 return;
 
             if (req.Kills > 0)
-                AddProgressRow(parent, UiLocale.T("Kills", "Убийства"), kills, req.Kills, fillColor, dimmed);
+                AddProgressRow(parent, UiLocale.T("Kills", "Убийства"), kills, req.Kills, fillColor, dimmed, labelWidth);
             if (req.Headshots > 0)
-                AddProgressRow(parent, UiLocale.T("Headshots", "В голову"), hs, req.Headshots, fillColor, dimmed);
+                AddProgressRow(parent, UiLocale.T("Headshots", "В голову"), hs, req.Headshots, fillColor, dimmed, labelWidth);
             if (req.PmcKills > 0)
-                AddProgressRow(parent, UiLocale.T("PMCs", "ЧВК"), pmc, req.PmcKills, fillColor, dimmed);
+                AddProgressRow(parent, UiLocale.T("PMCs", "ЧВК"), pmc, req.PmcKills, fillColor, dimmed, labelWidth);
             if (req.BossKills > 0)
-                AddProgressRow(parent, UiLocale.T("Bosses", "Боссы"), boss, req.BossKills, fillColor, dimmed);
+                AddProgressRow(parent, UiLocale.T("Bosses", "Боссы"), boss, req.BossKills, fillColor, dimmed, labelWidth);
         }
 
-        private void AddProgressRow(Transform parent, string label, int current, int target, Color fillColor, bool dimmed)
+        private void AddProgressRow(Transform parent, string label, int current, int target, Color fillColor, bool dimmed, float labelWidth = 76f)
         {
             if (target <= 0)
                 return;
@@ -1340,8 +1491,8 @@ namespace MasteryCamo.Client
             Color textCol = dimmed ? ColTextDim : (done ? ColGreenText : ColTextSub);
             TextMeshProUGUI lbl = CreateText("Lbl", row, label, 11.5f, textCol, FontStyles.Normal, TextAlignmentOptions.MidlineLeft, wrap: false);
             LayoutElement lblLe = lbl.gameObject.AddComponent<LayoutElement>();
-            lblLe.preferredWidth = 74f;
-            lblLe.minWidth = 64f;
+            lblLe.preferredWidth = labelWidth;
+            lblLe.minWidth = labelWidth;
 
             GameObject trackGo = CreateUiObject("Track", row);
             LayoutElement trackLe = trackGo.AddComponent<LayoutElement>();
@@ -1372,8 +1523,8 @@ namespace MasteryCamo.Client
 
             TextMeshProUGUI val = CreateText("Val", row, $"{clamped}/{target}", 11.5f, done ? ColGreenText : textCol, FontStyles.Bold, TextAlignmentOptions.MidlineRight, wrap: false);
             LayoutElement valLe = val.gameObject.AddComponent<LayoutElement>();
-            valLe.preferredWidth = 56f;
-            valLe.minWidth = 46f;
+            valLe.preferredWidth = 60f;
+            valLe.minWidth = 50f;
         }
 
         private Transform CreateCard(Transform parent, Color accentColor, float flexibleWidth, float minHeight, bool horizontalBody)
@@ -1609,10 +1760,12 @@ namespace MasteryCamo.Client
         {
             GameObject rule = CreateUiObject("VRule", parent);
             LayoutElement le = rule.AddComponent<LayoutElement>();
-            le.preferredWidth = 1f;
-            le.minWidth = 1f;
-            le.preferredHeight = height;
+            le.minWidth = 2f;
+            le.preferredWidth = 2f;
+            le.flexibleWidth = 0f;
             le.minHeight = height;
+            le.preferredHeight = height;
+            le.flexibleHeight = 1f;
             Image img = rule.AddComponent<Image>();
             img.sprite = TasksChallengesManager.WhiteSprite;
             img.color = ColDivider;
@@ -1651,7 +1804,7 @@ namespace MasteryCamo.Client
             return go.transform;
         }
 
-        private static Transform CreateVCol(Transform parent, float spacing, float flexibleWidth)
+        private static Transform CreateVCol(Transform parent, float spacing, float flexibleWidth, bool zeroPreferredWidth = false)
         {
             GameObject go = CreateUiObject("VCol", parent);
             VerticalLayoutGroup vlg = go.AddComponent<VerticalLayoutGroup>();
@@ -1665,6 +1818,8 @@ namespace MasteryCamo.Client
                 LayoutElement le = go.AddComponent<LayoutElement>();
                 le.flexibleWidth = flexibleWidth;
                 le.minWidth = 0f;
+                if (zeroPreferredWidth)
+                    le.preferredWidth = 0f;
             }
             return go.transform;
         }

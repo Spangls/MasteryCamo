@@ -751,9 +751,15 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static bool Prefix(TasksScreen __instance)
+        private static void Prefix(TasksScreen __instance)
         {
-            return TasksChallengesManager.OnShowCurrentTabPrefix(__instance);
+            TasksChallengesManager.OnShowCurrentTabPrefix(__instance);
+        }
+
+        [PatchPostfix]
+        private static void Postfix(TasksScreen __instance)
+        {
+            TasksChallengesManager.OnShowCurrentTabPostfix(__instance);
         }
     }
 
@@ -765,9 +771,9 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static void Prefix(TasksScreen __instance, ref bool forced)
+        private static bool Prefix(TasksScreen __instance, ref bool forced)
         {
-            TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: false);
+            return TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: false);
         }
     }
 
@@ -779,9 +785,9 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static void Prefix(TasksScreen __instance, ref bool forced)
+        private static bool Prefix(TasksScreen __instance, ref bool forced)
         {
-            TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: true);
+            return TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: true);
         }
     }
 
@@ -793,9 +799,9 @@ namespace MasteryCamo.Client
         }
 
         [PatchPrefix]
-        private static void Prefix(TasksScreen __instance, ref bool forced)
+        private static bool Prefix(TasksScreen __instance, ref bool forced)
         {
-            TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: true);
+            return TasksChallengesManager.OnVanillaSubTabPrefix(__instance, ref forced, restoreSearchBar: true);
         }
     }
 }
