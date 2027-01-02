@@ -27,6 +27,9 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 ### Hideout Reload & Persistence
 ![Hideout Reload & Persistence](docs/media/06_hideout_reload.webp)
 
+### Challenges Progress Tab
+![Challenges Progress Tab](docs/media/10_challenges_tab.jpg)
+
 ## Features
 
 - **3-Layer Weapon Camo System**
@@ -58,6 +61,7 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
     - **Dark Matter** *(all weapons, after Damascus)*: `150` PMCs & `20` bosses
   - Displays in-raid unlock toast notifications, grants native in-game Mastery achievements on first unlock per tier, and supports switching back to `Global` mode (`v1.0`/`v1.1` achievement thresholds) or `KeepLegacyAchievementUnlocks` for existing profiles.
   - **2 Quest Unlocks:** **Harmonic Breach** and **Solar Nova** are gated behind endgame in-game quests.
+  - **Challenges Progress Tab:** Native **Challenges** sub-tab inside the in-game Tasks screen (available both in stash and in raid) showing Global Mastery cards for **Damascus** and **Dark Matter**, aligned per-class **Gold** and **Platinum** progress bars, other unlockable camos and stickers, and **All** / **In Progress** / **Unlocked** filters (classes with unlocked Gold also appear under **Unlocked**).
 - **Per-Profile Server Persistence & Insurance Support**
   - Camos, overrides, and stickers persist per profile on the SPT server (with local client fallback) across raids, stash icons, and **insurance returns**.
 - **Tiered Bot & Boss Camo Spawns**
@@ -115,6 +119,9 @@ Edit `BepInEx/config/MasteryCamo/bot_tiers.json` (generated on first run) to ass
 - **General**
   - `Language` (`Auto`): `Auto` / `English` / `Russian`.
   - `AllowWinterSnowOnWeapons` (`false`): allows winter snow cover to accumulate on top surfaces of painted weapons in raid (`false` matches stock uncamoed weapons with no snow; toggles live without restarting).
+- **CamoFilter**
+  - `HideAnimeCamos` (`false`): preset toggle that adds/removes `cat_girl_smile` in `HiddenCamos`.
+  - `HiddenCamos` (empty): comma-separated list of camo preset IDs to hide from the camo UI, Challenges tab, and bot spawns (existing painted weapons keep their finish).
 - **Preview**
   - `HighlightColor` (amber-gold): highlight color for hovered modules in the **Parts** tab.
   - `LightingMode` (`Studio`): preview lighting preset (`Studio` or `Stock`).

@@ -20,6 +20,7 @@ namespace MasteryCamo.Client
         private readonly Dictionary<string, CamoPreset> _byId = new Dictionary<string, CamoPreset>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _builtInPresetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, CamoPreset> _builtInDefaults = new Dictionary<string, CamoPreset>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _hiddenPresetIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Texture2D> _thumbnails = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
         private int _lastThumbFrame = -1;
         private int _thumbBuildsThisFrame;
@@ -42,6 +43,30 @@ namespace MasteryCamo.Client
         public bool IsBuiltInPreset(string presetId)
         {
             return !string.IsNullOrEmpty(presetId) && _builtInPresetIds.Contains(presetId);
+        }
+
+        public void SetHiddenPresets(IEnumerable<string> presetIds)
+        {
+            _hiddenPresetIds.Clear();
+            if (presetIds == null)
+                return;
+
+            foreach (string raw in presetIds)
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                    continue;
+
+                string id = raw.Trim();
+                if (id.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                    id = id.Substring(0, id.Length - 5).Trim();
+                if (!string.IsNullOrEmpty(id))
+                    _hiddenPresetIds.Add(id);
+            }
+        }
+
+        public bool IsHidden(string presetId)
+        {
+            return !string.IsNullOrEmpty(presetId) && _hiddenPresetIds.Contains(presetId);
         }
 
         public bool HasOverride(string presetId)

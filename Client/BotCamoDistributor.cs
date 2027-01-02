@@ -442,7 +442,7 @@ namespace MasteryCamo.Client
             for (int i = 0; i < raw.Count; i++)
             {
                 string presetId = _catalog.ResolvePresetIdFromToken(raw[i]);
-                if (!string.IsNullOrEmpty(presetId) && seen.Add(presetId))
+                if (!string.IsNullOrEmpty(presetId) && !_catalog.IsHidden(presetId) && seen.Add(presetId))
                     resolved.Add(presetId);
             }
 

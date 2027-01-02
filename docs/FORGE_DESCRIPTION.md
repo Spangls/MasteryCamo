@@ -26,6 +26,9 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
 ### Hideout Reload & Persistence
 ![Hideout Reload & Persistence](https://raw.githubusercontent.com/Spangls/MasteryCamo/main/docs/media/06_hideout_reload.webp)
 
+### Challenges Progress Tab
+![Challenges Progress Tab](https://raw.githubusercontent.com/Spangls/MasteryCamo/main/docs/media/10_challenges_tab.jpg)
+
 ## Features
 
 - **3-Layer Weapon Camo System (`L1` / `L2` / `L3`):** Separates primary receiver/handguard/stock finishes, secondary grips/mags/attachments/buffer tubes, and hardware accents while preserving original surface wear, engravings, and normal/specular details.
@@ -48,6 +51,8 @@ A Call of Duty-inspired weapon camouflage, animated Mastery finish, projected st
     - *Damascus* (all weapons, after 6 Platinum classes): `150` headshots
     - *Dark Matter* (all weapons, after Damascus): `150` PMCs & `20` bosses
   - Grants native in-game Mastery achievements on first unlock per tier, supports legacy `Global` mode and `KeepLegacyAchievementUnlocks` for existing profiles, plus quest-gated unlocks tied to endgame in-game quests.
+- **In-Game Challenges Progress Tab:** Adds a native **Challenges** sub-tab inside the in-game Tasks screen (works in stash and in raid) with Global Mastery cards (**Damascus** Platinum-class counter and **Dark Matter**), per-class **Gold** and **Platinum** progress bars, other unlockable camos and stickers, and **All** / **In Progress** / **Unlocked** filters.
+- **Camo Filter (`HideAnimeCamos` & `HiddenCamos`):** Hide specific camo preset IDs (or flip the quick `HideAnimeCamos` preset toggle) from the preview UI, Challenges tab, and AI spawns via the F12 menu.
 - **Server-Backed Persistence & Insurance Returns:** Saved per profile in `SPT_Runtime/user/MasteryCamo/<profileId>.json` across raids, stash icons, and insurance returns.
 - **Tiered AI Bot & Boss Camo Spawns:** 12 configurable AI tiers (regular AI, 8 level-bracketed PMC tiers, elite AI, guards, and bosses) + per-`WildSpawnType` `RoleOverrides` in `BepInEx/config/MasteryCamo/bot_tiers.json`. Unlooted bot guns stay ephemeral in memory; extracting alive promotes looted camo weapons permanently.
 - **Optional Live Preset Editor (`EnablePresetEditor`):** Mode-aware FX controls, HSV color wheel popup, optional tooltips, and debug capture/dump tools.
@@ -73,6 +78,7 @@ Your saved weapons, global module rules (`template_layers.json`), progression se
 ## Configuration (BepInEx F12 Menu)
 
 - **General:** `Language` (`Auto` / `English` / `Russian`), `AllowWinterSnowOnWeapons` (`false` default, live-toggleable)
+- **CamoFilter:** `HideAnimeCamos` (`false`), `HiddenCamos` (comma-separated preset IDs to hide from UI, Challenges, and bot spawns)
 - **Preview:** `HighlightColor`, `LightingMode` (`Studio` default / `Stock`)
 - **Progression:** `UnlockAll` (`false` default)
 - **Reactivity:** `EnableKillstreakReactivity` (`true`), `KillsForMaxReactivity` (`12`), `MaxReactiveLevel` (`2.0`)

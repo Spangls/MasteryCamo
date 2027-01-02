@@ -670,7 +670,7 @@ namespace MasteryCamo.Client
 
         private List<CamoPreset> FilterPresets()
         {
-            IEnumerable<CamoPreset> query = _catalog.Presets;
+            IEnumerable<CamoPreset> query = _catalog.Presets.Where(p => !_catalog.IsHidden(p.Id));
             if (_selectedCategory != CamoCategory.All)
                 query = query.Where(p => p.Category == _selectedCategory);
 

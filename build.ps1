@@ -1,7 +1,7 @@
 param(
     [string]$SptRoot = '',
     [switch]$Package,
-    [string]$Version = '2.1.1'
+    [string]$Version = '2.2.0'
 )
 
 $ErrorActionPreference = 'Stop'

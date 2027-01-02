@@ -25,7 +25,7 @@ namespace MasteryCamo.Client
     {
         public const string PluginGuid = "com.spangls.masterycamo";
         public const string PluginName = "Spangls-MasteryCamo";
-        public const string PluginVersion = "2.1.1";
+        public const string PluginVersion = "2.2.0";
 
         public static Plugin Instance { get; private set; }
 
@@ -44,8 +44,12 @@ namespace MasteryCamo.Client
         public BotCamoDistributor BotCamos { get; private set; }
         public Sprite ContextMenuIcon { get; private set; }
 
+        private static readonly string[] AnimeCamoIds = { "cat_girl_smile" };
+
         public ConfigEntry<UiLanguageMode> Language { get; private set; }
         public ConfigEntry<bool> AllowWinterSnowOnWeapons { get; private set; }
+        public ConfigEntry<bool> HideAnimeCamos { get; private set; }
+        public ConfigEntry<string> HiddenCamos { get; private set; }
         public ConfigEntry<Color> PreviewHighlightColor { get; private set; }
         public ConfigEntry<PreviewLightingMode> PreviewLighting { get; private set; }
         public ConfigEntry<bool> UnlockAll { get; private set; }
@@ -74,6 +78,7 @@ namespace MasteryCamo.Client
         private Texture2D _iconTexture;
         private MasteryCamoBehaviour _behaviour;
         private bool _captureInProgress;
+        private bool _syncingHiddenCamos;
 
         internal ManualLogSource Logger => Log;
 
@@ -97,6 +102,18 @@ namespace MasteryCamo.Client
                 "AllowWinterSnowOnWeapons",
                 false,
                 "Allow winter snow cover to accumulate on top surfaces of painted weapons in raid (false = match stock EFT weapons with no snow, true = enable snow effect on painted weapons).");
+
+            HideAnimeCamos = Config.Bind(
+                "CamoFilter",
+                "HideAnimeCamos",
+                false,
+                "Preset toggle: hide anime-themed camos (adds/removes cat_girl_smile in HiddenCamos).");
+
+            HiddenCamos = Config.Bind(
+                "CamoFilter",
+                "HiddenCamos",
+                string.Empty,
+                "Comma-separated list of camo preset IDs to hide from the camo UI, Challenges tab, and bot spawns (e.g. cat_girl_smile, mw4_bubblegum_ops).");
 
             PreviewHighlightColor = Config.Bind(
                 "Preview",
@@ -190,6 +207,24 @@ namespace MasteryCamo.Client
 
             Catalog = new CamoCatalog(PluginDir, Logger);
             Catalog.Reload();
+
+            if (HideAnimeCamos.Value)
+                SyncPresetToggleToHiddenList(true, AnimeCamoIds);
+            else
+                SyncHiddenListToPresetToggles();
+
+            HideAnimeCamos.SettingChanged += (_, __) =>
+            {
+                if (_syncingHiddenCamos)
+                    return;
+                SyncPresetToggleToHiddenList(HideAnimeCamos.Value, AnimeCamoIds);
+            };
+            HiddenCamos.SettingChanged += (_, __) =>
+            {
+                if (_syncingHiddenCamos)
+                    return;
+                SyncHiddenListToPresetToggles();
+            };
 
             Stickers = new StickerCatalog(PluginDir, Logger);
             Stickers.Reload();
@@ -320,6 +355,104 @@ namespace MasteryCamo.Client
         {
             if (Session != null && Session.IsOpen)
                 _previewUi?.Draw();
+        }
+
+        private static System.Collections.Generic.List<string> ParseHiddenCamoList(string raw)
+        {
+            var result = new System.Collections.Generic.List<string>();
+            if (string.IsNullOrWhiteSpace(raw))
+                return result;
+
+            var seen = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string[] parts = raw.Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string id = parts[i].Trim();
+                if (id.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                    id = id.Substring(0, id.Length - 5).Trim();
+                if (!string.IsNullOrEmpty(id) && seen.Add(id))
+                    result.Add(id);
+            }
+            return result;
+        }
+
+        private void SyncPresetToggleToHiddenList(bool enabled, string[] presetIds)
+        {
+            if (HiddenCamos == null || presetIds == null)
+                return;
+
+            var ids = ParseHiddenCamoList(HiddenCamos.Value);
+            bool changed = false;
+            if (enabled)
+            {
+                var set = new System.Collections.Generic.HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < presetIds.Length; i++)
+                {
+                    if (set.Add(presetIds[i]))
+                    {
+                        ids.Add(presetIds[i]);
+                        changed = true;
+                    }
+                }
+            }
+            else
+            {
+                var remove = new System.Collections.Generic.HashSet<string>(presetIds, StringComparer.OrdinalIgnoreCase);
+                int removed = ids.RemoveAll(id => remove.Contains(id));
+                changed = removed > 0;
+            }
+
+            if (changed)
+            {
+                _syncingHiddenCamos = true;
+                try
+                {
+                    HiddenCamos.Value = string.Join(", ", ids);
+                }
+                finally
+                {
+                    _syncingHiddenCamos = false;
+                }
+            }
+
+            ApplyHiddenCamosToCatalog(ids);
+        }
+
+        private void SyncHiddenListToPresetToggles()
+        {
+            var ids = ParseHiddenCamoList(HiddenCamos?.Value);
+            var set = new System.Collections.Generic.HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+
+            bool allAnimeHidden = true;
+            for (int i = 0; i < AnimeCamoIds.Length; i++)
+            {
+                if (!set.Contains(AnimeCamoIds[i]))
+                {
+                    allAnimeHidden = false;
+                    break;
+                }
+            }
+
+            if (HideAnimeCamos != null && HideAnimeCamos.Value != allAnimeHidden)
+            {
+                _syncingHiddenCamos = true;
+                try
+                {
+                    HideAnimeCamos.Value = allAnimeHidden;
+                }
+                finally
+                {
+                    _syncingHiddenCamos = false;
+                }
+            }
+
+            ApplyHiddenCamosToCatalog(ids);
+        }
+
+        private void ApplyHiddenCamosToCatalog(System.Collections.Generic.List<string> ids)
+        {
+            Catalog?.SetHiddenPresets(ids);
+            TasksChallengesManager.RefreshVisibleViews();
         }
 
         private int GetBotTierChance(BotCamoTier tier)

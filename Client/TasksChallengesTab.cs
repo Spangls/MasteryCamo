@@ -187,6 +187,19 @@ namespace MasteryCamo.Client
             }
         }
 
+        public static void RefreshVisibleViews()
+        {
+            if (Views.Count == 0)
+                return;
+
+            foreach (KeyValuePair<IntPtr, TasksChallengesView> kvp in Views)
+            {
+                TasksChallengesView view = kvp.Value;
+                if (view != null && view.IsAlive && view.IsShowing)
+                    view.RefreshVisible();
+            }
+        }
+
         public static void Dispose()
         {
             foreach (KeyValuePair<IntPtr, TasksChallengesView> kvp in Views)
@@ -588,6 +601,12 @@ namespace MasteryCamo.Client
                 }
             }
             return budget;
+        }
+
+        public void RefreshVisible()
+        {
+            if (IsShowing)
+                RebuildContent();
         }
 
         public void Dispose()
@@ -1297,6 +1316,8 @@ namespace MasteryCamo.Client
             {
                 CamoPreset p = presets[i];
                 if (p == null || p.UnlockRequirement == null || !p.UnlockRequirement.HasAnyCondition)
+                    continue;
+                if (catalog.IsHidden(p.Id))
                     continue;
                 if (excludedIds.Contains(p.Id))
                     continue;

@@ -65,6 +65,15 @@ Work is organized into self-contained steps and milestones.
 ### Printed Category Move
 - Moved `Printed` (`printed_3d`) from `Special` to `Event` and bumped `CurrentPresetSchemaVersion` to `112`.
 
+## Completed Milestones (v2.2.0)
+
+### Native Challenges Sub-Tab (Tasks Screen)
+- Added a native uGUI `Challenges` sub-tab next to operational tasks (available both in stash and in raid) with Global Mastery cards (Damascus Platinum-class counter and Dark Matter), aligned per-class Gold and Platinum progress bars, other unlockable camos and stickers with live quest status, and `All` / `In Progress` / `Unlocked` filters (gold-unlocked classes remain visible under `Unlocked`).
+- Rebuilt `TasksScreen.ShowCurrentTab` guarding so vanilla sub-tab click handlers remain bound after closing and reopening Tasks on `Challenges`, and fixed `ScrollRect` / `Viewport` layout and uniform vertical column dividers.
+
+### Camo Filter (`HiddenCamos` & `HideAnimeCamos`)
+- Added F12 `CamoFilter` settings to hide specific camo preset IDs from the preview UI, Challenges tab, and AI spawns without breaking existing painted weapons, plus a two-way synced `HideAnimeCamos` preset toggle (`cat_girl_smile`).
+
 ## Planned Milestones
 
 ### Quest Localization Re-check (Optional)
